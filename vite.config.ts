@@ -71,7 +71,8 @@ export default defineConfig(({ mode }) => ({
       injectManifest: {
         // Só o essencial offline entra no precache (poucos KB). Os assets com hash vão por cache em runtime
         // (CacheFirst, ver src/pwa/sw.js) — nada de baixar vários MiB na primeira visita em dados móveis.
-        globPatterns: ["offline.html"],
+        // As imagens dos avisos também: o aviso as leva dentro de si, sem depender de rede (src/pwa/pushPayload.js).
+        globPatterns: ["offline.html", "badge-96.png", "icon-192.png", "push-icons/*.png"],
         globIgnores: ["**/index.html"],
         // Amarra a revisão do offline.html ao build: todo deploy muda o sw.js e dispara o aviso de versão nova.
         manifestTransforms: [

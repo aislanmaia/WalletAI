@@ -73,3 +73,33 @@ export async function focusOrOpen(clients, url, origin) {
   await clients.openWindow(url);
   return "opened";
 }
+
+/**
+ * Troca `icon` e `badge` (caminhos da origem) por `data:` URLs lidas por `load(path)`.
+ *
+ * O Android baixa as imagens do aviso na hora de mostrar; com o aparelho em repouso essa busca falha e o
+ * Chrome cai no sino genérico e numa letra cinza ("A" de app.fincla.com). Com a imagem já dentro do aviso
+ * não há busca nenhuma. `load` devolve `{bytes, type}` ou `null`; sem a imagem, fica o caminho original.
+ */
+export async function inlineNotificationImages(options, load) {
+  const inline = async (path) => {
+    if (typeof path !== "string" || !path.startsWith("/")) return path;
+    try {
+      const found = await load(path);
+      if (!found?.bytes?.byteLength) return path;
+      return `data:${found.type || "image/png"};base64,${bytesToBase64(found.bytes)}`;
+    } catch {
+      return path;
+    }
+  };
+  const [icon, badge] = await Promise.all([inline(options.icon), inline(options.badge)]);
+  return { ...options, icon, badge };
+}
+
+function bytesToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  return btoa(binary);
+}

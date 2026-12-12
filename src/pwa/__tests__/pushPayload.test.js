@@ -75,3 +75,26 @@ describe("focusOrOpen", () => {
     expect(clients.openWindow).toHaveBeenCalledWith("/cards");
   });
 });
+
+describe("inlineNotificationImages", () => {
+  const png = new Uint8Array([137, 80, 78, 71]).buffer;
+
+  it("puts the icon and the badge inside the notification as data URLs", async () => {
+    const { inlineNotificationImages } = await import("../pushPayload.js");
+    const load = vi.fn(async () => ({ bytes: png, type: "image/png" }));
+    const out = await inlineNotificationImages({ body: "b", icon: "/push-icons/ana-192.png", badge: "/badge-96.png" }, load);
+    expect(load).toHaveBeenCalledWith("/push-icons/ana-192.png");
+    expect(load).toHaveBeenCalledWith("/badge-96.png");
+    expect(out).toEqual({ body: "b", icon: "data:image/png;base64,iVBORw==", badge: "data:image/png;base64,iVBORw==" });
+  });
+
+  it("keeps the original path when the image is not cached or loading fails", async () => {
+    const { inlineNotificationImages } = await import("../pushPayload.js");
+    const load = vi.fn(async (p) => {
+      if (p === "/badge-96.png") throw new Error("boom");
+      return null;
+    });
+    const out = await inlineNotificationImages({ icon: "/icon-192.png", badge: "/badge-96.png" }, load);
+    expect(out).toEqual({ icon: "/icon-192.png", badge: "/badge-96.png" });
+  });
+});

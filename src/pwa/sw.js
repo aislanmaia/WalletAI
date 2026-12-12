@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
 import { isCacheableAssetResponse } from "./assetResponse.js";
-import { buildNotification, focusOrOpen, resolveNotificationUrl } from "./pushPayload.js";
+import { buildNotification, focusOrOpen, inlineNotificationImages, resolveNotificationUrl } from "./pushPayload.js";
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
 import { ExpirationPlugin } from "workbox-expiration";
 import { registerRoute } from "workbox-routing";
@@ -48,6 +48,13 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
+/** Imagem do aviso direto do precache (sem rede); `null` se não estiver lá. */
+async function loadPrecachedImage(path) {
+  const res = await matchPrecache(path);
+  if (!res?.ok) return null;
+  return { bytes: await res.arrayBuffer(), type: res.headers.get("content-type") };
+}
+
 /* Push de fatura: mostra a notificação e acerta o selo do ícone. */
 self.addEventListener("push", (event) => {
   let raw = null;
@@ -66,7 +73,8 @@ self.addEventListener("push", (event) => {
       /* selo é cortesia */
     }
   };
-  event.waitUntil(Promise.all([self.registration.showNotification(title, options), setBadge()]));
+  const show = async () => self.registration.showNotification(title, await inlineNotificationImages(options, loadPrecachedImage));
+  event.waitUntil(Promise.all([show(), setBadge()]));
 });
 
 self.addEventListener("notificationclick", (event) => {
