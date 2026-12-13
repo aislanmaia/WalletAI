@@ -160,7 +160,6 @@ export interface Invoice {
   currency: string;
   status: InvoiceStatus;
   due_date: string;
-  paid_at: string | null;
   payment_method: InvoicePaymentMethod | null;
   invoice_url: string | null;
   pdf_url: string | null;
@@ -598,8 +597,8 @@ export interface CreateTransactionRequest {
   refund_of_transaction_id?: number | null;
   /** Conta de liquidação (Fase 0). Omitido => conta default da org. */
   account_id?: string | null;
-  /** Quando preenchido, a transação nasce paga (status='paid'); omitir => compromisso pendente (confirmed). */
-  paid_at?: string | null;
+  /** Dia civil do pagamento ("YYYY-MM-DD", nunca instante). Preenchido, a transação nasce paga (status='paid'); omitir => compromisso pendente (confirmed). */
+  paid_on?: string | null;
 }
 
 export interface UpdateTransactionRequest {
@@ -641,8 +640,8 @@ export interface Transaction {
    * `'pending' | 'completed' | 'cancelled'`, que nunca correspondeu à resposta real.
    */
   status: 'paid' | 'confirmed' | 'pending' | 'cancelled';
-  /** Momento do caixa. `null` = não pago — e então fora do saldo da conta. */
-  paid_at?: string | null;
+  /** Dia do caixa ("YYYY-MM-DD", SPEC-backend §4.4). `null` = não pago — e então fora do saldo da conta. */
+  paid_on?: string | null;
   /** Conta de liquidação (Fase 0). */
   account_id?: string | null;
   recurring: boolean;
