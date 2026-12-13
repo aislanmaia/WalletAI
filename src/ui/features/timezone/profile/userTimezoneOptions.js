@@ -6,11 +6,6 @@ import { formatCivilDay, formatHour, shortZoneName, todayInZone } from "../../..
 // SPEC-telas §2.4 (opções da folha "Seu fuso horário") e F-Z5 (aparelho equivalente à organização some).
 // Puro: o relógio entra como argumento.
 
-/** `null` = "usa o da organização". Escolher o próprio id da organização é o mesmo que não ter fuso próprio. */
-export function normalizeUserZone(zone, organizationZone) {
-  return zone && zone !== organizationZone ? zone : null;
-}
-
 function zoneIdentity(id) {
   const known = TIMEZONE_CATALOG.find((zone) => zone.id === id);
   return { title: known ? known.label : shortZoneName(id), country: known?.country ?? "" };
@@ -24,10 +19,10 @@ function zoneOption(key, id, now, { fromDevice = false } = {}) {
 
 /**
  * As opções da folha, na ordem: "organização" (valor `null`), "aparelho" (some se ≡ organização ou sem aparelho),
- * "salvo/escolhido" (só se não é nenhum dos dois). `chosen` = o id escolhido agora (ou `null`). Uma só tem `selected`.
+ * "salvo/escolhido" (só se não é o do aparelho mostrado). `chosen` = o id escolhido agora (ou `null`). Uma só tem `selected`.
  */
 export function buildUserTimezoneOptions({ organizationZone, deviceZone = null, chosen = null, now }) {
-  const picked = normalizeUserZone(chosen, organizationZone);
+  const picked = chosen || null; // um fuso próprio igual ao da organização continua sendo escolha própria (o usuário pode voltar a "Usar o da organização")
   const orgToday = todayInZone(now, organizationZone);
   const options = [{
     key: "organization",

@@ -4,7 +4,6 @@ import { createPortal } from "react-dom";
 
 import { BottomSheet } from "../../../components/BottomSheet.jsx";
 import { Btn } from "../../../components/primitives.jsx";
-import { useFocusTrap } from "../../../components/useFocusTrap.js";
 import { useMinuteClock } from "../../../time/useMinuteClock.js";
 import { useIsNarrow } from "../../../useIsNarrow.js";
 import { RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
@@ -31,19 +30,56 @@ const LABEL = { ...TYPE.tableHead, letterSpacing: "0.07em", color: T.inkLight };
  * `RADIUS.modal`, véu `T.scrim`, sombra `T.drawer`, Esc e véu fecham, exceto em voo); no celular, `BottomSheet`.
  * Nunca `ModalShell` (SPEC §1).
  */
-export function TimezoneDialogShell({ title, isMobile = false, busy = false, onClose, dataSpec, gap = SPACE[16], phonePadding = `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px`, children }) {
-  const ref = useRef(null);
-  useFocusTrap(ref, !isMobile);
+/** A janela do topo: a última `aria-modal` do documento (o seletor aberto por cima é portalizado depois). */
+const isTopmost = (root) => {
+  const modals = document.querySelectorAll('[aria-modal="true"]');
+  return modals.length === 0 || modals[modals.length - 1] === root;
+};
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Prende o Tab e trata o Esc só enquanto esta janela é a do topo: com o seletor aberto por cima, ele manda
+ * (Esc fecha só o seletor, Tab fica nele). Devolve o foco a quem abriu ao desmontar.
+ */
+function useTopmostDialog(ref, { onClose, busy, enabled }) {
+  const latest = useRef({ onClose, busy });
+  latest.current = { onClose, busy };
   useEffect(() => {
-    if (isMobile) return undefined;
-    const onKey = (event) => { if (event.key === "Escape" && !busy) onClose?.(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [isMobile, busy, onClose]);
+    if (!enabled) return undefined;
+    const opener = document.activeElement;
+    const onKey = (event) => {
+      const root = ref.current;
+      if (!root || !isTopmost(root)) return;
+      if (event.key === "Escape") {
+        if (!latest.current.busy) latest.current.onClose?.();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = [...root.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+      else if (!root.contains(active)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      if (opener && document.contains(opener) && typeof opener.focus === "function") opener.focus();
+    };
+  }, [ref, enabled]);
+}
+
+// Celular: a folha `native` já recua 20 px dos lados (conteúdo a 20 do canto, como a prancha); por isso o corpo não soma outro recuo.
+export function TimezoneDialogShell({ title, isMobile = false, busy = false, onClose, dataSpec, gap = SPACE[16], phonePadding = `${SPACE[8]}px 0 ${SPACE[24]}px`, children }) {
+  const ref = useRef(null);
+  useTopmostDialog(ref, { onClose, busy, enabled: !isMobile });
 
   if (isMobile) {
     return (
-      <BottomSheet trapFocus title={title} ariaLabel={title} dismissible={!busy} onClose={onClose} testIdPrefix="timezone-dialog">
+      <BottomSheet native trapFocus title={title} ariaLabel={title} dismissible={!busy} onClose={onClose} testIdPrefix="timezone-dialog">
         <div data-spec={dataSpec} style={{ display: "flex", flexDirection: "column", gap, padding: phonePadding }}>{children}</div>
       </BottomSheet>
     );
@@ -82,7 +118,7 @@ function ZoneCard({ label, card, next = false }) {
  */
 export function ChangeOrganizationTimezoneDialog({ currentZone, newZone, isMobile = false, onConfirm, onClose }) {
   const now = useMinuteClock();
-  const stacked = useIsNarrow(371) && isMobile; // tokens-ok: 371 = 340 px úteis + 2 × SPACE[16] de margem da folha (SPEC §2.3)
+  const stacked = useIsNarrow(379) && isMobile; // tokens-ok: 379 = 340 px úteis - 1 + 2 × SPACE[20] de margem da folha (SPEC §2.3)
   const [busy, setBusy] = useState(false);
   const [errorKind, setErrorKind] = useState(null);
   const cancelRef = useRef(null);

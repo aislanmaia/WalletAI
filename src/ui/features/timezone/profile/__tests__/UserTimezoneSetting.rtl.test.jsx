@@ -151,6 +151,46 @@ describe("Seu fuso horário: folha / janela (§2.4, §5 'Folha Seu fuso')", () =
     expect(updateMyProfile).toHaveBeenCalledWith({ timezone: "Europe/Lisbon" });
   });
 
+  it("Esc inside the picker closes only the picker: focus back on 'Escolher outro fuso', sheet and pending choice kept", async () => {
+    const dialog = await openSheet();
+    await user.click(within(dialog).getByRole("radio", { name: /Tóquio/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Escolher outro fuso" }));
+    await screen.findByRole("dialog", { name: "Escolher o fuso" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Escolher o fuso" })).toBeNull());
+    const sheet = screen.getByRole("dialog", { name: "Seu fuso horário" });
+    expect(within(sheet).getByRole("button", { name: "Escolher outro fuso" })).toHaveFocus();
+    expect(within(sheet).getByRole("radio", { name: /Tóquio/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(sheet).getByRole("button", { name: "Salvar" })).toBeEnabled();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Tab inside the picker over the sheet walks search -> chosen option -> Fechar (only the top dialog traps focus)", async () => {
+    // jsdom has no layout: the traps skip elements with a null offsetParent, so give every element one.
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return this.parentNode; } });
+    const dialog = await openSheet();
+    await user.click(within(dialog).getByRole("button", { name: "Escolher outro fuso" }));
+    const picker = await screen.findByRole("dialog", { name: "Escolher o fuso" });
+    await waitFor(() => expect(within(picker).getByRole("textbox")).toHaveFocus());
+    await user.tab();
+    expect(document.activeElement).toHaveAttribute("role", "option");
+    expect(picker).toContainElement(document.activeElement);
+    await user.tab();
+    expect(document.activeElement).toBe(within(picker).getByRole("button", { name: "Fechar" }));
+    delete HTMLElement.prototype.offsetParent;
+  });
+
+  it("an own zone equal to the organization's is the selected own choice and 'Usar o da organização' saves null", async () => {
+    updateMyProfile.mockResolvedValue(ME);
+    const dialog = await openSheet({ initialUser: { ...ME, timezone: "America/Sao_Paulo" } });
+    const options = within(dialog).getAllByRole("radio");
+    expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+    await user.click(options[0]);
+    await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    expect(updateMyProfile).toHaveBeenCalledWith({ timezone: null });
+  });
+
   it("error: the copy in a role=alert above Salvar; the sheet stays open and Salvar is active again", async () => {
     updateMyProfile.mockRejectedValue(httpError(500));
     const dialog = await openSheet();

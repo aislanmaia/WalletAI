@@ -114,6 +114,17 @@ describe("F-C4 success, busy and undo", () => {
     await waitFor(() => expect(rowText()).toContain("Brasília · hoje é sáb, 12/12"));
   });
 
+  it("Desfazer that fails is not silent: the toast says so and offers Desfazer again", async () => {
+    updateOrganizationTimezone.mockResolvedValueOnce(TOKYO_ORG()).mockRejectedValueOnce(httpError(500)).mockResolvedValueOnce(org());
+    await openDialogFor(/^Tóquio/);
+    await user.click(within(await screen.findByRole("dialog", { name: dialogName })).getByRole("button", { name: "Trocar para Tóquio" }));
+    await user.click(await screen.findByRole("button", { name: "Desfazer" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Não foi possível desfazer. Tente de novo.");
+    expect(rowText()).toContain("Tóquio");
+    await user.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(rowText()).toContain("Brasília · hoje é sáb, 12/12"));
+  });
+
   it("organization switch with a late PATCH answer: no toast, no dialog, nothing of A", async () => {
     const patch = deferred();
     updateOrganizationTimezone.mockReturnValue(patch.promise);
@@ -174,6 +185,10 @@ describe("§5 'Janela troca' errors", () => {
   });
 });
 
+const stubNarrow = (maxWidth) => {
+  window.matchMedia = (query) => ({ matches: query === `(max-width: ${maxWidth}px)`, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+};
+
 describe("phone: the change sheet (no board; built from the §2.3 rows)", () => {
   it("is a bottom sheet with the same content, buttons at full width, the primary on top, all targets >= 44", async () => {
     await openDialogFor(/^Tóquio/, { isMobile: true });
@@ -188,5 +203,24 @@ describe("phone: the change sheet (no board; built from the §2.3 rows)", () => 
     expect(document.querySelector('[data-spec="2.3.2"]').style.minHeight).toBe("44px");
     await user.click(cancel);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+  });
+
+  it("sheet shell: a close target of 44, side inset from the sheet only (20 px), the title as a heading", async () => {
+    await openDialogFor(/^Tóquio/, { isMobile: true });
+    const sheet = await screen.findByRole("dialog", { name: dialogName });
+    expect(within(sheet).getByRole("heading", { name: dialogName })).toBeInTheDocument();
+    expect(Number.parseInt(within(sheet).getByRole("button", { name: "Fechar" }).style.height, 10)).toBeGreaterThanOrEqual(44);
+    // The native sheet already insets its content 20 px from each edge (board); the body adds no second inset.
+    expect(document.querySelector('[data-spec="2.3.4"]').style.paddingLeft).toBe("0px");
+  });
+
+  it("below 379 px of viewport (< 340 usable px) the HOJE/NOVO cards stack; at 390 they sit side by side", async () => {
+    await openDialogFor(/^Tóquio/, { isMobile: true });
+    expect(document.querySelector('[data-spec="2.3.5"]').style.gridTemplateColumns).toContain("24px");
+    cleanup();
+    stubNarrow(379);
+    await openDialogFor(/^Tóquio/, { isMobile: true });
+    expect(document.querySelector('[data-spec="2.3.5"]').style.gridTemplateColumns).toBe("1fr");
+    delete window.matchMedia;
   });
 });

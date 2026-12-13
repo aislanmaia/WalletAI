@@ -9,7 +9,7 @@ import { useUserTimezone } from "../../../time/useUserTimezone.js";
 import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { TimezoneDialogShell } from "./ChangeOrganizationTimezoneDialog.jsx";
-import { buildUserTimezoneOptions, normalizeUserZone } from "./userTimezoneOptions.js";
+import { buildUserTimezoneOptions } from "./userTimezoneOptions.js";
 
 // SPEC-telas §2.4 "Folha/janela" e §5 "Folha Seu fuso". data-spec: 2.4.3 folha/janela, 2.4.4 opção da organização,
 // 2.4.5 opção do aparelho, 2.4.6 opção salva, 2.4.7 "Escolher outro fuso", 2.4.8 "Salvar".
@@ -45,12 +45,12 @@ export function UserTimezoneSheet({ organizationZone, savedZone = null, isMobile
   const { save, saving } = useUserTimezone();
   const now = useMinuteClock();
   const [deviceZone] = useState(() => deviceTimezone());
-  const [chosen, setChosen] = useState(() => normalizeUserZone(savedZone, organizationZone));
+  const [chosen, setChosen] = useState(() => savedZone || null);
   const [picking, setPicking] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const options = buildUserTimezoneOptions({ organizationZone, deviceZone, chosen, now });
-  const unchanged = chosen === normalizeUserZone(savedZone, organizationZone);
+  const unchanged = chosen === (savedZone || null);
 
   const submit = async () => {
     setFailed(false);
@@ -60,7 +60,7 @@ export function UserTimezoneSheet({ organizationZone, savedZone = null, isMobile
   };
 
   return (
-    <TimezoneDialogShell title={TITLE} isMobile={isMobile} busy={saving} onClose={onClose} dataSpec="2.4.3" gap={SPACE[10]} phonePadding={`${SPACE[16]}px ${SPACE[20]}px ${SPACE[28]}px`}>
+    <TimezoneDialogShell title={TITLE} isMobile={isMobile} busy={saving} onClose={onClose} dataSpec="2.4.3" gap={SPACE[10]} phonePadding={`${SPACE[16]}px 0 ${SPACE[28]}px`}>
       <p style={{ ...TYPE.rowTextSheet, color: T.inkMid, margin: 0 }}>{SUPPORT}</p>
       <div role="radiogroup" aria-label={TITLE} style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
         {options.map((option) => <ZoneOption key={option.key} option={option} disabled={saving} onChoose={(picked) => setChosen(picked.value)} />)}
@@ -75,7 +75,7 @@ export function UserTimezoneSheet({ organizationZone, savedZone = null, isMobile
         {saving ? "Salvando…" : "Salvar"}
       </Btn>
       <TimezonePicker open={picking} value={chosen ?? organizationZone} context="user" isMobile={isMobile} deviceZone={deviceZone}
-        onSelect={(id) => { setPicking(false); if (id) setChosen(normalizeUserZone(id, organizationZone)); }} onClose={() => setPicking(false)} />
+        onSelect={(id) => { setPicking(false); if (id) setChosen(id); }} onClose={() => setPicking(false)} />
     </TimezoneDialogShell>
   );
 }

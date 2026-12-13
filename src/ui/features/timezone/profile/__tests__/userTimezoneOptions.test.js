@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { T22 } from "../../../../time/__tests__/instants.js";
-import { buildUserTimezoneOptions, normalizeUserZone } from "../userTimezoneOptions.js";
+import { buildUserTimezoneOptions } from "../userTimezoneOptions.js";
 
 const SP = "America/Sao_Paulo";
 const base = { organizationZone: SP, deviceZone: "Asia/Tokyo", chosen: null, now: T22 };
@@ -42,15 +42,10 @@ describe("Seu fuso options (§2.4)", () => {
     expect(options[2]).toMatchObject({ title: "Bissau", meta: "Africa/Bissau" });
   });
 
-  it("a saved zone equal to the organization id selects the organization option (no duplicate)", () => {
+  it("an own zone equal to the organization's still shows as the user's own (selected third option), so they can switch back", () => {
     const options = buildUserTimezoneOptions({ ...base, chosen: SP });
-    expect(keys(options)).toEqual(["organization", "device"]);
-    expect(options[0].selected).toBe(true);
-  });
-
-  it("normalizeUserZone folds 'same as the organization' into null so Salvar knows nothing changed", () => {
-    expect(normalizeUserZone(SP, SP)).toBeNull();
-    expect(normalizeUserZone(null, SP)).toBeNull();
-    expect(normalizeUserZone("Asia/Tokyo", SP)).toBe("Asia/Tokyo");
+    expect(keys(options)).toEqual(["organization", "device", "saved"]);
+    expect(options.find((option) => option.selected)).toMatchObject({ key: "saved", value: SP });
+    expect(options[0].selected).toBe(false);
   });
 });

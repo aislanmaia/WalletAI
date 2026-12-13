@@ -18,6 +18,8 @@ import { isNoopTimezoneChange } from "./organizationTimezoneEffects.js";
 /** F-C1: só a dona troca o fuso da organização (consultor e membro veem a linha sem o botão). */
 export const TIMEZONE_CHANGE_ROLE = "owner";
 
+/** §5 não traz texto para o desfazer que falha: este usa o mesmo aviso (`UndoToast`), com "Desfazer" de novo. */
+const UNDO_ERROR = "Não foi possível desfazer. Tente de novo.";
 const HELP = 'Define o "hoje" e o saldo de todos da organização. Só a dona troca.';
 const LABEL_STYLE = { ...TYPE.tableHead, letterSpacing: "0.07em", color: T.inkLight, marginBottom: SPACE[2] }; // tokens-ok: rótulo 11/700 .07em = o de "Moeda base"
 
@@ -56,8 +58,15 @@ export function OrganizationTimezoneSetting({ membershipRole = null, isMobile = 
     return result;
   };
   const onUndo = async () => {
-    setToast(null);
-    await actions.undoLastChange();
+    const result = await actions.undoLastChange();
+    if (result.ok) {
+      setToast(null);
+    } else if (result.kind === "stale") {
+      setToast(null);
+    } else {
+      // Sem falha calada: o aviso diz que não deu e mantém "Desfazer" para tentar de novo (a volta continua guardada).
+      setToast({ organizationId, id: Date.now(), label: UNDO_ERROR });
+    }
   };
 
   return (
