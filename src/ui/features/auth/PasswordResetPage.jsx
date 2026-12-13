@@ -94,7 +94,7 @@ export function PasswordResetPage({ token, onResetPassword, onComplete, onValida
       await onResetPassword(token.trim(), password);
       setSuccess(true);
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Nao foi possivel redefinir a senha.");
+      setError(nextError instanceof Error ? nextError.message : "Não foi possível redefinir a senha.");
     } finally {
       setLoading(false);
     }

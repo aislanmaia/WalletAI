@@ -74,7 +74,7 @@ export async function submitConversationalOnboarding(data) {
     throw new Error(formatOnboardingApiError(error));
   }
   if (!organization?.id) {
-    throw new Error("Nao foi possivel criar sua organizacao. Tente novamente.");
+    throw new Error("Não foi possível criar sua organização. Tente novamente.");
   }
   const orgId = organization.id;
 

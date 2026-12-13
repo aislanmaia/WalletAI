@@ -365,7 +365,7 @@ export async function submitOnboarding(data) {
   if (!organization?.id) {
     // Resposta fora do contrato: parar aqui é melhor do que seguir gravando
     // receita e cartão em `undefined`.
-    throw new Error("Nao foi possivel criar sua organizacao. Tente novamente.");
+    throw new Error("Não foi possível criar sua organização. Tente novamente.");
   }
 
   // Daqui em diante nada pode derrubar o onboarding. Cada etapa é opcional e

@@ -22,7 +22,7 @@ describe("App — casca da Visão Geral enquanto a sessão carrega", () => {
 
   it("a casca vem antes da tela 'Carregando sua sessão' (que continua para as outras rotas)", () => {
     const shell = APP.indexOf("<DashboardBootShell");
-    const loading = APP.indexOf("Carregando sua sessao");
+    const loading = APP.indexOf("Carregando sua sessão");
     expect(shell).toBeGreaterThan(0);
     expect(loading).toBeGreaterThan(shell);
   });
