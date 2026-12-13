@@ -59,6 +59,7 @@ const NBSP = " ";
 
 const clientRow = ({ id, name, currency, patrimonio = "12500.00", balance = "4200.00" }) => ({
   organization_id: id,
+  today: "2026-06-30",
   organization_name: `Org ${name}`,
   role: "consultant",
   membership_created_at: "2026-01-01T00:00:00",

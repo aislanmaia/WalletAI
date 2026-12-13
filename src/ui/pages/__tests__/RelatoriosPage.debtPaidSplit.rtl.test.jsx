@@ -39,6 +39,7 @@ vi.mock("recharts", () => {
 
 import { clearRequestMemory } from "../../features/cards/model/hooks/requestKey.js";
 import { reportsExportScope } from "../../features/export/reportsExport.js";
+import { orgTodayModule } from "../../features/cardHub/__tests__/orgTodayMock.js";
 import { RelatoriosPage } from "../RelatoriosPage.jsx";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
@@ -65,7 +66,7 @@ describe.each([["desktop", false], ["celular", true]])("Relatórios (%s) — Dí
     expect(screen.getByText("Dívidas no período")).toBeTruthy();
     expect(screen.getByText("Abateram a dívida")).toBeTruthy();
     expect(screen.getByTestId("debt-paid-split-excluded").textContent).toBe("Parte dos pagamentos sem divisão conhecida (1)");
-    const scope = reportsExportScope("6m");
+    const scope = reportsExportScope("6m", orgTodayModule().useOrganizationToday().today);
     expect(api.getDebtPaidSplit).toHaveBeenCalledWith("org-1", { start: scope.dateStart, end: scope.dateEnd });
   });
 

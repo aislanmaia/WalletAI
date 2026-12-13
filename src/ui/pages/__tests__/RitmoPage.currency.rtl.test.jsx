@@ -44,6 +44,7 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
 }));
 
 import { RitmoPage } from "../RitmoPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "44444444-4444-4444-8444-444444444444";
 const today = new Date();
