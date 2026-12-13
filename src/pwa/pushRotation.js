@@ -42,6 +42,15 @@ export async function forgetDevice(cacheStorage = globalThis.caches) {
   }
 }
 
+/** ArrayBuffer/view → base64url (a chave VAPID que o navegador informa na assinatura). */
+function keyToBase64Url(key) {
+  if (!key) return null;
+  const bytes = ArrayBuffer.isView(key) ? new Uint8Array(key.buffer, key.byteOffset, key.byteLength) : new Uint8Array(key);
+  let bin = "";
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 async function readDevice(cacheStorage) {
   try {
     const cache = await cacheStorage.open(PUSH_META_CACHE);
@@ -79,7 +88,9 @@ export async function handleSubscriptionChange(event, deps) {
       body: JSON.stringify({ old_endpoint: old.endpoint, old_auth: old.auth, endpoint: next.endpoint, keys: keysOf(next) }),
     });
     if (!res.ok) return false;
-    await rememberDevice(next, stored?.vapid ?? null, deps.caches);
+    // Guarda a chave junto, senão a próxima troca sem `oldSubscription` não consegue reassinar.
+    const vapid = stored?.vapid ?? keyToBase64Url(event?.oldSubscription?.options?.applicationServerKey);
+    await rememberDevice(next, vapid, deps.caches);
     return true;
   } catch {
     return false;

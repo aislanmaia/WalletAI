@@ -65,6 +65,15 @@ describe("handleSubscriptionChange", () => {
     expect(bodyOf(d)).toMatchObject({ old_endpoint: "https://fcm.googleapis.com/o", old_auth: "a-o", endpoint: "https://fcm.googleapis.com/n" });
   });
 
+  it("with nothing remembered, keeps the key the old subscription carried, so the next swap can resubscribe", async () => {
+    const d = deps();
+    const old = { ...sub("https://fcm.googleapis.com/o", "a-o"), options: { applicationServerKey: new Uint8Array([1, 0, 1]).buffer } };
+    expect(await handleSubscriptionChange({ oldSubscription: old, newSubscription: sub("https://fcm.googleapis.com/n", "a-n") }, d)).toBe(true);
+    const next = deps({ caches: d.caches });
+    expect(await handleSubscriptionChange({}, next)).toBe(true);
+    expect(next.toKey).toHaveBeenCalledWith("AQAB");
+  });
+
   it("reuses a subscription the browser already holds instead of creating another", async () => {
     const d = deps({ current: sub("https://fcm.googleapis.com/held", "a-h") });
     await rememberDevice(sub("https://fcm.googleapis.com/old", "auth-old"), "VAPID", d.caches);
