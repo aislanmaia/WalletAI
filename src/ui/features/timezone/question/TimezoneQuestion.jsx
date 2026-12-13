@@ -25,6 +25,7 @@ const UNDO_ERROR = "Não foi possível desfazer. Tente de novo.";
 const FORBIDDEN = "Só a dona da organização pode trocar o fuso.";
 const UNDOING = "Desfazendo…";
 const NOTE = "Nenhum lançamento muda de data. Esta pergunta não aparece de novo; dá para trocar em Perfil › Organização.";
+const TITLE_TRACKING = "-0.01em"; // tokens-ok: letter-spacing do título na prancha Pergunta-celular (TYPE.drawerTitle não tem; sem ele quebra em 2 linhas aos 390)
 const ICON_BOX = 48; // tokens-ok: ícone 48×48 (SPEC §2.5 linha 2; valor sem token)
 const ICON_SIZE = 24; // tokens-ok: relógio 24 (SPEC §2.5 linha 2)
 const TITLE_BODY_GAP = 6; // tokens-ok: gap 6 do título ao corpo (SPEC §2.5 linha 4)
@@ -78,7 +79,7 @@ function Body({ organizationZone, deviceZone, now, isMobile, busy, error, onUse,
         <Clock size={ICON_SIZE} strokeWidth={1.8} color={T.blueDeep} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: TITLE_BODY_GAP }}>
-        <h2 data-spec="2.5.3" style={{ ...TYPE.drawerTitle, letterSpacing: "-0.01em", margin: 0, color: T.ink }}>{title}</h2>
+        <h2 data-spec="2.5.3" style={{ ...TYPE.drawerTitle, letterSpacing: TITLE_TRACKING, margin: 0, color: T.ink }}>{title}</h2>
         <p data-spec="2.5.4" style={{ ...TYPE.rowTextSheet, margin: 0, color: T.inkMid }}>
           {`Sua organização usa o horário de ${org}. Quer usar o de ${device}? Ele define o "hoje" e o saldo de todos da organização.`}
         </p>
