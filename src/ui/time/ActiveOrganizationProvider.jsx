@@ -123,7 +123,8 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
   useEffect(() => {
     if (!organizationId) return undefined;
     const zoneKnown = isValidTimeZone(timezone);
-    const staleToday = () => zoneKnown && todayInZone(new Date(), timezone) !== shownToday;
+    // Só um dia do servidor ATRÁS do dia local da organização é velho (ISO compara como texto); à frente é relógio do aparelho atrasado.
+    const staleToday = () => zoneKnown && Boolean(shownToday) && todayInZone(new Date(), timezone) > shownToday;
     const needsRead = () => errored || !fresh || staleToday();
     let timer;
     let cancelled = false;

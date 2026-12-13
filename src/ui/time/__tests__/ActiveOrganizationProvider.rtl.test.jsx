@@ -250,6 +250,19 @@ describe("F-H1 the midnight re-read always re-arms (backoff 30 s, 1 min, 2 min, 
   });
 });
 
+describe("F-H1 a server day AHEAD of the device clock is not stale", () => {
+  it("does not poll: only a day behind the organization's local day triggers the retries", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date("2026-12-12T15:00:00Z")); // 12/12 in São Paulo; the device is slow
+    getOrganization.mockResolvedValue(org("org-a", { today: "2026-12-13" }));
+    const { result } = setup({ current: { organizationId: "org-a" } });
+    await advance(0);
+    expect(result.current.today.today).toBe("2026-12-13");
+    await advance(20 * 60_000);
+    expect(getOrganization).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("F-H0/F-H2 the login-time `today` of my-organizations is not fresh and the device never fills in", () => {
   it("is loading with today null until the first read of the organization succeeds, even if the device clock says otherwise", async () => {
     vi.useFakeTimers(FAKE);
