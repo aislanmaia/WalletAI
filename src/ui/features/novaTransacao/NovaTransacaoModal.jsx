@@ -258,6 +258,10 @@ export const NovaTransacaoModal = ({
   const [cardId,    setCardId]    = useState("");
   // F-L1: dia sugerido = hoje do usuário (F-H3). Dinheiro (subtexto, aviso) lê o hoje da organização (F-H1), `null` até chegar.
   const userToday = useUserToday();
+  // O "Já paguei" só manda `paid_on` ao CRIAR um lançamento avulso: editar e recorrência não o enviam, então nada de aviso nem subtexto.
+  // A pessoa mexeu na data nesta abertura? Enquanto não, a data sugerida acompanha o hoje do usuário (que pode chegar/mudar depois de abrir).
+  const dateTouchedRef = useRef(false);
+  const paidFlowApplies = !novaRecorrencia && !isRecurring && !preConfig?.isEditRecorrencia && !(preConfig?.editingTransactionId != null && String(preConfig.editingTransactionId).trim() !== "");
   const { today: orgToday } = useOrganizationToday();
   const [txDateYmd, setTxDateYmd]  = useState(() => userToday);
   // Fase 0 (cash model): conta de liquidação + "já paguei?" (settlement) p/ métodos não-cartão.
@@ -1188,6 +1192,14 @@ export const NovaTransacaoModal = ({
     setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, null, userToday));
   }, [open, novaRecorrencia, preConfig, organizationId]);
 
+  // Data sugerida: acompanha o hoje do usuário até a pessoa escolher uma data (o `today`/fuso pode chegar depois de abrir).
+  useEffect(() => { dateTouchedRef.current = false; }, [open, novaRecorrencia, preConfig, organizationId]);
+  useEffect(() => {
+    if (!open || dateTouchedRef.current) return;
+    setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, preConfig, userToday));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só o hoje do usuário dispara; o resto tem o efeito de abertura
+  }, [userToday]);
+
   /** Busca a lista de cartões (linhas do picker do drawer). Reusada pelo fetch inicial e pelo quick-add. */
   const fetchModalCardRows = useCallback(async () => {
     const cardRows = await listCreditCards(organizationId);
@@ -1643,6 +1655,10 @@ export const NovaTransacaoModal = ({
     const projEom = projMeta?.projectedEom ?? null;
     const projInsufficient =
       tipo === "despesa" && projMeta?.projectionKind === "insufficient_history";
+    // Absência nunca vira "sem dados": sem o hoje da organização o ritmo está carregando (ou a leitura falhou).
+    const orgTodayStatus = financialImpact.orgTodayStatus;
+    const orgTodayFailed = tipo === "despesa" && orgTodayStatus === "error";
+    const orgTodayWaiting = tipo === "despesa" && !orgTodayFailed && orgTodayStatus != null && orgTodayStatus !== "ready";
 
     const catRowForImpact =
       categoryTagId != null && String(categoryTagId).length > 0
@@ -1661,7 +1677,9 @@ export const NovaTransacaoModal = ({
           ? `${Math.round(pctAfter)}% do orçamento desta categoria`
           : "—",
       projVal:
-        tipo === "despesa" && projInsufficient
+        tipo === "despesa" && orgTodayWaiting
+          ? "…"
+          : tipo === "despesa" && projInsufficient
           ? "—"
           : tipo === "despesa" && projEom != null && Number.isFinite(projEom)
             ? fmtImpactMoney(projEom, financialImpact.currency)
@@ -1669,7 +1687,11 @@ export const NovaTransacaoModal = ({
       projSub:
         tipo === "receita"
           ? "Não aplicável à receita"
-          : projInsufficient
+          : orgTodayWaiting
+            ? "Carregando…"
+            : orgTodayFailed
+              ? "Não foi possível carregar o dia da organização."
+              : projInsufficient
             ? "Precisa de gasto real antes no mês"
             : projEom != null && Number.isFinite(projEom)
               ? "Tendência se o ritmo continuar"
@@ -1698,6 +1720,7 @@ export const NovaTransacaoModal = ({
     financialImpact.preview,
     financialImpact.currency,
     financialImpact.categoryProjectionMeta,
+    financialImpact.orgTodayStatus,
     tipo,
     categoryTagId,
     cat,
@@ -1967,7 +1990,7 @@ export const NovaTransacaoModal = ({
             <div style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink }}>{copy.settledToggle}</div>
             <div data-spec="2.6.subtexto" style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 1 }}>
               {settled
-                ? settledSubtext({ date: txDateYmd, orgToday })
+                ? (paidFlowApplies ? settledSubtext({ date: txDateYmd, orgToday }) : "")
                 : copy.pendingHint}
             </div>
           </div>
@@ -2938,12 +2961,12 @@ export const NovaTransacaoModal = ({
                     locale={APP_UI_LOCALE}
                     value={txDateYmd}
                     onChange={(v) => {
-                      setTxDateYmd(v);
+                      dateTouchedRef.current = true; setTxDateYmd(v);
                       writeStoredNovaTransacaoDate(organizationId, v, userToday);
                     }}
                   />
                   <InstallmentDueNote preConfig={preConfig} />
-                  <OrgDayHint date={txDateYmd} settled={settled} method={method} />
+                  {paidFlowApplies ? <OrgDayHint date={txDateYmd} settled={settled} method={method} /> : null}
                 </div>
 
                 {/* Método de pagamento */}
@@ -3903,6 +3926,7 @@ export const NovaTransacaoModal = ({
                     </div>
                   )}
                 </div>
+                <div>
                 <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
                   <div>
                     <div style={{ ...G, fontSize: 11, fontWeight:700, color:T.inkMid, textTransform:"uppercase", letterSpacing:"0.09em", marginBottom:8 }}>Categoria</div>
@@ -3952,15 +3976,16 @@ export const NovaTransacaoModal = ({
                       locale={APP_UI_LOCALE}
                       value={txDateYmd}
                       onChange={(v) => {
-                        setTxDateYmd(v);
+                        dateTouchedRef.current = true; setTxDateYmd(v);
                         writeStoredNovaTransacaoDate(organizationId, v, userToday);
                       }}
                     />
                   <InstallmentDueNote preConfig={preConfig} />
                   </div>
                 </div>
-                {/* Painel: o aviso ocupa a linha inteira, abaixo de Categoria | Data (a coluna da Data é estreita demais). */}
-                <OrgDayHint date={txDateYmd} settled={settled} method={method} />
+                {/* Painel: o aviso ocupa a linha inteira, 10 px abaixo de Categoria | Data (a coluna da Data é estreita demais). */}
+                {paidFlowApplies ? <OrgDayHint date={txDateYmd} settled={settled} method={method} /> : null}
+                </div>
                 <div>
                   <div style={{ ...G, fontSize: 11, fontWeight:700, color:T.inkMid, textTransform:"uppercase", letterSpacing:"0.09em", marginBottom:8 }}>Tags</div>
                   {detailTagsError ? (

@@ -46,7 +46,7 @@ export function useNovaTransacaoFinancialImpact({
     !recorre;
 
   // O: o ritmo do mês e a linha de referência contam a partir do hoje da ORGANIZAÇÃO; sem ele, sem projeção (nunca o dia do aparelho).
-  const { today: orgToday } = useOrganizationToday();
+  const { today: orgToday, status: orgTodayStatus } = useOrganizationToday();
 
   const shouldFetchImpact = live && open && impactPanelOpen;
 
@@ -339,5 +339,7 @@ export function useNovaTransacaoFinancialImpact({
     showProjLine,
     categoryProjectedEom,
     categoryProjectionMeta,
+    /** "ready" | "loading" | "error" | "idle": sem o hoje da organização o ritmo não é "sem dados", é carregando/erro. */
+    orgTodayStatus,
   };
 }

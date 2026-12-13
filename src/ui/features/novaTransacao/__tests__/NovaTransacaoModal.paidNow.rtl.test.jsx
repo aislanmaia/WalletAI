@@ -30,10 +30,12 @@ vi.mock("../../tags/useNovaTransacaoDetailTags.js", () => ({
     findByLabel: () => null, ensureDetailTag: vi.fn(), labelForDetailId: () => "", detailTagRowsForCategory: [], error: "",
   }),
 }));
+const impactState = vi.hoisted(() => ({ preview: null, orgTodayStatus: "ready" }));
 vi.mock("../useNovaTransacaoFinancialImpact.js", () => ({
   useNovaTransacaoFinancialImpact: () => ({
-    impactLive: false, preview: null, previewLoading: false, previewError: "", spendingLoading: false, spendingError: "",
+    impactLive: true, currency: "BRL", preview: impactState.preview, previewLoading: false, previewError: "", spendingLoading: false, spendingError: "",
     chartData: [], refLineDay: null, showProjLine: false, categoryProjectedEom: null, categoryProjectionMeta: null,
+    orgTodayStatus: impactState.orgTodayStatus,
   }),
 }));
 vi.mock("../useNovaTransacaoPeriodSaldo.js", () => ({
@@ -55,6 +57,8 @@ const org = (over = {}) => ({ id: "org-1", name: "Casa", timezone: "America/Sao_
 const TOKYO_USER = { id: 1, timezone: "Asia/Tokyo" };
 
 beforeEach(() => {
+  impactState.preview = null;
+  impactState.orgTodayStatus = "ready";
   localStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(T22); // org SP: 12/12 22:00; user Tokyo: 13/12 10:00
@@ -80,10 +84,12 @@ const preConfig = (extra = {}) => ({
   tags: [], detailTagIds: [], detailTagDisplayById: {}, ...extra,
 });
 
+const BASE_PRE_CONFIG = preConfig(); // identidade estável: um preConfig novo a cada render reabriria o formulário
+
 function Harness({ organizationId = "org-1", organization = org(), user = TOKYO_USER, ...props }) {
   return (
     <ActiveOrganizationProvider organizationId={organizationId} initialOrganization={organization} user={user}>
-      <NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId={organizationId} dataMode="live" preConfig={preConfig()} {...props} />
+      <NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId={organizationId} dataMode="live" preConfig={BASE_PRE_CONFIG} {...props} />
     </ActiveOrganizationProvider>
   );
 }
@@ -283,5 +289,72 @@ describe("NovaTransacaoModal — o reenvio protegido não depende da hora (paid_
     const resend = txPosts()[sentAfterOther];
     expect(resend[1]).toEqual(first[1]);
     expect(resend[2].headers["Idempotency-Key"]).toBe(first[2].headers["Idempotency-Key"]);
+  });
+});
+
+describe("NovaTransacaoModal — Já paguei só vale ao criar um lançamento avulso", () => {
+  it("editando: sem aviso e sem subtexto novo, mesmo com o interruptor ligado", async () => {
+    render(<Harness preConfig={preConfig({ editingTransactionId: 42 })} />);
+    expect(await screen.findByRole("switch", { name: "Já paguei" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+    expect(screen.queryByText(/^Entra no saldo/)).toBeNull();
+  });
+
+  it("recorrência: sem aviso e sem subtexto novo", async () => {
+    render(<Harness novaRecorrencia preConfig={preConfig({ recorre: true })} />);
+    await screen.findByRole("switch", { name: "Já paguei" });
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+    expect(screen.queryByText(/^Entra no saldo/)).toBeNull();
+  });
+});
+
+describe("NovaTransacaoModal — data sugerida acompanha o hoje do usuário até a pessoa escolher", () => {
+  const dateField = () => document.getElementById("nova-tx-date-desktop");
+
+  it("o fuso do usuário chega depois de abrir: a data sugerida passa de 12/12 para 13/12", async () => {
+    const { rerender } = render(<Harness user={{ id: 1, timezone: "America/Sao_Paulo" }} />);
+    await waitFor(() => expect(dateField()).toHaveTextContent("12/12/2026"));
+    rerender(<Harness user={TOKYO_USER} />);
+    await waitFor(() => expect(dateField()).toHaveTextContent("13/12/2026"));
+  });
+
+  it("a pessoa já escolheu a data: o hoje do usuário que muda depois não a sobrescreve", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness user={{ id: 1, timezone: "America/Sao_Paulo" }} />);
+    await waitFor(() => expect(dateField()).toHaveTextContent("12/12/2026"));
+    await user.click(dateField());
+    const calendar = await screen.findByRole("dialog", { name: "Calendário" });
+    await user.click(within(calendar).getByRole("button", { name: "10" }));
+    await waitFor(() => expect(dateField()).toHaveTextContent("10/12/2026"));
+    rerender(<Harness user={TOKYO_USER} />);
+    await Promise.resolve();
+    expect(dateField()).toHaveTextContent("10/12/2026");
+  });
+});
+
+describe("NovaTransacaoModal — cartão do ritmo sem o hoje da organização", () => {
+  const PREVIEW = {
+    category: { spent_after: "120", spent_before: "60", budget_amount: null, usage_percent_after: null, remaining_after: null, tag_name: "Alimentação" },
+    budgets_summary: { total_remaining_after: "0" }, month_projection: null,
+  };
+
+  it("carregando: o cartão diz Carregando…, nunca 'Sem dados'", async () => {
+    impactState.preview = PREVIEW;
+    impactState.orgTodayStatus = "loading";
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(await screen.findByText("Ver detalhes"));
+    expect(await screen.findAllByText("Carregando…")).not.toHaveLength(0);
+    expect(screen.queryByText("Sem dados para estimar o ritmo")).toBeNull();
+  });
+
+  it("leitura da organização falhou: o cartão diz que não carregou o dia", async () => {
+    impactState.preview = PREVIEW;
+    impactState.orgTodayStatus = "error";
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(await screen.findByText("Ver detalhes"));
+    expect(await screen.findAllByText("Não foi possível carregar o dia da organização.")).not.toHaveLength(0);
+    expect(screen.queryByText("Sem dados para estimar o ritmo")).toBeNull();
   });
 });
