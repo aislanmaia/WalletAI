@@ -76,7 +76,7 @@ const optionLabel = (c, withYear) => {
  */
 export function moveDestinations({ candidates, today = null }) {
   const list = candidates ?? [];
-  const currentYear = Number(String(today ?? "").slice(0, 4)) || new Date().getFullYear();
+  const currentYear = Number(String(today ?? "").slice(0, 4)) || null; // sem o hoje da organização, toda fatura leva o ano no rótulo
   const monthCount = new Map();
   for (const c of list) monthCount.set(c.month, (monthCount.get(c.month) ?? 0) + 1);
   const withYear = (c) => c.year !== currentYear || monthCount.get(c.month) > 1;

@@ -103,6 +103,7 @@ function RangeDateInput({
   const previa = hovered && hoverValue ? ymdToDraft(hoverValue, locale) : null;
   const [error, setError] = useState(null);
   const errId = useId();
+  const { today: rangeInputToday } = useOrganizationToday();
 
   useEffect(() => {
     setDraft(ymdToDraft(value, locale));
@@ -124,7 +125,8 @@ function RangeDateInput({
 
   const commitDraft = (raw, { blur = false } = {}) => {
     const parse = blur ? parseBrDateLooseOnCommit : parseBrDateLooseResult;
-    const res = parse(raw, min, max);
+    // O atalho "ddmm" usa o ano de hoje da organização (F-H1); sem o dia ainda, não se aplica.
+    const res = parse(raw, min, max, rangeInputToday ? Number(rangeInputToday.slice(0, 4)) : null);
     if (res.status === "ok") {
       onChange(res.ymd);
       setDraft(ymdToDraft(res.ymd, locale));

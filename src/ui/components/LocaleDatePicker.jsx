@@ -11,7 +11,8 @@ import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { T } from "../tokens";
 import { G, NUM } from "../typography";
-import { formatYmdToLocaleDisplay, todayLocalYmd } from "../data/transactionsAdapter.js";
+import { formatYmdToLocaleDisplay } from "../data/transactionsAdapter.js";
+import { useUserToday } from "../time/useUserToday.js";
 import { weekdayLabelsShort, formatCalendarNavMonth } from "./finclaCalendarI18n.js";
 import {
   FINCLA_CALENDAR_SHADOW,
@@ -246,7 +247,8 @@ export function LocaleDatePicker({
     setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1));
   };
 
-  const todayY = todayLocalYmd();
+  // "Hoje" do calendário e do botão "Hoje" = o dia do USUÁRIO (F-H3), nunca o relógio/fuso do aparelho.
+  const todayY = useUserToday();
 
   const canPrev =
     !minD ||
@@ -258,7 +260,7 @@ export function LocaleDatePicker({
       new Date(maxD.getFullYear(), maxD.getMonth(), 1).getTime();
 
   const goToday = () => {
-    const t = todayLocalYmd();
+    const t = todayY;
     if (!isDisabledYmd(t)) {
       onChange(t);
       setOpen(false);
@@ -289,7 +291,7 @@ export function LocaleDatePicker({
   };
 
   const handleDraftBlur = (e) => {
-    const res = parseBrDateLooseOnCommit(draft, min, max);
+    const res = parseBrDateLooseOnCommit(draft, min, max, Number(todayY.slice(0, 4)));
     if (res.status === "ok") {
       setDraft(formatYmdToLocaleDisplay(res.ymd, locale));
       setDraftError(null);
@@ -349,7 +351,7 @@ export function LocaleDatePicker({
     if (e.key !== "Enter") return;
     e.preventDefault();
     const raw = inputRef.current?.value ?? draft;
-    const res = parseBrDateLooseOnCommit(raw, min, max);
+    const res = parseBrDateLooseOnCommit(raw, min, max, Number(todayY.slice(0, 4)));
     if (res.status === "ok") {
       onChange(res.ymd);
       setDraft(formatYmdToLocaleDisplay(res.ymd, locale));

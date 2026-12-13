@@ -139,6 +139,7 @@ import {
 } from "../features/transactions/shared/TransactionRow.jsx";
 
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
+import { useOrganizationToday } from "../time/useOrganizationToday.js";
 import {
   EMPTY_IDS,
   useFilterNotFoundRecovery,
@@ -774,20 +775,22 @@ function TransacoesPageBody({
   }
   const PAGE_SIZE = pageSizeRef.current;
 
+  // O "hoje" da lista é o da ORGANIZAÇÃO (F-H1): o dia civil dela virado em Date local à meia-noite, só para comparar dias.
+  // Sem o dia ainda (F-H2) nada é rotulado "Hoje/Ontem" nem filtrado por período relativo: nunca o relógio do aparelho.
+  const { today: orgToday } = useOrganizationToday();
+  const todayDate = orgToday ? new Date(Number(orgToday.slice(0, 4)), Number(orgToday.slice(5, 7)) - 1, Number(orgToday.slice(8, 10))) : null;
   const parseDate = d => {
     if (!d) return new Date(0);
     const parts = d.split("/");
     if (parts.length === 3) return new Date(+parts[2], +parts[1]-1, +parts[0]);
-    if (parts.length === 2) return new Date(new Date().getFullYear(), +parts[1]-1, +parts[0]);
+    if (parts.length === 2) return todayDate ? new Date(todayDate.getFullYear(), +parts[1]-1, +parts[0]) : new Date(0);
     return new Date(0);
   };
   const fmtDateLabel = (d) => {
     const dt = parseDate(d);
-    const today = new Date();
-    const yest  = new Date();
-    yest.setDate(today.getDate() - 1);
-    if (dt.toDateString() === today.toDateString()) return "Hoje";
-    if (dt.toDateString() === yest.toDateString())  return "Ontem";
+    const yest = todayDate ? new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 1) : null;
+    if (todayDate && dt.toDateString() === todayDate.toDateString()) return "Hoje";
+    if (yest && dt.toDateString() === yest.toDateString())  return "Ontem";
     // Só a PRIMEIRA letra sobe. O `textTransform:"capitalize"` do CSS sobe a
     // inicial de CADA palavra e produzia "Quinta-Feira, 20 De Agosto" — em
     // português só o começo da frase é maiúsculo aqui.
@@ -2132,11 +2135,13 @@ function TransacoesPageBody({
   }, [catsSlug, filter.period, filter.customFrom, filter.customTo, filter.type, filter.settlement, accountsSlug, categoryLinkPending]);
 
   // Period presets
-  const TODAY = new Date();
+  const TODAY = todayDate;
   const periodFilter = (t) => {
     const d = parseDate(t.date);
     const period = filter.period;
     if (period === "tudo")    return true;
+    // Períodos relativos a hoje: sem o dia da organização ainda, não filtram (Carregando; nunca o dia do aparelho).
+    if (!TODAY && ["hoje", "semana", "mes", "mes-ant", "3m", "ano"].includes(period)) return true;
     if (period === "hoje")    return d.toDateString() === TODAY.toDateString();
     if (period === "semana")  { const w = new Date(TODAY); w.setDate(w.getDate()-7); return d >= w; }
     if (period === "mes")     return d.getMonth()===TODAY.getMonth() && d.getFullYear()===TODAY.getFullYear();
@@ -4145,7 +4150,7 @@ function TransacoesPageBody({
                     coveringAnchor={anchorCovering(tx, balanceAnchors)}
                     rowHeight={listRowHeight}
                     showDate={!isGrouped}
-                    dateLabel={rotuloDeData(tx.date)}
+                    dateLabel={rotuloDeData(tx.date, orgToday)}
                     /* Transferência (extrato de uma conta) não é transação: sem
                        editar/excluir/liquidar/duplicar — o toque só mostra o detalhe. */
                     quickActions={isLedgerOnlyRow(tx) ? null : quickActions}

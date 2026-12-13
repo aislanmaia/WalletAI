@@ -45,14 +45,15 @@ function formatMonthLabel(year, month) {
   return `${monthLabel.charAt(0).toUpperCase()}${monthLabel.slice(1, 3)}'${shortYear}`;
 }
 
-function parseMonthLabel(value) {
+/** `todayYear`: o ano de hoje da ORGANIZAÇÃO, só para um rótulo que veio sem ano; sem ele o rótulo sem ano fica sem ano (`null`). */
+function parseMonthLabel(value, todayYear = null) {
   const [monthPart, yearPart] = String(value || "").split("/");
   const months = {
     jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6,
     jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12,
   };
   const month = months[monthPart?.slice(0, 3).toLowerCase()] || 1;
-  const year = Number(yearPart) || new Date().getFullYear();
+  const year = Number(yearPart) || todayYear;
   return { month, year };
 }
 
@@ -108,10 +109,10 @@ export function buildCategoryComposition(categories) {
     }));
 }
 
-export function buildDriftData(response) {
+export function buildDriftData(response, todayYear = null) {
   const driftData = (response?.months ?? []).map((label, monthIndex) => {
-    const { month, year } = parseMonthLabel(label);
-    const row = { mes: formatMonthLabel(year, month) };
+    const { month, year } = parseMonthLabel(label, todayYear);
+    const row = { mes: year == null ? formatMonthLabel(2000, month).replace(/'\d+$/, "") : formatMonthLabel(year, month) };
 
     for (const category of response?.categories ?? []) {
       const labelPt = analyticsCategoryLabelPt(category);
@@ -359,6 +360,7 @@ export function buildVelocityDailyFromTransactions(
   dateStart,
   dateEnd,
   monthExpenseTotal,
+  todayIso = null,
 ) {
   const ds = String(dateStart || "");
   const de = String(dateEnd || "");
@@ -370,10 +372,10 @@ export function buildVelocityDailyFromTransactions(
   if (!y || !mo) return [];
 
   const dim = new Date(y, mo, 0).getDate();
-  const now = new Date();
-  const isCurrentMonth =
-    now.getFullYear() === y && now.getMonth() + 1 === mo;
-  const displayDays = isCurrentMonth ? Math.min(now.getDate(), dim) : dim;
+  // `todayIso` = o hoje da ORGANIZAÇÃO ("YYYY-MM-DD"): corta o mês corrente no dia de hoje. Sem ele (nunca o relógio do aparelho)
+  // o mês é lido inteiro.
+  const isCurrentMonth = Boolean(todayIso) && Number(todayIso.slice(0, 4)) === y && Number(todayIso.slice(5, 7)) === mo;
+  const displayDays = isCurrentMonth ? Math.min(Number(todayIso.slice(8, 10)), dim) : dim;
 
   const buckets = Array(dim + 1).fill(0);
 

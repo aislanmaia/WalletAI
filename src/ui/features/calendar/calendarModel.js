@@ -158,7 +158,7 @@ export function dayLongLabel(ymdStr) {
   return `${DOW_PT[d.getDay()]}, ${d.getDate()} de ${MONTHS_PT[d.getMonth()].toLowerCase()}`;
 }
 
-export function todayParts() {
-  const n = new Date();
-  return { year: n.getFullYear(), month: n.getMonth() + 1, ymd: ymd(n.getFullYear(), n.getMonth() + 1, n.getDate()) };
+/** `{year, month, ymd}` de um dia civil "YYYY-MM-DD" (o hoje da organização); nunca lê o relógio do aparelho. */
+export function partsOfYmd(day) {
+  return { year: Number(day.slice(0, 4)), month: Number(day.slice(5, 7)), ymd: day };
 }
