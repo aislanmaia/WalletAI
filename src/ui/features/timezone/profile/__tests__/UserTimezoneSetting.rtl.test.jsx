@@ -38,7 +38,15 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   user = userEvent.setup();
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+const restores = [];
+afterEach(() => { cleanup(); vi.useRealTimers(); while (restores.length) restores.pop()(); });
+
+/** jsdom has no layout: the focus traps skip elements with a null offsetParent, so give every element one (restored after the test). */
+function stubOffsetParent() {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+  Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return this.parentNode; } });
+  restores.push(() => { if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original); else delete HTMLElement.prototype.offsetParent; });
+}
 
 const openSheet = async (props) => {
   renderRow(props);
@@ -167,8 +175,7 @@ describe("Seu fuso horário: folha / janela (§2.4, §5 'Folha Seu fuso')", () =
   });
 
   it("Tab inside the picker over the sheet walks search -> chosen option -> Fechar (only the top dialog traps focus)", async () => {
-    // jsdom has no layout: the traps skip elements with a null offsetParent, so give every element one.
-    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return this.parentNode; } });
+    stubOffsetParent();
     const dialog = await openSheet();
     await user.click(within(dialog).getByRole("button", { name: "Escolher outro fuso" }));
     const picker = await screen.findByRole("dialog", { name: "Escolher o fuso" });
@@ -178,7 +185,6 @@ describe("Seu fuso horário: folha / janela (§2.4, §5 'Folha Seu fuso')", () =
     expect(picker).toContainElement(document.activeElement);
     await user.tab();
     expect(document.activeElement).toBe(within(picker).getByRole("button", { name: "Fechar" }));
-    delete HTMLElement.prototype.offsetParent;
   });
 
   it("an own zone equal to the organization's is the selected own choice and 'Usar o da organização' saves null", async () => {
@@ -189,6 +195,55 @@ describe("Seu fuso horário: folha / janela (§2.4, §5 'Folha Seu fuso')", () =
     await user.click(options[0]);
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(updateMyProfile).toHaveBeenCalledWith({ timezone: null });
+  });
+
+  it("phone: Esc with the picker stacked closes only the picker; the sheet below stays, focus back on 'Escolher outro fuso'", async () => {
+    const dialog = await openSheet({ isMobile: true });
+    await user.click(within(dialog).getByRole("radio", { name: /Tóquio/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Escolher outro fuso" }));
+    await screen.findByRole("dialog", { name: "Escolher o fuso" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Escolher o fuso" })).toBeNull(), { timeout: 2000 });
+    const sheet = screen.getByRole("dialog", { name: "Seu fuso horário" });
+    expect(within(sheet).getByRole("radio", { name: /Tóquio/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(sheet).getByRole("button", { name: "Escolher outro fuso" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+  });
+
+  it("phone: Tab inside the stacked picker keeps moving through the picker (the sheet below does not trap)", async () => {
+    stubOffsetParent();
+    const dialog = await openSheet({ isMobile: true });
+    await user.click(within(dialog).getByRole("button", { name: "Escolher outro fuso" }));
+    const picker = await screen.findByRole("dialog", { name: "Escolher o fuso" });
+    await waitFor(() => expect(picker).toContainElement(document.activeElement));
+    const seen = new Set();
+    for (let i = 0; i < 4; i += 1) {
+      await user.tab();
+      expect(picker).toContainElement(document.activeElement);
+      seen.add(document.activeElement);
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("phone sheet header (board): title left-aligned 700, a 44x44 close target, a divider below", async () => {
+    const dialog = await openSheet({ isMobile: true });
+    const title = within(dialog).getByRole("heading", { name: "Seu fuso horário" });
+    expect(title.style.textAlign).not.toBe("center");
+    expect(title.style.fontWeight).toBe("700");
+    const close = within(dialog).getByRole("button", { name: "Fechar" });
+    expect([close.style.width, close.style.height]).toEqual(["44px", "44px"]);
+    expect(title.parentElement.style.borderBottom).toMatch(/^1px solid/);
+  });
+
+  it("someone who follows the organization: picking the org zone in the picker keeps following it (Salvar stays off)", async () => {
+    const dialog = await openSheet();
+    await user.click(within(dialog).getByRole("button", { name: "Escolher outro fuso" }));
+    await user.click(await screen.findByRole("option", { name: /^Brasília/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Escolher o fuso" })).toBeNull());
+    const sheet = screen.getByRole("dialog", { name: "Seu fuso horário" });
+    expect(within(sheet).getAllByRole("radio").map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(within(sheet).getByRole("button", { name: "Salvar" })).toBeDisabled();
   });
 
   it("error: the copy in a role=alert above Salvar; the sheet stays open and Salvar is active again", async () => {

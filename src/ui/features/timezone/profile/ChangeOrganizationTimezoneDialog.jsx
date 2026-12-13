@@ -2,7 +2,6 @@ import { ArrowRight, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { BottomSheet } from "../../../components/BottomSheet.jsx";
 import { Btn } from "../../../components/primitives.jsx";
 import { useMinuteClock } from "../../../time/useMinuteClock.js";
 import { useIsNarrow } from "../../../useIsNarrow.js";
@@ -73,15 +72,33 @@ function useTopmostDialog(ref, { onClose, busy, enabled }) {
 }
 
 // Celular: a folha `native` já recua 20 px dos lados (conteúdo a 20 do canto, como a prancha); por isso o corpo não soma outro recuo.
-export function TimezoneDialogShell({ title, isMobile = false, busy = false, onClose, dataSpec, gap = SPACE[16], phonePadding = `${SPACE[8]}px 0 ${SPACE[24]}px`, children }) {
+export function TimezoneDialogShell({ title, isMobile = false, busy = false, onClose, dataSpec, gap = SPACE[16], phonePadding = `${SPACE[8]}px ${SPACE[20]}px ${SPACE[24]}px`, children }) {
   const ref = useRef(null);
-  useTopmostDialog(ref, { onClose, busy, enabled: !isMobile });
+  useTopmostDialog(ref, { onClose, busy, enabled: true });
 
   if (isMobile) {
-    return (
-      <BottomSheet native trapFocus title={title} ariaLabel={title} dismissible={!busy} onClose={onClose} testIdPrefix="timezone-dialog">
-        <div data-spec={dataSpec} style={{ display: "flex", flexDirection: "column", gap, padding: phonePadding }}>{children}</div>
-      </BottomSheet>
+    // Folha própria (a `BottomSheet` não deixa montar o cabeçalho da prancha: título à esquerda 17/700, ✕ de 44×44, linha embaixo).
+    // Esc, Tab e foco seguem a regra da janela do topo (`useTopmostDialog`): com o seletor empilhado, a folha de baixo não reage.
+    return createPortal(
+      <div onClick={() => { if (!busy) onClose?.(); }} style={{ position: "fixed", inset: 0, zIndex: 400, background: T.scrim, display: "flex", alignItems: "flex-end" }}>
+        <div ref={ref} data-spec={dataSpec} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onClick={(event) => event.stopPropagation()}
+          style={{ background: T.surface, boxShadow: T.sheet, borderRadius: RADIUS.sheet, width: "100%", maxHeight: "85dvh", boxSizing: "border-box", display: "flex", flexDirection: "column", outline: "none", animation: "finclaSheetIn 0.5s cubic-bezier(0.32,0.72,0,1) backwards" }}> {/* tokens-ok: a entrada da folha é a da `BottomSheet` (mesma animação global) */}
+          <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", paddingTop: SPACE[10] }}>
+            <div style={{ width: 36, height: 4, borderRadius: RADIUS.pill, background: T.borderHov }} /> {/* tokens-ok: alça 36×4 (SPEC §2.2) */}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: `${SPACE[4]}px ${SPACE[8]}px ${SPACE[4]}px ${SPACE[20]}px`, borderBottom: `1px solid ${T.border}` }}>
+            <h2 style={{ ...TYPE.sheetTitle, fontWeight: 700, margin: 0, color: T.ink }}>{title}</h2> {/* tokens-ok: título 17/700 da prancha (SPEC §2 "Valores sem token") */}
+            <button type="button" aria-label="Fechar" disabled={busy} onClick={() => onClose?.()}
+              style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, border: "none", background: "none", cursor: busy ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+              <X size={20} strokeWidth={1.8} color={T.inkMid} aria-hidden="true" />
+            </button>
+          </div>
+          <div style={{ overflowY: "auto", minHeight: 0, overscrollBehavior: "contain" }}>
+            <div data-testid="timezone-sheet-body" style={{ display: "flex", flexDirection: "column", gap, padding: phonePadding, paddingBottom: `calc(${SPACE[24]}px + env(safe-area-inset-bottom, 0px))` }}>{children}</div>
+          </div>
+        </div>
+      </div>,
+      document.body,
     );
   }
   return createPortal(

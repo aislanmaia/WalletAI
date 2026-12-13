@@ -27,7 +27,8 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   user = userEvent.setup();
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+const restores = [];
+afterEach(() => { cleanup(); vi.useRealTimers(); while (restores.length) restores.pop()(); });
 
 async function openDialogFor(optionName, props = {}) {
   render(withProvider(<OrganizationTimezoneSetting membershipRole="owner" {...props} />));
@@ -125,6 +126,27 @@ describe("F-C4 success, busy and undo", () => {
     await waitFor(() => expect(rowText()).toContain("Brasília · hoje é sáb, 12/12"));
   });
 
+  it("Desfazer in flight: the toast says 'Desfazendo…' and a second click does not send a second request", async () => {
+    const undo = deferred();
+    updateOrganizationTimezone.mockResolvedValueOnce(TOKYO_ORG()).mockReturnValueOnce(undo.promise);
+    await openDialogFor(/^Tóquio/);
+    await user.click(within(await screen.findByRole("dialog", { name: dialogName })).getByRole("button", { name: "Trocar para Tóquio" }));
+    await user.click(await screen.findByRole("button", { name: "Desfazer" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Desfazendo…");
+    await user.click(screen.getByRole("button", { name: "Desfazer" }));
+    expect(updateOrganizationTimezone).toHaveBeenCalledTimes(2);
+    await act(async () => { undo.resolve(org()); });
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  });
+
+  it("Desfazer that is refused (403) uses the §5 403 text, not 'Tente de novo'", async () => {
+    updateOrganizationTimezone.mockResolvedValueOnce(TOKYO_ORG()).mockRejectedValueOnce(httpError(403));
+    await openDialogFor(/^Tóquio/);
+    await user.click(within(await screen.findByRole("dialog", { name: dialogName })).getByRole("button", { name: "Trocar para Tóquio" }));
+    await user.click(await screen.findByRole("button", { name: "Desfazer" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Só a dona da organização pode trocar o fuso.");
+  });
+
   it("organization switch with a late PATCH answer: no toast, no dialog, nothing of A", async () => {
     const patch = deferred();
     updateOrganizationTimezone.mockReturnValue(patch.promise);
@@ -186,6 +208,8 @@ describe("§5 'Janela troca' errors", () => {
 });
 
 const stubNarrow = (maxWidth) => {
+  const original = Object.getOwnPropertyDescriptor(window, "matchMedia");
+  restores.push(() => { if (original) Object.defineProperty(window, "matchMedia", original); else delete window.matchMedia; });
   window.matchMedia = (query) => ({ matches: query === `(max-width: ${maxWidth}px)`, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 };
 
@@ -205,13 +229,12 @@ describe("phone: the change sheet (no board; built from the §2.3 rows)", () => 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
   });
 
-  it("sheet shell: a close target of 44, side inset from the sheet only (20 px), the title as a heading", async () => {
+  it("sheet shell: a close target of 44, side padding 20, the title as a heading", async () => {
     await openDialogFor(/^Tóquio/, { isMobile: true });
     const sheet = await screen.findByRole("dialog", { name: dialogName });
     expect(within(sheet).getByRole("heading", { name: dialogName })).toBeInTheDocument();
     expect(Number.parseInt(within(sheet).getByRole("button", { name: "Fechar" }).style.height, 10)).toBeGreaterThanOrEqual(44);
-    // The native sheet already insets its content 20 px from each edge (board); the body adds no second inset.
-    expect(document.querySelector('[data-spec="2.3.4"]').style.paddingLeft).toBe("0px");
+    expect(screen.getByTestId("timezone-sheet-body").style.paddingLeft).toBe("20px");
   });
 
   it("below 379 px of viewport (< 340 usable px) the HOJE/NOVO cards stack; at 390 they sit side by side", async () => {
@@ -221,6 +244,5 @@ describe("phone: the change sheet (no board; built from the §2.3 rows)", () => 
     stubNarrow(379);
     await openDialogFor(/^Tóquio/, { isMobile: true });
     expect(document.querySelector('[data-spec="2.3.5"]').style.gridTemplateColumns).toBe("1fr");
-    delete window.matchMedia;
   });
 });

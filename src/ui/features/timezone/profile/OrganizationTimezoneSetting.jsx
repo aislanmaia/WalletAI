@@ -9,7 +9,7 @@ import { useMinuteClock } from "../../../time/useMinuteClock.js";
 import { useOrganizationTimezoneActions } from "../../../time/useOrganizationTimezoneActions.js";
 import { isValidTimeZone } from "../../../time/zoneId.js";
 import { formatCivilDay, shortZoneName } from "../../../time/zonedFormat.js";
-import { ChangeOrganizationTimezoneDialog } from "./ChangeOrganizationTimezoneDialog.jsx";
+import { CHANGE_ERROR_COPY, ChangeOrganizationTimezoneDialog } from "./ChangeOrganizationTimezoneDialog.jsx";
 import { isNoopTimezoneChange } from "./organizationTimezoneEffects.js";
 
 // SPEC-telas §2.3 (linha) e §5 "Linha org (Perfil)". data-spec: 2.3.1 linha, 2.3.2 botão.
@@ -32,6 +32,7 @@ export function OrganizationTimezoneSetting({ membershipRole = null, isMobile = 
   const [picking, setPicking] = useState(false);
   const [pending, setPending] = useState(null); // {organizationId, zone}
   const [toast, setToast] = useState(null); // {organizationId, id, label}
+  const [undoing, setUndoing] = useState(false);
   const zone = organization?.timezone;
   const known = isValidTimeZone(zone);
   const today = known ? formatCivilDay(organization.today) : null;
@@ -39,7 +40,7 @@ export function OrganizationTimezoneSetting({ membershipRole = null, isMobile = 
   const failed = !organization && status === "error";
   const organizationId = organization?.id ?? null;
   const pendingZone = pending && pending.organizationId === organizationId ? pending.zone : null;
-  const shownToast = toast && toast.organizationId === organizationId ? toast : null;
+  const shownToast = toast && toast.organizationId === organizationId ? (undoing ? { ...toast, label: "Desfazendo…" } : toast) : null;
 
   const onPick = (picked) => {
     setPicking(false);
@@ -58,14 +59,15 @@ export function OrganizationTimezoneSetting({ membershipRole = null, isMobile = 
     return result;
   };
   const onUndo = async () => {
+    if (undoing) return;
+    setUndoing(true);
     const result = await actions.undoLastChange();
-    if (result.ok) {
-      setToast(null);
-    } else if (result.kind === "stale") {
+    setUndoing(false);
+    if (result.ok || result.kind === "stale") {
       setToast(null);
     } else {
       // Sem falha calada: o aviso diz que não deu e mantém "Desfazer" para tentar de novo (a volta continua guardada).
-      setToast({ organizationId, id: Date.now(), label: UNDO_ERROR });
+      setToast({ organizationId, id: Date.now(), label: result.kind === "forbidden" ? CHANGE_ERROR_COPY.forbidden : UNDO_ERROR });
     }
   };
 

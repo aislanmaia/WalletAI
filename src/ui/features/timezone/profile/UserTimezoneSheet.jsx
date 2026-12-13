@@ -60,7 +60,7 @@ export function UserTimezoneSheet({ organizationZone, savedZone = null, isMobile
   };
 
   return (
-    <TimezoneDialogShell title={TITLE} isMobile={isMobile} busy={saving} onClose={onClose} dataSpec="2.4.3" gap={SPACE[10]} phonePadding={`${SPACE[16]}px 0 ${SPACE[28]}px`}>
+    <TimezoneDialogShell title={TITLE} isMobile={isMobile} busy={saving} onClose={onClose} dataSpec="2.4.3" gap={SPACE[10]} phonePadding={`${SPACE[16]}px ${SPACE[20]}px ${SPACE[28]}px`}>
       <p style={{ ...TYPE.rowTextSheet, color: T.inkMid, margin: 0 }}>{SUPPORT}</p>
       <div role="radiogroup" aria-label={TITLE} style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
         {options.map((option) => <ZoneOption key={option.key} option={option} disabled={saving} onChoose={(picked) => setChosen(picked.value)} />)}
@@ -75,7 +75,11 @@ export function UserTimezoneSheet({ organizationZone, savedZone = null, isMobile
         {saving ? "Salvando…" : "Salvar"}
       </Btn>
       <TimezonePicker open={picking} value={chosen ?? organizationZone} context="user" isMobile={isMobile} deviceZone={deviceZone}
-        onSelect={(id) => { setPicking(false); if (id) setChosen(id); }} onClose={() => setPicking(false)} />
+        onSelect={(id) => {
+          setPicking(false);
+          // Quem acompanha a organização e toca no fuso dela continua acompanhando (nada de fixar o mesmo fuso como próprio).
+          if (id) setChosen(id === organizationZone && !savedZone ? null : id);
+        }} onClose={() => setPicking(false)} />
     </TimezoneDialogShell>
   );
 }
