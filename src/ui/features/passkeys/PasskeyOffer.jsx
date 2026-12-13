@@ -7,6 +7,7 @@ import { PasskeyOfferSheet } from "./PasskeyOfferSheet.jsx";
 import { usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
 import { getOfferCopy } from "./passkeyOfferCopy.js";
 import { PASSKEY_OFFER_EVENT } from "./passkeyEvents.js";
+import { publishPasskeyOfferOpen } from "./passkeyOfferOpenState.js";
 import { hasPlatformAuthenticator, isPasskeyCancel, readPasskeyEnvironment } from "./passkeyPlatform.js";
 
 const ROUTE_RECHECK_MS = 500;
@@ -110,6 +111,11 @@ export function PasskeyOffer() {
     window.addEventListener("popstate", recheck);
     return () => { window.clearInterval(timer); window.removeEventListener("popstate", recheck); };
   }, [userId, abortInFlight]);
+
+  useEffect(() => {
+    publishPasskeyOfferOpen(Boolean(userId));
+    return () => publishPasskeyOfferOpen(false);
+  }, [userId]);
 
   const busy = phase === "activating";
   // Esc, fundo, ✕ e arrasto só fecham: voltam no próximo login por senha. Nada disso vale durante a ativação.

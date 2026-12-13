@@ -79,6 +79,8 @@ export function BottomSheet({
   panel = false,
   /** `"entry"` | `"change"`: a folha GRAVA; na visão do cliente mostra a faixa de identificação (R11). */
   writes = null,
+  /** `true` (com `native`) = sem a linha do título e do "Fechar": só o puxador (a pergunta única do fuso). Esc, fundo e arrasto seguem fechando. */
+  hideHeader = false,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -305,7 +307,7 @@ export function BottomSheet({
                 : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
             </div>
           )}
-          {panel ? null : native ? (
+          {panel || (native && hideHeader && !back) ? null : native ? (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px", ...(back ? { borderBottom: `1px solid ${T.border}`, paddingBottom: 4 } : {}) }}>
                 {back ? (
