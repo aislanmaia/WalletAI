@@ -122,6 +122,19 @@ describe("NovaTransacaoModal — 'Já paguei' manda o dia civil (F-L5)", () => {
     expect(body.paid_on).toBe("2026-12-20");
   });
 
+  it("com o aparelho em UTC+13 o dia escolhido não escorrega para o dia anterior (nada de toISOString)", async () => {
+    const previousTz = process.env.TZ;
+    process.env.TZ = "Pacific/Auckland";
+    try {
+      const user = userEvent.setup();
+      render(<Harness preConfig={preConfig({ dateIso: "2026-12-20" })} />);
+      const body = await confirm(user);
+      expect(body.paid_on).toBe("2026-12-20");
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ; else process.env.TZ = previousTz;
+    }
+  });
+
   it("desligado: não manda paid_on", async () => {
     const user = userEvent.setup();
     render(<Harness />);

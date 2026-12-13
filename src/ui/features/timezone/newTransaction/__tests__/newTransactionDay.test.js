@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { T08, T22, T_LA, T_TOKYO } from "../../../../time/__tests__/instants.js";
 import { userTodayYmd } from "../../../../time/useUserToday.js";
@@ -9,6 +9,8 @@ const SP = "America/Sao_Paulo";
 const TOKYO = "Asia/Tokyo";
 const LA = "America/Los_Angeles";
 
+afterEach(() => vi.useRealTimers());
+
 // SPEC-telas F-L4 tables: org SP, user Tokyo.
 const at = (instant, orgTz, userTz) => ({ orgToday: todayInZone(instant, orgTz), userToday: userTodayYmd({ now: instant, userTimezone: userTz, organizationTimezone: orgTz }) });
 
@@ -16,6 +18,15 @@ describe("shouldShowOrgDayHint (F-L4)", () => {
   it("T22, org SP, user Tokyo, date 13/12, switch on: hint", () => {
     const days = at(T22, SP, TOKYO);
     expect(days).toEqual({ orgToday: "2026-12-12", userToday: "2026-12-13" });
+    expect(shouldShowOrgDayHint({ settled: true, method: "pix", date: "2026-12-13", ...days })).toBe(true);
+  });
+  it("the user is already on 13/12 while the UTC day (the device-clock trap) is still 12/12: hint", () => {
+    const instant = new Date("2026-12-12T23:30:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(instant); // the device clock reads 12/12 in UTC
+    const days = at(instant, SP, TOKYO);
+    expect(days).toEqual({ orgToday: "2026-12-12", userToday: "2026-12-13" });
+    expect(instant.toISOString().slice(0, 10)).toBe("2026-12-12");
     expect(shouldShowOrgDayHint({ settled: true, method: "pix", date: "2026-12-13", ...days })).toBe(true);
   });
   it("T08 (user 12/12 20:00, org 12/12): no hint", () => {
