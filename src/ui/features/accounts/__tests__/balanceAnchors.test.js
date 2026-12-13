@@ -88,31 +88,31 @@ describe("anchorCovering", () => {
   const anchors = latestAnchorByAccount([adj({ date: "2026-08-13T12:00:00" })]);
 
   it("cobre o dia inteiro da âncora — inclusive mais tarde no mesmo dia", () => {
-    expect(anchorCovering({ accountId: "acc-1", settled: true, paidAt: "2026-08-13T23:30:00" }, anchors)).toBeTruthy();
-    expect(anchorCovering({ accountId: "acc-1", settled: true, paidAt: "2026-08-12T10:00:00" }, anchors)).toBeTruthy();
+    expect(anchorCovering({ accountId: "acc-1", settled: true, paidOn: "2026-08-13" }, anchors)).toBeTruthy();
+    expect(anchorCovering({ accountId: "acc-1", settled: true, paidOn: "2026-08-12" }, anchors)).toBeTruthy();
   });
 
   it("NÃO marca lançamento pendente — ele não entra no saldo por outro motivo", () => {
     // Marcá-lo poria "já está contemplado no acerto" ao lado do badge "A pagar", que
-    // diz o contrário. E `PATCH /settle` grava paid_at=agora: ao liquidar, o caixa cai
+    // diz o contrário. E `PATCH /settle` grava dia de hoje: ao liquidar, o caixa cai
     // DEPOIS da âncora e o saldo se move, logo após a UI prometer que não se moveria.
-    const pendente = { accountId: "acc-1", settled: false, date: "2026-08-10", paidAt: null };
+    const pendente = { accountId: "acc-1", settled: false, date: "2026-08-10", paidOn: null };
     expect(anchorCovering(pendente, anchors)).toBeNull();
   });
 
   it("não cobre o dia seguinte", () => {
-    expect(anchorCovering({ accountId: "acc-1", settled: true, paidAt: "2026-08-14T00:30:00" }, anchors)).toBeNull();
+    expect(anchorCovering({ accountId: "acc-1", settled: true, paidOn: "2026-08-14" }, anchors)).toBeNull();
   });
 
-  it("usa o caixa (paidAt) e não a competência quando os dois existem", () => {
+  it("usa o caixa (paidOn) e não a competência quando os dois existem", () => {
     // Boleto de julho pago em setembro: o caixa é setembro, então NÃO está coberto.
-    const entry = { accountId: "acc-1", settled: true, date: "2026-07-01", paidAt: "2026-09-01T10:00:00" };
+    const entry = { accountId: "acc-1", settled: true, date: "2026-07-01", paidOn: "2026-09-01" };
     expect(anchorCovering(entry, anchors)).toBeNull();
   });
 
   it("devolve null quando não dá para afirmar — avisar no escuro seria pior", () => {
-    expect(anchorCovering({ settled: true, paidAt: "2026-01-01" }, anchors)).toBeNull(); // sem conta
-    expect(anchorCovering({ accountId: "acc-9", settled: true, paidAt: "2026-01-01" }, anchors)).toBeNull(); // sem âncora
+    expect(anchorCovering({ settled: true, paidOn: "2026-01-01" }, anchors)).toBeNull(); // sem conta
+    expect(anchorCovering({ accountId: "acc-9", settled: true, paidOn: "2026-01-01" }, anchors)).toBeNull(); // sem âncora
     expect(anchorCovering({ accountId: "acc-1", settled: true }, anchors)).toBeNull(); // sem data
   });
 });
@@ -190,8 +190,8 @@ describe("âncora implícita do saldo de abertura (achado 10 / #72)", () => {
 
   it("abertura NÃO cobre o próprio dia; ajuste cobre — e confundir mente ao contrário", () => {
     const abertura = latestAnchorByAccount([], [conta({ initial_date: "2026-06-01" })]);
-    const noDia = { accountId: "acc-1", settled: true, paidAt: "2026-06-01T10:00:00" };
-    const antes = { accountId: "acc-1", settled: true, paidAt: "2026-05-31T10:00:00" };
+    const noDia = { accountId: "acc-1", settled: true, paidOn: "2026-06-01" };
+    const antes = { accountId: "acc-1", settled: true, paidOn: "2026-05-31" };
 
     // Saldo de abertura descreve o que havia ANTES de qualquer movimento registrado,
     // então o movimento do próprio dia ainda conta no saldo — marcar como coberto
@@ -236,8 +236,8 @@ describe("a fronteira vem da RESPOSTA do ajuste, não de uma constante", () => {
   const feed = (includes) => [
     adj({ date: "2026-08-13T12:00:00", includes_same_day: includes }),
   ];
-  const noDia = { accountId: "acc-1", settled: true, paidAt: "2026-08-13T15:00:00" };
-  const antes = { accountId: "acc-1", settled: true, paidAt: "2026-08-12T15:00:00" };
+  const noDia = { accountId: "acc-1", settled: true, paidOn: "2026-08-13" };
+  const antes = { accountId: "acc-1", settled: true, paidOn: "2026-08-12" };
 
   it("ajuste 'depois' cobre o próprio dia", () => {
     const anchors = latestAnchorByAccount(feed(true));

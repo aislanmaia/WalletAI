@@ -85,9 +85,9 @@ export function buildCalendarEvents(transactions, year, month, adjustments = [])
       }
       continue;
     }
-    const day = (tx.paid_at || tx.date || "").slice(0, 10);
+    const day = (tx.paid_on || tx.date || "").slice(0, 10);
     if (!inMonth(day)) continue;
-    const paid = Boolean(tx.paid_at) || tx.status === "paid" || tx.status === "completed";
+    const paid = tx.status === "paid" || tx.status === "completed";
     const kind = tx.type === "income" ? "income" : tx.type === "refund" ? "refund" : "expense";
     const sign = kind === "expense" ? -1 : 1;
     add(day, { id: tx.id ?? null, kind, type: kind, desc: tx.description, value: sign * Math.abs(Number(tx.value) || 0), currency: tx.value_currency ?? null, paid, paymentMethod: tx.payment_method || null, category: txCategoryName(tx) });
