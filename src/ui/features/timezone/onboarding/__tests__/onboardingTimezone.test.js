@@ -77,6 +77,21 @@ describe("saveOnboardingTimezone (F-K2)", () => {
     expect(result).toMatchObject({ ok: true, action: "change" });
   });
 
+  it("after a 409, a re-read organization already on the chosen zone stops: success, no PATCH", async () => {
+    const reread = { ...org("America/Sao_Paulo"), timezone_confirmed: true };
+    const d = deps({ confirm: vi.fn(async () => { throw conflict(); }), reload: vi.fn(async () => reread) });
+    const result = await saveOnboardingTimezone({ organization: org("America/Sao_Paulo"), chosen: "America/Sao_Paulo", ...d });
+    expect(d.change).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: true, organization: reread });
+  });
+
+  it("after a 409, a re-read organization on another zone is patched to the chosen one", async () => {
+    const d = deps({ confirm: vi.fn(async () => { throw conflict(); }), reload: vi.fn(async () => org("America/Manaus")) });
+    const result = await saveOnboardingTimezone({ organization: org("America/Sao_Paulo"), chosen: "America/Sao_Paulo", ...d });
+    expect(d.change).toHaveBeenCalledWith("org-1", "America/Sao_Paulo");
+    expect(result).toMatchObject({ ok: true, action: "change" });
+  });
+
   it("turns any failure into the exact notice and does not throw", async () => {
     const d = deps({ change: vi.fn(async () => { throw new Error("network"); }) });
     const result = await saveOnboardingTimezone({ organization: org("America/Sao_Paulo"), chosen: "America/New_York", ...d });

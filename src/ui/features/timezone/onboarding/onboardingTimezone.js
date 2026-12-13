@@ -32,7 +32,9 @@ export async function saveOnboardingTimezone({ organization, chosen, confirm, ch
         return { ok: true, action: "confirm", organization: await confirm(orgId, chosen) };
       } catch (error) {
         if (classifyTimezoneError(error) !== "conflict") throw error;
-        await Promise.resolve(reload?.(orgId)).catch(() => null);
+        const reread = await Promise.resolve(reload?.(orgId)).catch(() => null);
+        // A organização relida já está no fuso escolhido: nada a trocar.
+        if (reread?.timezone === chosen) return { ok: true, action: "confirm", organization: reread };
       }
     }
     return { ok: true, action: "change", organization: await change(orgId, chosen) };
