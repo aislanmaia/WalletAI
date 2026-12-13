@@ -237,6 +237,14 @@ describe("phone: the change sheet (no board; built from the §2.3 rows)", () => 
     expect(screen.getByTestId("timezone-sheet-body").style.paddingLeft).toBe("0px") // the BottomSheet body already gives the 20 px;
   });
 
+  it("the ✕ closes with the sheet's exit animation (not at once), like Esc", async () => {
+    await openDialogFor(/^Tóquio/, { isMobile: true });
+    const sheet = await screen.findByRole("dialog", { name: dialogName });
+    await user.click(within(sheet).getByRole("button", { name: "Fechar" }));
+    expect(sheet.getAttribute("data-closing")).toBe("animated");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+  });
+
   it("below 379 px of viewport (< 340 usable px) the HOJE/NOVO cards stack; at 390 they sit side by side", async () => {
     await openDialogFor(/^Tóquio/, { isMobile: true });
     expect(document.querySelector('[data-spec="2.3.5"]').style.gridTemplateColumns).toContain("24px");

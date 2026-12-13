@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BottomSheet } from "../BottomSheet.jsx";
+import { BottomSheet, useBottomSheetClose } from "../BottomSheet.jsx";
 
 const touch = (y) => ({ touches: [{ clientY: y }], changedTouches: [{ clientY: y }] });
 
@@ -292,5 +292,34 @@ describe("<BottomSheet trapSuspended> (a picker stacked over the sheet owns the 
       view.rerender(renderWithOutside(false));
       expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(false); // back in charge
     } finally { restore(); }
+  });
+});
+
+describe("useBottomSheetClose (content closes the sheet like Esc, with the exit animation)", () => {
+  function CloseButton() {
+    const close = useBottomSheetClose();
+    return <button type="button" onClick={close}>sair daqui</button>;
+  }
+  it("slides the sheet out and calls onClose after the exit, not immediately", () => {
+    const onClose = vi.fn();
+    render(<BottomSheet title="Período" native onClose={onClose} testIdPrefix="t"><CloseButton /></BottomSheet>);
+    fireEvent.click(screen.getByRole("button", { name: "sair daqui" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog").getAttribute("data-closing")).toBe("animated");
+    act(() => { vi.advanceTimersByTime(381); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("respects dismissible={false} like every other way out", () => {
+    const onClose = vi.fn();
+    render(<BottomSheet title="Período" native dismissible={false} onClose={onClose} testIdPrefix="t"><CloseButton /></BottomSheet>);
+    fireEvent.click(screen.getByRole("button", { name: "sair daqui" }));
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("outside a sheet the hook is inert", () => {
+    render(<CloseButton />);
+    expect(() => fireEvent.click(screen.getByRole("button", { name: "sair daqui" }))).not.toThrow();
   });
 });

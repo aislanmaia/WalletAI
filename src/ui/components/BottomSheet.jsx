@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, X } from "lucide-react";
 
@@ -38,6 +38,12 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Fecha por arrasto, fundo, Esc ou ✕. A saída anima e o desmontar vem por TIMER —
  * nunca por `onAnimationEnd`, que não é garantido e deixaria a camada presa.
  */
+/** Para o conteúdo da folha fechar como Esc/véu/arrasto (com a saída animada). Fora de uma folha, não faz nada. */
+const BottomSheetCloseContext = createContext(() => {});
+export function useBottomSheetClose() {
+  return useContext(BottomSheetCloseContext);
+}
+
 export function BottomSheet({
   title, ariaLabel = title, role = "dialog", closeLabel = "Fechar", testIdPrefix = "bottom-sheet", footer = null, onClose, children,
   /** `false` = nada fecha (Esc, ✕, fundo, arrasto) — ex.: enquanto um lote está em voo. */
@@ -347,7 +353,7 @@ export function BottomSheet({
         </div>
         {writes ? <ClientAccountStrip kind={writes} isMobile /> : null}
         <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, display: native ? "flex" : "block", flexDirection: "column", padding: panel ? "18px 20px 0" : native ? `${back ? 12 : 0}px 20px 0` : "8px 18px", paddingBottom: native ? "calc(28px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
-          {children}
+          <BottomSheetCloseContext.Provider value={requestClose}>{children}</BottomSheetCloseContext.Provider>
         </div>
         {footer ? (
           <div style={{ padding: "12px 18px", paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))", borderTop: `1px solid ${T.border}`, background: T.surface, flex: "none" }}>

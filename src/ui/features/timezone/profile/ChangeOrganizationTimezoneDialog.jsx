@@ -2,7 +2,7 @@ import { ArrowRight, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { BottomSheet } from "../../../components/BottomSheet.jsx";
+import { BottomSheet, useBottomSheetClose } from "../../../components/BottomSheet.jsx";
 import { Btn } from "../../../components/primitives.jsx";
 import { useMinuteClock } from "../../../time/useMinuteClock.js";
 import { useIsNarrow } from "../../../useIsNarrow.js";
@@ -24,6 +24,17 @@ export const CHANGE_ERROR_COPY = Object.freeze({
 });
 
 const LABEL = { ...TYPE.tableHead, letterSpacing: "0.07em", color: T.inkLight }; // tokens-ok: rótulo 11/700 maiúsculas (= rótulo de "Moeda base")
+
+/** ✕ da folha do celular: fecha pela `BottomSheet` (saída animada, como Esc, véu e arrasto). */
+function PhoneCloseButton({ busy }) {
+  const requestClose = useBottomSheetClose();
+  return (
+    <button type="button" aria-label="Fechar" disabled={busy} onClick={requestClose}
+      style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, border: "none", background: "none", cursor: busy ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+      <X size={20} strokeWidth={1.8} color={T.inkMid} aria-hidden="true" />
+    </button>
+  );
+}
 
 /**
  * Casco das janelas de fuso do Perfil: no computador, a janela central de 500 (molde `PaidEffectDialog`: `SIZE.dialog`,
@@ -86,10 +97,7 @@ export function TimezoneDialogShell({ title, isMobile = false, busy = false, cov
         <div data-spec={dataSpec} style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: `${SPACE[4]}px 0 ${SPACE[4]}px 0`, margin: `0 -${SPACE[20]}px`, paddingLeft: SPACE[20], paddingRight: SPACE[8], borderBottom: `1px solid ${T.border}` }}>
             <h2 style={{ ...TYPE.sheetTitle, fontWeight: 700, margin: 0, color: T.ink }}>{title}</h2> {/* tokens-ok: título 17/700 da prancha (SPEC §2 "Valores sem token") */}
-            <button type="button" aria-label="Fechar" disabled={busy} onClick={() => onClose?.()}
-              style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, border: "none", background: "none", cursor: busy ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
-              <X size={20} strokeWidth={1.8} color={T.inkMid} aria-hidden="true" />
-            </button>
+            <PhoneCloseButton busy={busy} />
           </div>
           <div data-testid="timezone-sheet-body" style={{ display: "flex", flexDirection: "column", gap, padding: phonePadding }}>{children}</div>
         </div>
