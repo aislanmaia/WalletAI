@@ -3,6 +3,8 @@ import { T } from "../../../tokens";
 import { G } from "../../../typography";
 import { formatOnboardingApiError } from "../../../data/onboardingAdapter";
 import { resolveOnboardingOrganization } from "../onboardingApi.js";
+import { initialOnboardingZone } from "../../timezone/onboarding/onboardingTimezone.js";
+import { deviceTimezone } from "../../../time/timezoneCatalog.js";
 import { buildOrganizationDescription } from "../onboardingValueUtils.js";
 import { AnaPopFigure, AnaPose } from "./AnaPose.jsx";
 import { DOUBT_POSE, ERROR_POSE, SKIP_POSE, poseForStep } from "./anaPoses.js";
@@ -138,6 +140,10 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
 
   const visited = state.visited;
 
+  // F-K1: o fuso inicial é o do aparelho (sem ele, America/Sao_Paulo); a pessoa troca no resumo.
+  const [timezone, setTimezone] = useState(() => initialOnboardingZone(deviceTimezone()));
+  const initialTimezone = useRef(timezone).current;
+
   const blockRefs = useRef({});
   const prevStep = useRef(state.step);
   const stepChanged = prevStep.current !== state.step;
@@ -153,6 +159,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
         name: firstName ? `Finanças de ${firstName}` : "Minhas finanças",
         description: buildOrganizationDescription("personal"),
         org_type: "personal",
+        timezone: initialTimezone,
       })
         .then(({ organization }) => {
           if (!organization?.id) throw new Error("Não foi possível criar sua organização. Tente novamente.");
@@ -164,7 +171,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
         });
     }
     return orgPromise.current;
-  }, [firstName]);
+  }, [firstName, initialTimezone]);
 
   const stepId = STEPS[state.step];
   const mode = !welcomed ? "welcome" : stepId === "done" ? "done" : "middle";
@@ -187,7 +194,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
 
   const finish = () => {
     if (isSubmitting || inviteStatus === "invalid") return;
-    onComplete?.({ ...toSubmitData(state), ...(inviteStatus === "ok" ? { inviteEmails: [inviteEmail.trim()] } : {}) });
+    onComplete?.({ ...toSubmitData(state, { timezone }), ...(inviteStatus === "ok" ? { inviteEmails: [inviteEmail.trim()] } : {}) });
   };
 
   // Rodapé: botão principal e link secundário de cada passo.
@@ -276,7 +283,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       case "life": content = <LifeStep {...common} />; break;
       case "categories": content = <CategoriesStep {...common} />; break;
       case "whatsapp": content = <WhatsAppBlock {...common} ensureOrganization={ensureOrganization} onGrow={onGrow} />; break;
-      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} isMobile={isMobile} dense={inviteOpen} />; break;
+      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} isMobile={isMobile} dense={inviteOpen} timezone={timezone} onTimezoneChange={setTimezone} />; break;
       default: break;
     }
     return (
