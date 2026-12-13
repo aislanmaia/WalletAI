@@ -264,3 +264,33 @@ describe("<BottomSheet hideHeader> (the one-time timezone question has no header
     expect(second.onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("<BottomSheet trapSuspended> (a picker stacked over the sheet owns the Tab)", () => {
+  const stubOffsetParent = () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return this.parentNode; } });
+    return () => { if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original); else delete HTMLElement.prototype.offsetParent; };
+  };
+  const renderWithOutside = (suspended) => (
+    <>
+      <button type="button">fora</button>
+      <BottomSheet title="Período" native trapFocus trapSuspended={suspended} onClose={() => {}} testIdPrefix="t"><button type="button">dentro</button></BottomSheet>
+    </>
+  );
+
+  it("by default the trap pulls a Tab from outside back into the sheet; suspended, it leaves the Tab alone and does not move the focus", () => {
+    const restore = stubOffsetParent();
+    try {
+      const view = render(renderWithOutside(false));
+      const outside = screen.getByRole("button", { name: "fora" });
+      outside.focus();
+      expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(false); // prevented: the trap acted
+      view.rerender(renderWithOutside(true));
+      outside.focus();
+      expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(true); // left alone
+      expect(outside).toHaveFocus();
+      view.rerender(renderWithOutside(false));
+      expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(false); // back in charge
+    } finally { restore(); }
+  });
+});

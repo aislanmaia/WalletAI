@@ -234,7 +234,7 @@ describe("phone: the change sheet (no board; built from the §2.3 rows)", () => 
     const sheet = await screen.findByRole("dialog", { name: dialogName });
     expect(within(sheet).getByRole("heading", { name: dialogName })).toBeInTheDocument();
     expect(Number.parseInt(within(sheet).getByRole("button", { name: "Fechar" }).style.height, 10)).toBeGreaterThanOrEqual(44);
-    expect(screen.getByTestId("timezone-sheet-body").style.paddingLeft).toBe("20px");
+    expect(screen.getByTestId("timezone-sheet-body").style.paddingLeft).toBe("0px") // the BottomSheet body already gives the 20 px;
   });
 
   it("below 379 px of viewport (< 340 usable px) the HOJE/NOVO cards stack; at 390 they sit side by side", async () => {

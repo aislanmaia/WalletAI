@@ -60,7 +60,7 @@ export function UserTimezoneSheet({ organizationZone, savedZone = null, isMobile
   };
 
   return (
-    <TimezoneDialogShell title={TITLE} isMobile={isMobile} busy={saving} onClose={onClose} dataSpec="2.4.3" gap={SPACE[10]} phonePadding={`${SPACE[16]}px ${SPACE[20]}px ${SPACE[28]}px`}>
+    <TimezoneDialogShell title={TITLE} isMobile={isMobile} busy={saving} onClose={onClose} dataSpec="2.4.3" gap={SPACE[10]} phonePadding={`${SPACE[16]}px 0 ${SPACE[28]}px`} covered={picking}>
       <p style={{ ...TYPE.rowTextSheet, color: T.inkMid, margin: 0 }}>{SUPPORT}</p>
       <div role="radiogroup" aria-label={TITLE} style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
         {options.map((option) => <ZoneOption key={option.key} option={option} disabled={saving} onChoose={(picked) => setChosen(picked.value)} />)}

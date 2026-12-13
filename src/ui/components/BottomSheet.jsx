@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, X } from "lucide-react";
 
@@ -81,6 +81,11 @@ export function BottomSheet({
   writes = null,
   /** `true` (com `native`) = sem a linha do título e do "Fechar": só o puxador (a pergunta única do fuso). Esc, fundo e arrasto seguem fechando. */
   hideHeader = false,
+  /**
+   * `true` (com `trapFocus`) = a armadilha de foco dorme sem devolver o foco a ninguém: há outra folha ou janela empilhada por cima
+   * (ex.: o seletor de fuso sobre "Seu fuso") e é ela quem prende o Tab. Padrão `false`: nada muda para os outros usos.
+   */
+  trapSuspended = false,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -103,7 +108,11 @@ export function BottomSheet({
     window.clearTimeout(timerRef.current);
     listenersCleanupRef.current?.();
   }, []);
-  useFocusTrap(sheetRef, trapFocus);
+  // Suspensa, a armadilha não encontra o contêiner e deixa o Tab passar; ligar/desligar não mexe no foco (o cleanup só roda ao desmontar).
+  const trapSuspendedRef = useRef(trapSuspended);
+  trapSuspendedRef.current = trapSuspended;
+  const trapRef = useMemo(() => ({ get current() { return trapSuspendedRef.current ? null : sheetRef.current; } }), []);
+  useFocusTrap(trapRef, trapFocus);
   const returnFocusRef = useRef(returnFocusTo);
   returnFocusRef.current = returnFocusTo;
   const bodyRef = useRef(null);
