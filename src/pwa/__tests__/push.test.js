@@ -196,12 +196,38 @@ describe("teardownPushOnLogout", () => {
 
 describe("syncOnStart", () => {
   const granted = { ...full, permission: "granted" };
-  it("clears the badge and does not call the backend without a subscription", async () => {
-    const d = makeDeps({ env: granted });
+  it("clears the badge and does not call the backend when notices were never turned on here", async () => {
+    const d = makeDeps({ env: granted, owner: { value: null } });
     expect(await syncOnStart(d)).toBe(false);
     expect(d.setBadge).toHaveBeenCalledWith(0);
     expect(d.api.getPushConfig).not.toHaveBeenCalled();
+    expect(d.pushManager.subscribe).not.toHaveBeenCalled();
     expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
+  });
+  it("resubscribes and re-posts when the browser lost the subscription this user turned on", async () => {
+    const d = makeDeps({ env: granted });
+    expect(await syncOnStart(d)).toBe(true);
+    const arg = d.pushManager.subscribe.mock.calls[0][0];
+    expect(arg.userVisibleOnly).toBe(true);
+    expect(Array.from(arg.applicationServerKey)).toEqual([1, 0, 1]);
+    expect(d.requestPermission).not.toHaveBeenCalled();
+    expect(d.api.registerPushSubscription).toHaveBeenCalledOnce();
+    expect(d.setBadge).toHaveBeenCalledWith(2);
+  });
+  it("does not resubscribe a lost subscription that belonged to another user", async () => {
+    const d = makeDeps({ env: granted, owner: { value: "user-2" } });
+    expect(await syncOnStart(d)).toBe(false);
+    expect(d.pushManager.subscribe).not.toHaveBeenCalled();
+    expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["the backend is off", { enabled: false, vapid_public_key: null }],
+    ["there is no key", { enabled: true, vapid_public_key: null }],
+  ])("does not resubscribe a lost subscription when %s", async (_n, config) => {
+    const d = makeDeps({ env: granted, config });
+    expect(await syncOnStart(d)).toBe(false);
+    expect(d.pushManager.subscribe).not.toHaveBeenCalled();
+    expect(d.setBadge).toHaveBeenCalledWith(0);
   });
   it("does nothing without granted permission", async () => {
     const d = makeDeps({ env: full });
