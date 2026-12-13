@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { T } from "../../../tokens";
+import { SPACE, T } from "../../../tokens";
+import { OnboardingTimezoneSummary } from "../../timezone/onboarding/OnboardingTimezoneSummary.jsx";
 import { G, NUM } from "../../../typography";
 import { AnaBubble, Em, Hint, UserBubble } from "./ChatBubbles.jsx";
 import { ChoiceBubbles } from "./ChoiceBubbles.jsx";
@@ -453,7 +454,7 @@ export function InviteCard({ invite }) {
 /** Lista longa vira "A, B, C +N" (o resumo nunca cresce além do espaço). */
 const compactList = (names, max = 3) => (names.length > max ? `${names.slice(0, max).join(", ")} +${names.length - max}` : names.join(", "));
 
-export function DoneStep({ state, errorMessage, nothingDone = false, isMobile = true, dense = false }) {
+export function DoneStep({ state, errorMessage, nothingDone = false, isMobile = true, dense = false, timezone = null, onTimezoneChange = null }) {
   const rows = summaryRows(state).map((r) => {
     if (r.key !== "categories" || !r.done) return { ...r, full: r.value };
     const names = selectedCategories(state).map((c) => c.label);
@@ -476,23 +477,38 @@ export function DoneStep({ state, errorMessage, nothingDone = false, isMobile = 
           <p style={{ margin: 0, fontSize: "var(--ob-fs-lead, 19px)", lineHeight: 1.5, color: T.inkMid, maxWidth: 640 }}>{lead}</p>
         </div>
       )}
-      {nothingDone ? null : isMobile ? (
-        <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden" }}>
-          {rows.map((r, idx) => (
-            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
-              <span style={{ color: T.inkLight, fontWeight: 600 }}>{r.label}</span>
-              <span title={r.full} style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
+      {isMobile ? (
+        nothingDone ? (
+          // Q3-a ("Tudo bem"): a lista de 6 some e fica só o fuso, numa lista de uma linha.
+          timezone ? (
+            <div role="list" aria-label="Fuso horário" data-spec="2.1.6" style={{ ...G, alignSelf: "stretch", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden" }}>
+              <OnboardingTimezoneSummary zone={timezone} onChange={onTimezoneChange} isMobile first />
             </div>
-          ))}
-        </div>
+          ) : null
+        ) : (
+          <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden" }}>
+            {rows.map((r, idx) => (
+              <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
+                <span style={{ color: T.inkLight, fontWeight: 600 }}>{r.label}</span>
+                <span title={r.full} style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
+              </div>
+            ))}
+            {timezone ? <OnboardingTimezoneSummary zone={timezone} onChange={onTimezoneChange} isMobile /> : null}
+          </div>
+        )
       ) : (
-        <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, flexShrink: 0 }}>
-          {rows.map((r) => (
-            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: dense ? 12 : 16, padding: dense ? "8px 14px" : "14px 18px", display: "flex", flexDirection: dense ? "row" : "column", alignItems: dense ? "baseline" : "stretch", gap: dense ? 10 : 4, minWidth: 0 }}>
-              <span style={{ fontSize: "var(--ob-fs-small, 13px)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: T.inkLight }}>{r.label}</span>
-              <span title={r.full} style={{ fontSize: "var(--ob-fs-opt, 16px)", lineHeight: 1.3, fontWeight: r.done ? 600 : 400, color: r.done ? T.ink : T.inkGhost, display: "-webkit-box", WebkitLineClamp: dense ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", minWidth: 0 }}>{r.value}</span>
+        <div style={{ ...G, alignSelf: "stretch", display: "flex", flexDirection: "column", gap: SPACE[12], flexShrink: 0 }}>
+          {nothingDone ? null : (
+            <div role="list" aria-label="Resumo" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+              {rows.map((r) => (
+                <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: dense ? 12 : 16, padding: dense ? "8px 14px" : "14px 18px", display: "flex", flexDirection: dense ? "row" : "column", alignItems: dense ? "baseline" : "stretch", gap: dense ? 10 : 4, minWidth: 0 }}>
+                  <span style={{ fontSize: "var(--ob-fs-small, 13px)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: T.inkLight }}>{r.label}</span>
+                  <span title={r.full} style={{ fontSize: "var(--ob-fs-opt, 16px)", lineHeight: 1.3, fontWeight: r.done ? 600 : 400, color: r.done ? T.ink : T.inkGhost, display: "-webkit-box", WebkitLineClamp: dense ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", minWidth: 0 }}>{r.value}</span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
+          {timezone ? <OnboardingTimezoneSummary zone={timezone} onChange={onTimezoneChange} isMobile={false} /> : null}
         </div>
       )}
       {errorMessage ? (
