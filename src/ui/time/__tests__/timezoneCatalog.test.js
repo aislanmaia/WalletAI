@@ -5,7 +5,7 @@ import { DEVICE_GROUP_LABEL, REGION_ORDER, SUPPORT_TEXT, TIMEZONE_CATALOG, devic
 const NOW = new Date("2026-12-12T11:00:00Z");
 const labels = (groups) => groups.map((group) => group.label);
 const ids = (groups) => groups.flatMap((group) => group.zones.map((zone) => zone.id));
-const group = (groups, label) => groups.find((item) => item.label === label);
+const groupOf = (groups, label) => groups.find((item) => item.label === label);
 
 describe("F-Z1 catalog", () => {
   it("has the Brazilian zones, canonical ids and Tokyo as specified", () => {
@@ -29,7 +29,7 @@ describe("F-Z2 groups", () => {
   it("lists regions in the fixed order, Brazil first, no 'Outros fusos' without a query", () => {
     const groups = groupTimezones({ deviceZone: null, selectedZone: "America/Sao_Paulo", query: "", now: NOW });
     expect(labels(groups)).toEqual(REGION_ORDER.slice(1));
-    expect(group(groups, "América do Sul").zones.slice(0, 3).map((zone) => zone.id)).toEqual(["America/Sao_Paulo", "America/Fortaleza", "America/Belem"]);
+    expect(groupOf(groups, "América do Sul").zones.slice(0, 3).map((zone) => zone.id)).toEqual(["America/Sao_Paulo", "America/Fortaleza", "America/Belem"]);
   });
 });
 
@@ -38,8 +38,8 @@ describe("F-Z3 device zone", () => {
     const groups = groupTimezones({ deviceZone: "America/New_York", selectedZone: "America/Sao_Paulo", query: "", now: NOW });
     expect(groups[0].label).toBe(DEVICE_GROUP_LABEL);
     expect(groups[0].zones.map((zone) => zone.id)).toEqual(["America/New_York"]);
-    expect(group(groups, "América do Norte").zones.map((zone) => zone.id)).not.toContain("America/New_York");
-    expect(group(groups, "América do Norte").zones[0].id).toBe("America/Chicago");
+    expect(groupOf(groups, "América do Norte").zones.map((zone) => zone.id)).not.toContain("America/New_York");
+    expect(groupOf(groups, "América do Norte").zones[0].id).toBe("America/Chicago");
     expect(ids(groups).filter((id) => id === "America/New_York")).toHaveLength(1);
   });
   it("keeps a device zone that is outside the catalog, named by F-F8", () => {
@@ -85,7 +85,7 @@ describe("F-Z6 search", () => {
   });
   it("adds 'Outros fusos' with 2+ letters, skipping the catalog and aliases of it", () => {
     const groups = groupTimezones({ deviceZone: null, selectedZone: "UTC", query: "kabul", now: NOW });
-    expect(group(groups, "Outros fusos").zones.map((zone) => zone.id)).toEqual(["Asia/Kabul"]);
+    expect(groupOf(groups, "Outros fusos").zones.map((zone) => zone.id)).toEqual(["Asia/Kabul"]);
     const calcutta = groupTimezones({ deviceZone: null, selectedZone: "UTC", query: "calcutta", now: NOW });
     expect(ids(calcutta)).not.toContain("Asia/Calcutta");
   });

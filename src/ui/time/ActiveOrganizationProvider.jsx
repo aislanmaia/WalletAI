@@ -119,10 +119,10 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     return () => clearTimeout(timer);
   }, [organizationId, timezone, shownToday, read]);
 
-  const current = state.organizationId === organizationId ? state : (organizationId ? { ...IDLE, organizationId, status: "loading" } : IDLE);
+  const shown = state.organizationId === organizationId ? state : (organizationId ? { ...IDLE, organizationId, status: "loading" } : IDLE);
   const value = useMemo(
-    () => ({ organization: current.organization, status: current.status, error: current.error, reload: read, replace }),
-    [current.organization, current.status, current.error, read, replace],
+    () => ({ organization: shown.organization, status: shown.status, error: shown.error, reload: read, replace }),
+    [shown.organization, shown.status, shown.error, read, replace],
   );
 
   const userValue = useMemo(() => ({ user, updateUser: onUserChange ?? (() => {}) }), [user, onUserChange]);
