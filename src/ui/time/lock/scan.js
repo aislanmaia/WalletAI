@@ -1,0 +1,59 @@
+// A trava F-H5 (SPEC-telas §3.3): o que procurar em `src/` e como contar. Puro (recebe o texto, devolve contagens).
+import { DEFINITION_LINES } from "./permanentExceptions.js";
+
+/** Padrões proibidos fora de `src/ui/time/` e das listas de exceção. A chave é o texto mostrado na falha. */
+export const PATTERNS = Object.freeze({
+  "todayLocalYmd(": /todayLocalYmd\(/g,
+  "localToday(": /localToday\(/g,
+  "useToday(": /\buseToday\(/g,
+  ".toISOString().slice(0, 10)": /\.toISOString\(\)\.slice\(0,\s*10\)/g,
+  "resolvedOptions().timeZone": /resolvedOptions\(\)\.timeZone/g,
+  "formatLocalIsoDate(new Date": /formatLocalIsoDate\(\s*new Date/g,
+  "paid_at / paidAt": /paid_at|paidAt/g,
+});
+
+const isDefinition = (line) => DEFINITION_LINES.some((pattern) => pattern.test(line));
+
+/** `{padrão: n}` do texto de um arquivo (só os que aparecem). Linhas que DEFINEM um dos helpers não contam. */
+export function scanText(text) {
+  const counts = {};
+  const lines = text.split("\n").filter((line) => !isDefinition(line));
+  const body = lines.join("\n");
+  for (const [name, pattern] of Object.entries(PATTERNS)) {
+    const found = body.match(pattern)?.length ?? 0;
+    if (found) counts[name] = found;
+  }
+  return counts;
+}
+
+const SCANNED = /\.(js|jsx|ts|tsx)$/;
+const SKIPPED = /(^|\/)(__tests__|__fixtures__|test)\/|\.(test|spec)\.[cm]?[jt]sx?$|^src\/ui\/time\//;
+
+/** O arquivo entra na varredura? (código de produção de `src/`, fora de `src/ui/time/` e dos testes). */
+export const isScanned = (path) => SCANNED.test(path) && !SKIPPED.test(path);
+
+/**
+ * Compara o que há nos arquivos com as listas de exceção.
+ * `files`: `{caminho: texto}`; `exceptions`: `{caminho: {padrão: n}}` (as quatro listas já juntas).
+ * Devolve as violações (texto): padrão novo (mais do que o permitido) ou exceção velha (menos do que o listado).
+ */
+export function checkLock({ files, exceptions }) {
+  const problems = [];
+  const seen = new Set();
+  for (const [path, text] of Object.entries(files)) {
+    if (!isScanned(path)) continue;
+    const found = scanText(text);
+    const allowed = exceptions[path] ?? {};
+    for (const name of new Set([...Object.keys(found), ...Object.keys(allowed)])) {
+      const have = found[name] ?? 0;
+      const may = allowed[name] ?? 0;
+      if (have > may) problems.push(`${path}: ${have - may} new \`${name}\` (the lock only allows ${may}). Use the foundation (useOrganizationToday / useUserToday / paid_on).`);
+      if (have < may) problems.push(`${path}: the exception list still allows ${may} \`${name}\` but only ${have} remain. Lower it (the list only shrinks).`);
+    }
+    seen.add(path);
+  }
+  for (const path of Object.keys(exceptions)) {
+    if (!seen.has(path)) problems.push(`${path}: listed as an exception but the file is gone or not scanned. Remove it from the list.`);
+  }
+  return problems;
+}

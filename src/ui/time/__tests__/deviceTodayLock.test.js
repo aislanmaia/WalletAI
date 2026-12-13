@@ -1,0 +1,105 @@
+// F-H5: nada em `src/` calcula "hoje" com o relógio/fuso do aparelho nem lê `paid_at`, fora de `src/ui/time/` e das
+// quatro listas de exceção (uma por dono). A lista só encolhe.
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { PENDING_NEW_TRANSACTION } from "../lock/pendingNewTransaction.js";
+import { PENDING_ONBOARDING } from "../lock/pendingOnboarding.js";
+import { PENDING_SWEEP } from "../lock/pendingSweep.js";
+import { PERMANENT_EXCEPTIONS } from "../lock/permanentExceptions.js";
+import { checkLock, isScanned, scanText } from "../lock/scan.js";
+
+const ROOT = path.resolve(import.meta.dirname, "../../../..");
+const LISTS = [PERMANENT_EXCEPTIONS, PENDING_SWEEP, PENDING_ONBOARDING, PENDING_NEW_TRANSACTION];
+
+/** Junta as listas: o permitido de um arquivo é a soma do que cada dono lista para ele. */
+function mergeLists(lists) {
+  const merged = {};
+  for (const list of lists) {
+    for (const [file, counts] of Object.entries(list)) {
+      merged[file] ??= {};
+      for (const [name, n] of Object.entries(counts)) merged[file][name] = (merged[file][name] ?? 0) + n;
+    }
+  }
+  return merged;
+}
+
+function readSources() {
+  const files = {};
+  (function walk(dir) {
+    for (const name of readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else {
+        const rel = path.relative(ROOT, full).split(path.sep).join("/");
+        if (isScanned(rel)) files[rel] = readFileSync(full, "utf8");
+      }
+    }
+  })(path.join(ROOT, "src"));
+  return files;
+}
+
+describe("the real tree", () => {
+  it("has no device-today / paid_at read outside the foundation and the four exception lists", () => {
+    expect(checkLock({ files: readSources(), exceptions: mergeLists(LISTS) })).toEqual([]);
+  });
+  it("has exactly the four exception lists, each with the owner's note", () => {
+    expect(LISTS).toHaveLength(4);
+    for (const file of ["permanentExceptions", "pendingSweep", "pendingOnboarding", "pendingNewTransaction"]) {
+      expect(readFileSync(path.join(ROOT, `src/ui/time/lock/${file}.js`), "utf8")).toMatch(/^\/\//);
+    }
+  });
+  it("lists only the permanent exceptions of §3.6 `M` (demo mode and UTC calendar arithmetic)", () => {
+    expect(Object.keys(PERMANENT_EXCEPTIONS).sort()).toEqual([
+      "src/ui/features/accounts/AdjustBalanceModal.jsx",
+      "src/ui/features/cardTransactions/ledgerHistory.js",
+      "src/ui/features/cards/demo/demoCardsApi.js",
+      "src/ui/features/consultant/PortfolioExpenseDistribution.jsx",
+    ]);
+  });
+});
+
+describe("the lock itself fails when it should", () => {
+  const FILE = "src/ui/features/foo/Foo.jsx";
+  const lock = (text, exceptions = {}) => checkLock({ files: { [FILE]: text }, exceptions });
+
+  it("fails on a new `todayLocalYmd(`", () => {
+    const problems = lock("const t = todayLocalYmd();");
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("todayLocalYmd(");
+  });
+  it("fails on a new `paid_at` or `paidAt` read", () => {
+    expect(lock("const d = tx.paid_at;")[0]).toContain("paid_at");
+    expect(lock("const d = tx.paidAt;")[0]).toContain("paid_at");
+  });
+  it("fails on the other patterns, including a default parameter and the onboarding helper", () => {
+    for (const code of [
+      "function f(today = localToday()) {}",
+      "const x = useToday();",
+      "new Date().toISOString().slice(0, 10)",
+      "new Date().toISOString().slice(0,10)",
+      "Intl.DateTimeFormat().resolvedOptions().timeZone",
+      "formatLocalIsoDate(new Date())",
+    ]) expect(lock(code), code).toHaveLength(1);
+  });
+  it("passes when the exception list allows exactly that many", () => {
+    expect(lock("todayLocalYmd(); todayLocalYmd();", { [FILE]: { "todayLocalYmd(": 2 } })).toEqual([]);
+  });
+  it("fails on one MORE than the list allows", () => {
+    expect(lock("todayLocalYmd(); todayLocalYmd();", { [FILE]: { "todayLocalYmd(": 1 } })).toHaveLength(1);
+  });
+  it("fails when the list is stale (the list only shrinks)", () => {
+    expect(lock("const a = 1;", { [FILE]: { "todayLocalYmd(": 1 } })[0]).toContain("Lower it");
+    expect(checkLock({ files: {}, exceptions: { [FILE]: { "todayLocalYmd(": 1 } } })[0]).toContain("Remove it from the list");
+  });
+  it("does not count the definition of an old helper, only its callers", () => {
+    expect(lock("export function todayLocalYmd(now = new Date()) {}\nexport const localToday = () => 1;\nexport function useToday() {}")).toEqual([]);
+    expect(scanText("export function todayLocalYmd(now) {}\nconst a = todayLocalYmd();")).toEqual({ "todayLocalYmd(": 1 });
+  });
+  it("skips tests, fixtures and the foundation folder", () => {
+    for (const file of ["src/ui/features/foo/__tests__/Foo.test.js", "src/ui/Foo.rtl.test.jsx", "src/api/__fixtures__/x.json", "src/ui/time/zonedFormat.js", "src/test/helper.js"]) {
+      expect(checkLock({ files: { [file]: "todayLocalYmd(); paid_at" }, exceptions: {} })).toEqual([]);
+    }
+  });
+});
