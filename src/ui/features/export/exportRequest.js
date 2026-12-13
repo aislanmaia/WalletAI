@@ -1,13 +1,12 @@
 /** Pedaços do pedido ao exportador que toda tela monta igual (fincla-api#520). */
 
-/** O fuso IANA do navegador: dá o dia do nome do arquivo e a hora "gerado em" do cabeçalho. */
-export const userTimezone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
-};
+import { isValidTimeZone } from "../../time/zoneId.js";
+
+/**
+ * O fuso IANA da ORGANIZAÇÃO (SPEC-telas §3.6): dá o dia e a hora "gerado em" do cabeçalho do arquivo. Nunca o do aparelho.
+ * Fuso ainda desconhecido (a organização não chegou) ou inválido: nada é enviado e o servidor usa o da organização.
+ */
+export const exportTimezone = (organizationTimezone) => (isValidTimeZone(organizationTimezone) ? organizationTimezone : undefined);
 
 /**
  * Começo do nome do arquivo no formato que o servidor aceita (`^[a-z0-9][a-z0-9-]{0,99}$`): `base` mais o rótulo da

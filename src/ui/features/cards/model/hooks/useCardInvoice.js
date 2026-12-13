@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { getCreditCardInvoice, getCurrentCreditCardInvoice } from "../../../../../api/creditCards";
-import { localToday } from "../format.js";
 import { toInvoice } from "../invoiceStatus.js";
 import { requestKey, useKeyedResource } from "./requestKey.js";
 
@@ -12,17 +11,17 @@ import { requestKey, useKeyedResource } from "./requestKey.js";
  * `invoice` é a fatura normalizada com a situação derivada de `today` (data local); `null` = sem lançamento (vazio, não erro).
  * `lastReconciliation`: `null` = nunca conferida; `undefined` = a resposta não traz o campo (desconhecido, nunca "não conferida").
  */
-export function useCardInvoice({ organizationId, card, year = null, month = null, current = false, includeMetrics = false, includeChanges = false, today = localToday(), enabled = true }) {
+export function useCardInvoice({ organizationId, card, year = null, month = null, current = false, includeMetrics = false, includeChanges = false, today, enabled = true }) {
   const cardId = card?.id ?? null;
   const target = current ? "current" : year && month ? `${year}-${month}` : null;
   const resource = useKeyedResource({
-    key: organizationId && cardId != null && target && enabled ? requestKey("invoice", organizationId, cardId, target, current ? false : includeMetrics, current ? false : includeChanges) : null,
+    key: organizationId && cardId != null && target && enabled && today ? requestKey("invoice", organizationId, cardId, target, current ? false : includeMetrics, current ? false : includeChanges) : null,
     load: async () => (current
       ? getCurrentCreditCardInvoice(cardId, organizationId, { emptyAsNull: true })
       : getCreditCardInvoice(cardId, year, month, organizationId, { includeMetrics, includeChanges, emptyAsNull: true })),
   });
   const view = useMemo(() => {
-    if (resource.status !== "ready") return null;
+    if (resource.status !== "ready" || !today) return null;
     const raw = resource.data;
     return {
       raw,
@@ -33,5 +32,7 @@ export function useCardInvoice({ organizationId, card, year = null, month = null
       isEmpty: raw == null,
     };
   }, [resource.status, resource.data, card?.currency, today]);
-  return { ...resource, ...(view ?? { raw: null, invoice: null, lastReconciliation: undefined, reconciled: undefined, paidAccountId: undefined, isEmpty: false }) };
+  // F-H2: sem o hoje da organização a situação da fatura não é derivada: Carregando (nunca o dia do aparelho).
+  const waitingToday = Boolean(organizationId && cardId != null && target && enabled && !today);
+  return { ...resource, ...(waitingToday ? { status: "loading" } : {}), ...(view ?? { raw: null, invoice: null, lastReconciliation: undefined, reconciled: undefined, paidAccountId: undefined, isEmpty: false }) };
 }

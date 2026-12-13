@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { getCurrentCreditCardInvoice, getInvoiceHistory } from "../../../../../api/creditCards";
-import { toCents, localToday } from "../format.js";
+import { toCents } from "../format.js";
 import { toInvoice } from "../invoiceStatus.js";
 import { invoiceDates } from "../cardLabels.js";
 import { requestKey, useKeyedResource } from "./requestKey.js";
@@ -22,11 +22,11 @@ const withCycleDates = (row, card) => {
  * no histórico) e a moldura, o Extrato, o aviso do arquivar, "Ver todas as faturas" e o painel da compra leem a mesma lista.
  * `withCurrent: false` (só quem lê `rows`, como Compromissos) não faz o pedido extra. Falha em qualquer dos dois = `error`, nunca lista sem a aberta.
  */
-export function useInvoiceHistory({ organizationId, card, months = 6, includeCategorySeries = false, includeCommitments = false, withCurrent = true, today = localToday(), enabled = true }) {
+export function useInvoiceHistory({ organizationId, card, months = 6, includeCategorySeries = false, includeCommitments = false, withCurrent = true, today, enabled = true }) {
   const cardId = card?.id ?? null;
   const safeMonths = Math.min(Math.max(1, months), 24);
   const resource = useKeyedResource({
-    key: organizationId && cardId != null && enabled ? requestKey("history", organizationId, cardId, safeMonths, includeCategorySeries, includeCommitments, withCurrent) : null,
+    key: organizationId && cardId != null && enabled && today ? requestKey("history", organizationId, cardId, safeMonths, includeCategorySeries, includeCommitments, withCurrent) : null,
     load: async () => {
       const [history, current] = await Promise.all([
         getInvoiceHistory(cardId, organizationId, safeMonths, includeCategorySeries, includeCommitments),
@@ -65,5 +65,7 @@ export function useInvoiceHistory({ organizationId, card, months = 6, includeCat
     }
     return { rows, invoices, isEmpty: invoices.length === 0 };
   }, [resource.status, resource.data, card?.currency, card?.closing_day, card?.due_day, card?.cycle_rules, today]);
-  return { ...resource, ...(view ?? { rows: [], invoices: [], isEmpty: false }) };
+  // F-H2: sem o hoje da organização a situação das faturas não é derivada: Carregando (nunca o dia do aparelho).
+  const waitingToday = Boolean(organizationId && cardId != null && enabled && !today);
+  return { ...resource, ...(waitingToday ? { status: "loading" } : {}), ...(view ?? { rows: [], invoices: [], isEmpty: false }) };
 }

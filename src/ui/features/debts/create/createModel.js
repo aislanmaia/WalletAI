@@ -2,7 +2,7 @@
  * Regras puras dos cadastros de dívida (SPEC-telas B4 R-CR1–R-CR9 e B5 R-CC1–R-CC8), sem React.
  *
  * Dinheiro que vai ao BE sai como texto decimal com as casas da moeda (R-M10); ausência é `null`/ausente, nunca zero
- * (R-G1). Datas são civis (`YYYY-MM-DD`); “hoje” vem de `localToday` (nunca `toISOString`).
+ * (R-G1). Datas são civis (`YYYY-MM-DD`); “hoje” é o da organização (`OrganizationResponse.today`; nunca `toISOString`).
  */
 import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { moneyInputStatus, parseMoneyInputFor } from "../../../money/moneyInput.js";

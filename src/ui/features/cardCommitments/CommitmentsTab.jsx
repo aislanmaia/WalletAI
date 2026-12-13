@@ -11,7 +11,7 @@ import { useCardActions } from "../cardDetail/actions/useCardActions.js";
 import { useCardTabMenu } from "../cardDetail/CardTabMenuContext.jsx";
 import { reliefList } from "../cards/model/commitments.js";
 import { categoryAverage, commitmentBars, futurePeriod, paidPeriod } from "../cards/model/commitmentsChart.js";
-import { compareInvoice, fmtCents, localToday, monthName, shortMonthYear, toCents } from "../cards/model/format.js";
+import { compareInvoice, fmtCents, monthName, shortMonthYear, toCents } from "../cards/model/format.js";
 import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
 import { useInvoiceHistory } from "../cards/model/hooks/useInvoiceHistory.js";
 import { useRecurringCharges } from "../cards/model/hooks/useRecurringCharges.js";
@@ -40,7 +40,7 @@ const DEFAULT_FUTURE = 12;
  * Escada) e o gráfico por fatura. Cada fonte (future-commitments, recurring-charges, history) fala por si; as escritas passam pelo
  * `useRecurringChargeActions` e pelo `CardActionsHost`, e o aviso com Desfazer é o do host.
  */
-export function CommitmentsTab({ card, organizationId, today = localToday(), navigate, cardPublicId, archived, registerReload, settings, onNewItem, isMobile = false }) {
+export function CommitmentsTab({ card, organizationId, today, navigate, cardPublicId, archived, registerReload, settings, onNewItem, isMobile = false }) {
   const actions = useCardActions();
   const currency = card.currency;
   const todayYear = Number(today.slice(0, 4));

@@ -9,7 +9,7 @@ import {
   finclaCalNavButtonBase,
   finclaCalMonthTitleStyle,
 } from "../../components/finclaCalendarStyles.js";
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { PendingToday, useBlockToday } from "../cardHub/useToday.js";
 
 const LOCALE = "pt-BR";
 
@@ -21,7 +21,15 @@ function ymdFromParts(y, m1, d) {
   return `${y}-${padNum(m1)}-${padNum(d)}`;
 }
 
-export function PeriodCalendar({
+export function PeriodCalendar(props) {
+  // F-H2: o calendário abre no mês de hoje da organização; sem o dia ainda é Carregando/Erro (nunca o relógio do aparelho).
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <PeriodCalendarContent {...props} today={block.today} />;
+}
+
+function PeriodCalendarContent({
+  today,
   period,
   setPeriod,
   customFrom,
@@ -32,9 +40,8 @@ export function PeriodCalendar({
   PAGE_SIZE,
   onClose,
 }) {
-  const t0 = new Date();
-  const [calYear, setCalYear] = useState(() => t0.getFullYear());
-  const [calMonth, setCalMonth] = useState(() => t0.getMonth());
+  const [calYear, setCalYear] = useState(() => Number(today.slice(0, 4)));
+  const [calMonth, setCalMonth] = useState(() => Number(today.slice(5, 7)) - 1);
   const [hoverDay, setHoverDay] = useState(null);
 
   const weekdays = weekdayLabelsShort(LOCALE);
@@ -115,7 +122,7 @@ export function PeriodCalendar({
     return cur > lo && cur < hi;
   };
   const isEdge = (d) => isFrom(d) || isTo(d);
-  const todayY = todayLocalYmd();
+  const todayY = today;
   const isToday = (d) => ymdFromParts(calYear, calMonth + 1, d) === todayY;
 
   const cells = [];

@@ -29,7 +29,7 @@ const dayNumber = (ymd) => {
 
 /**
  * R-D8: texto da situação. Só a próxima prevista (`isNext`) ganha “prevista em N dias” (1 ≤ N ≤ 7) ou “vence hoje” (N = 0).
- * `today` é a data local (`localToday`), nunca UTC.
+ * `today` é o hoje da organização (`OrganizationResponse.today`), nunca o dia do aparelho.
  */
 export function installmentStatusLabel(row, { today = null, isNext = false } = {}) {
   const status = row?.status;

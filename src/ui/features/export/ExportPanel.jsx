@@ -8,9 +8,10 @@ import { currencyInfo } from "../../money/currencyRegistry.js";
 import { formatMoneyNumber } from "../../money/formatMoney.js";
 import { T } from "../../tokens";
 import { G, NUM } from "../../typography";
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
+import { useUserToday } from "../../time/useUserToday.js";
 import { EXPORT_MAX_ROWS, SELECTION_MAX_IDS, exportFailureMessage, selectionTooLargeMessage } from "./exportFailure.js";
-import { userTimezone } from "./exportRequest.js";
+import { exportTimezone } from "./exportRequest.js";
 import { exportTexts } from "./exportTexts.js";
 import { useIsNarrow } from "../../useIsNarrow.js";
 import {
@@ -700,6 +701,9 @@ export function ExportPanel({
   formats = AVAILABLE_EXPORT_FORMATS,
   onClose,
 }) {
+  // O arquivo: fuso da ORGANIZAÇÃO no pedido; dia do nome = hoje do USUÁRIO (F-H3). Nada vem do aparelho.
+  const { timezone: organizationTimezone } = useOrganizationToday();
+  const userToday = useUserToday();
   const [format, setFormat] = useState(() => initialExportFormat(formats));
   const [content, setContent] = useState("full");
   // "Incluir saldo" (#541): marcada por padrão; só vale quando o servidor disse que o recorte tem saldo.
@@ -743,10 +747,10 @@ export function ExportPanel({
         title,
         filters_text: selection ? [] : filtersText,
         file_prefix: filePrefix,
-        timezone: userTimezone(),
+        timezone: exportTimezone(organizationTimezone),
         locale: "pt-BR",
       });
-      saveBlob(blob, fileName || `${filePrefix}-${todayLocalYmd()}.${format}`);
+      saveBlob(blob, fileName || `${filePrefix}-${userToday}.${format}`);
       setStatus({ busy: false, error: "" });
       onClose();
     } catch (error) {

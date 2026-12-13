@@ -1,7 +1,8 @@
 import axios, { AxiosError } from "axios";
 
 import apiClient from "../../../../api/client";
-import { addDays, addMonths, compareInvoice, daysBetween, daysInMonth, localToday, parseYmd, ymd } from "../model/format.js";
+import { addDays, addMonths, compareInvoice, daysBetween, daysInMonth, parseYmd, ymd } from "../model/format.js";
+import { userTodayYmd } from "../../../time/useUserToday.js";
 
 /**
  * Modo demonstração de Cartões (N44): UM módulo de respostas de exemplo, no formato da API (`api/creditCards.ts`,
@@ -446,7 +447,7 @@ function transactionWire(card, r, today) {
   const ref = r.ref;
   return {
     id: r.id, organization_id: DEMO_ORGANIZATION_ID, type: "expense", description: r.description, tags: { categoria: [tagOf(r.cat)] }, value: money(r.cents), payment_method: "credit_card", date: `${r.date}T00:00:00`,
-    recurring: Boolean(r.recurringKey), created_at: `${r.date}T09:00:00`, updated_at: `${r.date}T09:00:00`, credit_card_id: card.id, series_id: r.series_id, account_id: null, status: "confirmed", paid_at: null,
+    recurring: Boolean(r.recurringKey), created_at: `${r.date}T09:00:00`, updated_at: `${r.date}T09:00:00`, credit_card_id: card.id, series_id: r.series_id, account_id: null, status: "confirmed", paid_on: null,
     installment_info: r.total > 1 ? [{ installment_number: r.number, total_installments: r.total, due_date: dueDate(card, ref), amount: money(r.cents), purchase_date: r.purchase }] : null,
     category: r.cat.name, refund_of_transaction_id: null, refunds_summary: null, refunds: null, invoice: { id: invoiceIdOf(card, ref), year: ref.year, month: ref.month },
   };
@@ -648,7 +649,7 @@ function adapter(config) {
   if (orgOf(config, body) !== DEMO_ORGANIZATION_ID) return axios.getAdapter(original)(config);
   const path = String(config.url).replace(/^https?:\/\/[^/]+/, "").replace(/^\/v1/, "");
   const method = (config.method || "get").toUpperCase();
-  const out = route({ method, path, params: config.params ?? {}, body: body ?? {}, today: localToday() });
+  const out = route({ method, path, params: config.params ?? {}, body: body ?? {}, today: userTodayYmd({ now: new Date() }) }); // demonstração: sem organização real, o dia é o de Brasília (F-H3, sem fuso conhecido)
   const [status, data] = out ?? [404, { detail: "Not available in the demonstration" }];
   const response = { status, statusText: "", data, headers: {}, config };
   if (status >= 200 && status < 300) return Promise.resolve(response);

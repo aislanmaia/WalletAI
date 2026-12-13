@@ -7,7 +7,7 @@ import { SkelBlock } from "../../../components/Skeleton.jsx";
 import { RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { cardTitle } from "../../cards/model/cardLabels.js";
-import { compareInvoice, localToday, shortMonthYear } from "../../cards/model/format.js";
+import { compareInvoice, shortMonthYear } from "../../cards/model/format.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
 import { invoiceSituation } from "../../cards/model/invoiceStatus.js";
 
@@ -61,7 +61,7 @@ function Row({ organizationId, card, today, busy, onOpenCard, onUnarchive }) {
  * só leitura: `onOpenCard`, sem escrita) e "Desarquivar" (`onUnarchive(card)` → `{ ok }`; o aviso "{cartão} de volta à carteira" com Desfazer é de
  * quem chama). Falha mostra "Não foi possível desarquivar o cartão." e o cartão continua na lista.
  */
-export function ArchivedCardsPanel({ organizationId, cards, status = "ready", onRetry, today = localToday(), isMobile = false, onOpenCard, onUnarchive, onClose }) {
+export function ArchivedCardsPanel({ organizationId, cards, status = "ready", onRetry, today, isMobile = false, onOpenCard, onUnarchive, onClose }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);

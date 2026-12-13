@@ -20,8 +20,8 @@ import { CardSettingsSheet } from "../cards/ui/CardSettingsSheet.jsx";
 import { HOME_MENU_LABEL, HomeCardExport, HomeTopMenuButton, homeMenuSections } from "./HomeTopMenu.jsx";
 import { CreateCardDialog } from "../cardHub/CreateCardDialog.jsx";
 import { EditCardDialog } from "../cardHub/EditCardDialog.jsx";
-import { useToday } from "../cardHub/useToday.js";
-import { fmtCents, localToday, shortMonthYear } from "../cards/model/format.js";
+import { PendingToday, useBlockToday } from "../cardHub/useToday.js";
+import { fmtCents, shortMonthYear } from "../cards/model/format.js";
 import { useTransactionsSync } from "../cards/model/hooks/useTransactionsSync.js";
 import { useCardInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useCardTransactions } from "../cards/model/hooks/useCardTransactions.js";
@@ -362,9 +362,14 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
  * Tela inicial de Cartões (`/cards`, `?card={public_id}`; FE-T03 computador e telas largas, FE-T04 celular). Monta o `CardActionsHost` (as
  * janelas e o painel da compra vêm do P-T1) e a tela dentro dele. Recebe o que `App` entrega às telas do cartão.
  */
-export function CardHomePage({ organizationId, isMobile = false, onReconcileInvoice = null, onRefund, registerRefundListener, onNewItem, navigate = null, urlCard = null, transactionsRefreshToken = 0, onTransactionsInvalidate }) {
-  const todayDate = useToday();
-  const today = localToday(todayDate);
+export function CardHomePage(props) {
+  // F-H2: sem o hoje da organização (ainda não chegou, ou erro) a tela é o estado Carregando/Erro do bloco; nunca o dia do aparelho.
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <CardHomeContent {...props} today={block.today} />;
+}
+
+function CardHomeContent({ organizationId, isMobile = false, onReconcileInvoice = null, onRefund, registerRefundListener, onNewItem, navigate = null, urlCard = null, transactionsRefreshToken = 0, onTransactionsInvalidate, today }) {
   const routerCard = useRouterCard();
   const reloadRef = React.useRef([]);
   const alertsReloadRef = React.useRef([]);

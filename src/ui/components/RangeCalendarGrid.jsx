@@ -8,7 +8,7 @@ import {
   finclaCalNavButtonBase,
   finclaCalMonthTitleStyle,
 } from "./finclaCalendarStyles.js";
-import { todayLocalYmd } from "../data/transactionsAdapter.js";
+import { useOrganizationToday } from "../time/useOrganizationToday.js";
 import { parseLocalYmd, ymdFromDate } from "../features/transactions/periodDateBounds.js";
 
 /* Os tons do §14: o intervalo fechado é mais forte que a prévia porque um é
@@ -116,7 +116,8 @@ function MonthGrid({
   for (let i = 0; i < firstDow; i += 1) cells.push(null);
   for (let d = 1; d <= nDays; d += 1) cells.push(d);
 
-  const todayY = todayLocalYmd();
+  // A marca "hoje" é a da organização; sem o dia ainda, nenhuma marca (nunca o dia do aparelho).
+  const { today: todayY } = useOrganizationToday();
 
   return (
     <div style={{ minWidth: 0 }}>

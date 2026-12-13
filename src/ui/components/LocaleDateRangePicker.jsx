@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { Calendar } from "lucide-react";
 import { T } from "../tokens";
 import { G, NUM } from "../typography";
-import { formatYmdToLocaleDisplay, todayLocalYmd } from "../data/transactionsAdapter.js";
+import { formatYmdToLocaleDisplay } from "../data/transactionsAdapter.js";
+import { useOrganizationToday } from "../time/useOrganizationToday.js";
 import { APP_UI_LOCALE } from "../appLocale.js";
 import {
   BR_DATE_INPUT_MASK_PLACEHOLDER,
@@ -365,10 +366,19 @@ export function LocaleDateRangePicker({
     [period, customFrom, customTo],
   );
 
-  const anchorYmd = displayFrom || displayTo || todayLocalYmd();
-  const anchor = parseLocalYmd(anchorYmd) || new Date();
-  const [cursorYear, setCursorYear] = useState(() => anchor.getFullYear());
-  const [cursorMonth, setCursorMonth] = useState(() => anchor.getMonth());
+  // Sem período escolhido o calendário abre no mês de hoje da organização (F-H1). Sem o dia ainda (F-H2) o mês fica
+  // indefinido e o calendário não abre: nunca o mês do relógio do aparelho.
+  const { today: orgToday } = useOrganizationToday();
+  const anchorYmd = displayFrom || displayTo || orgToday;
+  const anchor = anchorYmd ? parseLocalYmd(anchorYmd) : null;
+  const [cursorYear, setCursorYear] = useState(() => anchor?.getFullYear() ?? null);
+  const [cursorMonth, setCursorMonth] = useState(() => anchor?.getMonth() ?? null);
+  useEffect(() => {
+    if (cursorYear == null && anchor) {
+      setCursorYear(anchor.getFullYear());
+      setCursorMonth(anchor.getMonth());
+    }
+  }, [cursorYear, anchor]);
 
   useEffect(() => {
     const src = displayFrom || displayTo;
@@ -778,7 +788,7 @@ export function LocaleDateRangePicker({
           </div>
         </>
 
-      {calendarOpen && (
+      {calendarOpen && cursorYear != null && (
         <RangeCalendarGrid
           cursorYear={cursorYear}
           cursorMonth={cursorMonth}

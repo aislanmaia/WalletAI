@@ -5,7 +5,7 @@ import { T } from "../../tokens";
 import { G } from "../../typography";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { PeriodRangePicker } from "./PeriodRangePicker.jsx";
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { PendingToday, useBlockToday } from "../cardHub/useToday.js";
 import {
   DASHBOARD_PERIOD_PRESETS,
   normalizeCustomRange,
@@ -58,7 +58,14 @@ function ArrowButton({ label, glyph, disabled, size, onClick }) {
 /**
  * Gatilho único + menu com abas Predefinido | Personalizado.
  */
-export function DashboardPeriodSelector({
+export function DashboardPeriodSelector({ todayYmd: todayProp = null, ...props }) {
+  // F-H2: o corte "hoje" do período é o da organização; sem ele o seletor é Carregando/Erro (nunca o dia do aparelho).
+  const block = useBlockToday(todayProp);
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <PeriodSelectorContent {...props} todayYmd={block.today} />;
+}
+
+function PeriodSelectorContent({
   isMobile,
   presetId,
   onPresetChange,
@@ -68,7 +75,7 @@ export function DashboardPeriodSelector({
   compact = false,
   /** Setas ‹ › ao lado do selo (a Visão Geral liga; o relatório do consultor não). */
   showArrows = false,
-  /** "Hoje" (YYYY-MM-DD, data local). Só os testes passam. */
+  /** "Hoje" da organização (YYYY-MM-DD); entregue pelo componente de fora. */
   todayYmd,
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
@@ -78,7 +85,7 @@ export function DashboardPeriodSelector({
   const panelRootRef = useRef(null);
   const [popoverPos, setPopoverPos] = useState({ top: 0, left: 0, width: POPOVER_W, above: false });
 
-  const maxYmd = todayYmd ?? todayLocalYmd();
+  const maxYmd = todayYmd;
   // O que a pessoa vê: o intervalo cortado em hoje. A janela de DADOS do atalho continua a de
   // `rangeForDashboardPreset` (o ritmo precisa do mês inteiro); isto é só o selo e as setas.
   const custom = normalizeCustomRange(customStart, customEnd);
