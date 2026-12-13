@@ -15,6 +15,8 @@ vi.mock("../../../../../api/whatsappConnections", () => ({
   getAssistantInfo: mocks.getAssistantInfo,
 }));
 vi.mock("../../onboardingApi.js", () => ({ resolveOnboardingOrganization: mocks.resolveOnboardingOrganization }));
+// O aparelho dos testes não tem fuso (F-K1: America/Sao_Paulo); nunca o da máquina.
+vi.mock("../../../../time/timezoneCatalog.js", async (importOriginal) => ({ ...(await importOriginal()), deviceTimezone: () => null }));
 
 import { ConversationalOnboarding } from "../ConversationalOnboarding.jsx";
 
@@ -160,6 +162,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(onComplete.mock.calls[0][0]).toEqual({
       firstName: "Marina",
+      timezone: "America/Sao_Paulo",
       skipAll: false,
       motives: ["control_card", "save_for_goal"],
       account: { name: "Nubank", type: "checking", balance: "2.450,00" },
@@ -430,7 +433,7 @@ describe("ConversationalOnboarding — conclusão e WhatsApp", () => {
     type("Número do WhatsApp", "11 98765-4321");
     click("Gerar código");
     expect(await screen.findByText("654321")).toBeTruthy();
-    expect(mocks.resolveOnboardingOrganization).toHaveBeenCalledWith({ name: "Finanças de Marina", description: expect.any(String), org_type: "personal" });
+    expect(mocks.resolveOnboardingOrganization).toHaveBeenCalledWith({ name: "Finanças de Marina", description: expect.any(String), org_type: "personal", timezone: "America/Sao_Paulo" });
     expect(mocks.linkWhatsAppPhone).toHaveBeenCalledWith({ organization_id: "org-1", phone_number: "+5511987654321" });
 
     mocks.listWhatsAppConnections.mockResolvedValue({ connections: [{ id: "c1", phone_number: "+5511987654321", is_active: true }] });

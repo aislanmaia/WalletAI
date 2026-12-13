@@ -373,8 +373,11 @@ export function summaryRows(state) {
 
 /* ─── Contrato com a camada B ──────────────────────────────── */
 
-/** `ConversationalOnboardingData` (00-contract.md). Dinheiro segue como o usuário digitou. */
-export function toSubmitData(state) {
+/**
+ * `ConversationalOnboardingData` (00-contract.md). Dinheiro segue como o usuário digitou.
+ * `timezone` (id IANA do fuso escolhido no resumo, F-K1) vive fora do `state` do fluxo: entra pelo 2º argumento.
+ */
+export function toSubmitData(state, { timezone } = {}) {
   const account = accountIncluded(state)
     ? { name: state.account.name.trim(), type: state.account.type, balance: state.account.balance.trim() }
     : null;
@@ -403,6 +406,7 @@ export function toSubmitData(state) {
 
   return {
     firstName: state.firstName,
+    ...(timezone ? { timezone } : {}),
     skipAll: Boolean(state.skipAll),
     motives: state.motives.filter((k) => MOTIVE_KEYS.has(k)),
     account,
