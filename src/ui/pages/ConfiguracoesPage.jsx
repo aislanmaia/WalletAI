@@ -42,6 +42,7 @@ import { ProfileTabs, profilePanelDomId, profileTabDomId } from "../features/set
 import { PageTitle } from "../components/primitives";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
 import { BaseCurrencySetting } from "../features/organization/baseCurrencyChange/BaseCurrencySetting.jsx";
+import { UserTimezoneSetting } from "../features/timezone/profile/UserTimezoneSetting.jsx";
 import { OrganizationTimezoneSetting } from "../features/timezone/profile/OrganizationTimezoneSetting.jsx";
 import { useActiveOrganization } from "../time/ActiveOrganizationProvider.jsx";
 import {
@@ -346,7 +347,7 @@ export function ConfiguracoesPage({
           <SectionHeader icon={<Settings size={16} color={T.blue}/>} title="Informações da conta" sub="Dados pessoais e de acesso"/>
           <FieldRow label="Nome completo" value={fullName} action={<BtnGhost onClick={()=>{}}>Editar</BtnGhost>}/>
           <FieldRow label="E-mail" value={email} action={<BtnGhost onClick={()=>{}}>Alterar</BtnGhost>}/>
-          <FieldRow label="Fuso horário" value="(UTC-3) Brasília" action={<BtnGhost onClick={()=>{}}>Editar</BtnGhost>}/>
+          <UserTimezoneSetting currentUser={currentUser} isMobile={isMobile}/>
           <div style={{ padding:"13px 24px" }}>
             <div style={{ ...G, fontSize:11, fontWeight:700, color:T.inkLight, textTransform:"uppercase", letterSpacing:"0.07em", marginBottom:3 }}>Idioma</div>
             <div style={{ ...G, fontSize:14, color:T.ink }}>Português (Brasil)</div>

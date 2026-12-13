@@ -4,10 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.fn();
+let pathname = "/profile/organization";
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
-  useRouterState: ({ select }) => select({ location: { pathname: "/profile/organization" } }),
+  useRouterState: ({ select }) => select({ location: { pathname } }),
 }));
+vi.mock("../../features/settings/PushNotificationsSettings.jsx", () => ({ PushNotificationsSettings: () => null }));
+vi.mock("../../features/passkeys/PasskeySettings.jsx", () => ({ PasskeySettings: () => null }));
 vi.mock("../../features/subscription/BillingPanel.jsx", () => ({ BillingPanel: () => <div>billing</div> }));
 vi.mock("../../features/organization/useOrganizationMembersData.js", () => ({
   useOrganizationMembersData: () => ({ members: [], invitations: [], loading: false, error: "", refresh: vi.fn(), data: null }),
@@ -47,6 +50,7 @@ const page = (organizationId = "org-1", props = {}) => (
 );
 
 beforeEach(() => {
+  pathname = "/profile/organization";
   Element.prototype.scrollIntoView = vi.fn();
   getOrganization.mockReset();
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -116,5 +120,24 @@ describe("ConfiguracoesPage > Organização reads the organization from the prov
     await act(async () => { a.resolve(org({ id: "org-a", name: "Casa A", timezone: "America/Manaus" })); });
     expect(screen.queryByText("Casa A")).toBeNull();
     expect(within(document.querySelector('[data-spec="2.3.1"]')).queryByText(/Manaus/)).toBeNull();
+  });
+});
+
+describe("ConfiguracoesPage > Conta: the Fuso horário row is real (it replaces the '(UTC-3) Brasília' placeholder)", () => {
+  it("shows the user's zone and the Trocar button; the placeholder is gone", async () => {
+    pathname = "/profile/account";
+    getOrganization.mockResolvedValue(org());
+    const me = { ...user, timezone: "Asia/Tokyo" };
+    render(
+      <ActiveOrganizationProvider organizationId="org-1" user={me}>
+        <ConfiguracoesPage onNav={() => {}} currentUser={me} dataMode="live" organizationId="org-1" membershipRole="member" />
+      </ActiveOrganizationProvider>,
+    );
+    const row = document.querySelector('[data-spec="2.4.1"]');
+    expect(row).toHaveTextContent("Tóquio · dom, 13/12");
+    expect(screen.queryByText("(UTC-3) Brasília")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Trocar seu fuso horário" })).toBeInTheDocument();
+    // Any member (not only the owner) may change their own zone.
+    expect(row).toHaveTextContent("O saldo segue o fuso da organização (Brasília).");
   });
 });

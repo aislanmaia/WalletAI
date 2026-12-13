@@ -31,7 +31,7 @@ const LABEL = { ...TYPE.tableHead, letterSpacing: "0.07em", color: T.inkLight };
  * `RADIUS.modal`, véu `T.scrim`, sombra `T.drawer`, Esc e véu fecham, exceto em voo); no celular, `BottomSheet`.
  * Nunca `ModalShell` (SPEC §1).
  */
-export function TimezoneDialogShell({ title, isMobile = false, busy = false, onClose, dataSpec, children }) {
+export function TimezoneDialogShell({ title, isMobile = false, busy = false, onClose, dataSpec, gap = SPACE[16], phonePadding = `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px`, children }) {
   const ref = useRef(null);
   useFocusTrap(ref, !isMobile);
   useEffect(() => {
@@ -44,7 +44,7 @@ export function TimezoneDialogShell({ title, isMobile = false, busy = false, onC
   if (isMobile) {
     return (
       <BottomSheet trapFocus title={title} ariaLabel={title} dismissible={!busy} onClose={onClose} testIdPrefix="timezone-dialog">
-        <div data-spec={dataSpec} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px` }}>{children}</div>
+        <div data-spec={dataSpec} style={{ display: "flex", flexDirection: "column", gap, padding: phonePadding }}>{children}</div>
       </BottomSheet>
     );
   }
@@ -59,7 +59,7 @@ export function TimezoneDialogShell({ title, isMobile = false, busy = false, onC
             <X size={20} strokeWidth={1.8} color={T.inkMid} aria-hidden="true" />
           </button>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16], padding: `${SPACE[20]}px ${SPACE[24]}px ${SPACE[24]}px` }}>{children}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap, padding: `${SPACE[20]}px ${SPACE[24]}px ${SPACE[24]}px` }}>{children}</div>
       </div>
     </div>,
     document.body,
