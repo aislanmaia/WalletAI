@@ -17,7 +17,7 @@ vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(), updateO
 const org = (over = {}) => ({ id: "org-a", name: "Casa", timezone: "America/Sao_Paulo", timezone_confirmed: false, today: "2026-12-12", ...over });
 const httpError = (status) => Object.assign(new Error(`http ${status}`), { response: { status, data: {} } });
 
-beforeEach(() => { vi.mocked(getOrganization).mockReset(); vi.mocked(updateMyProfile).mockReset(); vi.mocked(updateOrganizationTimezone).mockReset(); vi.mocked(confirmOrganizationTimezone).mockReset(); });
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-12T15:00:00Z")); vi.mocked(getOrganization).mockReset(); vi.mocked(updateMyProfile).mockReset(); vi.mocked(updateOrganizationTimezone).mockReset(); vi.mocked(confirmOrganizationTimezone).mockReset(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 /** Provedor com a sessão mínima: o usuário vive num estado, como o `useSession` do App. */

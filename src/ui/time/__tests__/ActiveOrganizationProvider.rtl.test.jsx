@@ -22,7 +22,12 @@ function setup(props) {
   });
 }
 
-beforeEach(() => { getOrganization.mockReset(); });
+beforeEach(() => {
+  getOrganization.mockReset();
+  // Fixtures say 12/12 in São Paulo: pin the instant so the suite does not depend on the day it runs.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-12T15:00:00Z"));
+});
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("F-H0 organization switch with a late answer", () => {
