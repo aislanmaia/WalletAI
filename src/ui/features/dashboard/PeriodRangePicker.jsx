@@ -27,7 +27,8 @@ function DateField({ label, id, value, maxYmd, onCommit }) {
       setText(shown);
       return;
     }
-    const r = parseBrDateLooseOnCommit(text, MIN_YMD, maxYmd);
+    // "3102" (dia/mês sem ano) completa com o ano do hoje da organização (`maxYmd`), nunca o do aparelho.
+    const r = parseBrDateLooseOnCommit(text, MIN_YMD, maxYmd, Number(String(maxYmd).slice(0, 4)) || null);
     if (r.status !== "ok") {
       setInvalid(true);
       return;

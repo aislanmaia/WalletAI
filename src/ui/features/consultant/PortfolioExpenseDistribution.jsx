@@ -3,8 +3,9 @@ import axios from "axios";
 
 import { handleApiError } from "../../../api/client";
 import { getConsultantPortfolioCategoryContributors, streamConsultantPortfolioExpenseAnalysis } from "../../../api/consultant.ts";
+import { useUserToday } from "../../time/useUserToday.js";
 import { DashboardPeriodSelector } from "../../features/dashboard/DashboardPeriodSelector.jsx";
-import { normalizeCustomRange, rangeForDashboardPreset } from "../../features/dashboard/dashboardDateRange.js";
+import { normalizeCustomRange, parseLocalYmd, rangeForDashboardPreset } from "../../features/dashboard/dashboardDateRange.js";
 import { useIsNarrow } from "./consultantUi";
 import { MonthlySeries } from "./MonthlySeries.jsx";
 import { fmtMoneyIn } from "./consultantFormat";
@@ -151,6 +152,9 @@ export function PortfolioExpenseDistribution({ block, clients = [], onFollowUp }
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [activeCurrency, showConversionDetails]);
   const narrow = useIsNarrow(760);
+  // A carteira não é UMA organização: o "hoje" do seletor é o dia do consultor (F-H3, o mesmo do nome do arquivo), nunca o da
+  // organização ativa dele (que pode nem existir) nem o relógio do aparelho.
+  const todayYmd = useUserToday();
   const initialRange = useMemo(() => ({ start: block.period_start, end: block.period_end }), [block.period_end, block.period_start]);
   const [report, setReport] = useState(block);
   const [analysis, setAnalysis] = useState(null);
@@ -178,7 +182,7 @@ export function PortfolioExpenseDistribution({ block, clients = [], onFollowUp }
   const lastRequestedPeriod = useRef(initialPeriodKey);
   const period = useMemo(() => periodPreset === "personalizado"
     ? normalizeCustomRange(customStart, customEnd)
-    : rangeForDashboardPreset(periodPreset), [customEnd, customStart, periodPreset]);
+    : rangeForDashboardPreset(periodPreset, parseLocalYmd(todayYmd)), [customEnd, customStart, periodPreset, todayYmd]);
   const changeCustomDates = useCallback(({ start, end }) => {
     setCustomStart(start);
     setCustomEnd(end);
@@ -430,6 +434,7 @@ export function PortfolioExpenseDistribution({ block, clients = [], onFollowUp }
             customStart={customStart}
             customEnd={customEnd}
             onCustomDatesChange={changeCustomDates}
+            todayYmd={todayYmd}
           />
         </div>
         <span>{datePt(displayedPeriod.start)} – {datePt(displayedPeriod.end)}</span>

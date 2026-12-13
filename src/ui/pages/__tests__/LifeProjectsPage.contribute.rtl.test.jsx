@@ -47,6 +47,7 @@ vi.mock("../../../api/goals", () => ({
 }));
 
 import { LifeProjectsPage } from "../LifeProjectsPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });

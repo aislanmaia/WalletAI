@@ -8,7 +8,6 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { formatOrganizationsApiError } from "../data/organizationsAdapter.js";
 import { useOrganizationMembersData } from "../features/organization/useOrganizationMembersData.js";
 import { changePassword as apiChangePassword } from "../../api/auth";
-import { getOrganization } from "../../api/organizations";
 import { listWhatsAppConnections, linkWhatsAppPhone, unlinkWhatsAppPhone, getAssistantInfo } from "../../api/whatsappConnections";
 import { WhatsAppPendingVerification } from "../features/settings/WhatsAppPendingVerification.jsx";
 import { AiAppsSection } from "../features/aiApps/AiAppsSection.jsx";
@@ -43,6 +42,9 @@ import { ProfileTabs, profilePanelDomId, profileTabDomId } from "../features/set
 import { PageTitle } from "../components/primitives";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
 import { BaseCurrencySetting } from "../features/organization/baseCurrencyChange/BaseCurrencySetting.jsx";
+import { UserTimezoneSetting } from "../features/timezone/profile/UserTimezoneSetting.jsx";
+import { OrganizationTimezoneSetting } from "../features/timezone/profile/OrganizationTimezoneSetting.jsx";
+import { useActiveOrganization } from "../time/ActiveOrganizationProvider.jsx";
 import {
   PROFILE_SECTION_LABELS,
   PROFILE_TABS,
@@ -157,17 +159,10 @@ export function ConfiguracoesPage({
   const membros  = onboardingData?.membros?.filter(m => m.trim()) || [];
 
   const liveEnabled = Boolean(organizationId) && dataMode === "live";
-  const [orgData, setOrgData] = useState(null);
+  // F-H0: a organização ativa vem do provedor do app (uma leitura só); o erro dela aparece nas linhas que dependem dela.
+  const { organization: orgData, replace: replaceOrganization } = useActiveOrganization();
   const [senhaErr, setSenhaErr] = useState("");
   const [senhaLoading, setSenhaLoading] = useState(false);
-
-  // ── Load organization details ──────────────────────────────────────────────
-  useEffect(() => {
-    if (!liveEnabled) return;
-    let cancelled = false;
-    getOrganization(organizationId).then(d => { if (!cancelled) setOrgData(d); }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [liveEnabled, organizationId]);
 
   // ── Load WhatsApp connections ──────────────────────────────────────────────
   const refreshWhats = useCallback(async () => {
@@ -352,7 +347,7 @@ export function ConfiguracoesPage({
           <SectionHeader icon={<Settings size={16} color={T.blue}/>} title="Informações da conta" sub="Dados pessoais e de acesso"/>
           <FieldRow label="Nome completo" value={fullName} action={<BtnGhost onClick={()=>{}}>Editar</BtnGhost>}/>
           <FieldRow label="E-mail" value={email} action={<BtnGhost onClick={()=>{}}>Alterar</BtnGhost>}/>
-          <FieldRow label="Fuso horário" value="(UTC-3) Brasília" action={<BtnGhost onClick={()=>{}}>Editar</BtnGhost>}/>
+          <UserTimezoneSetting currentUser={currentUser} isMobile={isMobile}/>
           <div style={{ padding:"13px 24px" }}>
             <div style={{ ...G, fontSize:11, fontWeight:700, color:T.inkLight, textTransform:"uppercase", letterSpacing:"0.07em", marginBottom:3 }}>Idioma</div>
             <div style={{ ...G, fontSize:14, color:T.ink }}>Português (Brasil)</div>
@@ -441,12 +436,15 @@ export function ConfiguracoesPage({
           <FieldRow label="Nome" value={nome} action={<BtnGhost onClick={()=>{}}>Editar</BtnGhost>}/>
           <FieldRow label="Tipo" value={formatOrgTipoLabelForSettings(tipo)} action={null}/>
           {liveEnabled ? (
-            <BaseCurrencySetting organizationId={orgId} baseCurrency={orgData?.base_currency ?? null} membershipRole={membershipRole} isMobile={isMobile}
-              onGoToTransactions={() => onNav?.("transactions")}
-              onChanged={(applied) => {
-                if (applied?.organization) setOrgData(applied.organization);
-                onBaseCurrencyChanged?.(applied);
-              }} />
+            <>
+              <BaseCurrencySetting organizationId={orgId} baseCurrency={orgData?.base_currency ?? null} membershipRole={membershipRole} isMobile={isMobile}
+                onGoToTransactions={() => onNav?.("transactions")}
+                onChanged={(applied) => {
+                  if (applied?.organization) replaceOrganization(applied.organization);
+                  onBaseCurrencyChanged?.(applied);
+                }} />
+              <OrganizationTimezoneSetting key={orgId} membershipRole={membershipRole} isMobile={isMobile} />
+            </>
           ) : null}
           <FieldRow label="ID da organização" value={<span style={{ ...G, fontFamily:"'Geist Mono', monospace", fontSize:12, color:T.inkLight }}>{orgId ?? "—"}</span>} action={null}/>
           <div style={{ padding:"13px 24px" }}>

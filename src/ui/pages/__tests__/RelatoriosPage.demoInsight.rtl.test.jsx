@@ -12,6 +12,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { RelatoriosPage } from "../RelatoriosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 vi.mock("../../features/reports/useReportsData.js", () => ({
   useReportsData: () => ({

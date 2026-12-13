@@ -7,6 +7,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { TODAY_DATE } from "./ledgerFixture.js";
 import { mountLedger } from "./ledgerHarness.jsx";
 import { MobileShell } from "./mobileShell.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 
 /** R11: com um cliente escolhido, toda janela da aba Extrato que escreve mostra de quem é a conta e todo pedido leva a organização DELE. */

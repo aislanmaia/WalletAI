@@ -9,7 +9,10 @@
 import { describe, expect, it } from "vitest";
 
 import { selectClientEvolutionSeries } from "../../features/consultant/consultantClientOverview.js";
-import { buildRhythmChart } from "../../features/dashboard/useDashboardData.js";
+import { buildRhythmChart as buildRhythmChartAt } from "../../features/dashboard/useDashboardData.js";
+
+// O "hoje" da curva é o da ORGANIZAÇÃO e chega como argumento.
+const buildRhythmChart = (tx, summary, start, end) => buildRhythmChartAt(tx, summary, start, end, null, null, null, "2026-12-13");
 import { buildDriftData } from "../reportsAdapter.js";
 import { buildImpactLineChartData } from "../novaTransacaoImpactUtils.js";
 

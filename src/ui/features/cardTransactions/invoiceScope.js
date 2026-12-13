@@ -77,7 +77,7 @@ const monthLabel = (option, currentYear) =>
  * Legenda do chip temporal no modo Fatura. O ano aparece só nas faturas que NÃO são
  * do ano corrente ("Faturas: Ago, Set, Jan/2027"); com muitas faturas vira contagem.
  */
-export function invoiceChipLabel(options, keys, now = new Date()) {
+export function invoiceChipLabel(options, keys, now) {
   const chosen = selectedInvoices(options, keys).sort((a, b) => (a.year - b.year) || (a.month - b.month));
   if (chosen.length === 0) return "Nenhuma fatura";
   const currentYear = now.getFullYear();
@@ -123,7 +123,7 @@ const shortDate = (ymd, withYear) => {
  * Legenda do chip temporal no modo Período. Intervalo próprio (personalizado ou janela
  * relativa) mostra o ano das pontas que NÃO são do ano corrente, como a de faturas.
  */
-export function periodChipLabel({ period, customFrom, customTo, customLabel }, now = new Date()) {
+export function periodChipLabel({ period, customFrom, customTo, customLabel }, now) {
   if (period === "custom" || period === "rel") {
     const currentYear = String(now.getFullYear());
     const ends = [customFrom, customTo].filter(Boolean);

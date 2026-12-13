@@ -363,14 +363,14 @@ export function LocaleDateRangePicker({
   }, []);
   const touch = touchProp ?? coarsePointer;
 
+  const { today: orgToday } = useOrganizationToday();
   const { from: displayFrom, to: displayTo } = useMemo(
-    () => resolvePeriodDisplayBounds(period, customFrom, customTo),
-    [period, customFrom, customTo],
+    () => resolvePeriodDisplayBounds(period, customFrom, customTo, orgToday),
+    [period, customFrom, customTo, orgToday],
   );
 
   // Sem período escolhido o calendário abre no mês de hoje da organização (F-H1). Sem o dia ainda (F-H2) o mês fica
   // indefinido e o calendário não abre: nunca o mês do relógio do aparelho.
-  const { today: orgToday } = useOrganizationToday();
   const anchorYmd = displayFrom || displayTo || orgToday;
   const anchor = anchorYmd ? parseLocalYmd(anchorYmd) : null;
   const [cursorYear, setCursorYear] = useState(() => anchor?.getFullYear() ?? null);

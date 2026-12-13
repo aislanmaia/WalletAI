@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import {
   buildTransactionsSummaryQuery,
   buildTransactionsQuery,
@@ -168,10 +169,13 @@ export function useTransactionsData({
      a página recalcula o objeto quando qualquer dependência muda (a moeda base
      chegando, a lista de cartões chegando) mesmo que a pergunta seja a mesma — e
      cada referência nova era uma lista + um resumo pedidos de novo (#293). */
-  const queryKey = JSON.stringify(organizationId ? buildTransactionsQuery({ organizationId, ...filters }) : null);
+  // Os períodos relativos ("este mês", "hoje"…) se contam do hoje da ORGANIZAÇÃO; sem o dia ainda nada é pedido.
+  const { today: orgToday } = useOrganizationToday();
+  const askable = Boolean(organizationId && orgToday);
+  const queryKey = JSON.stringify(askable ? buildTransactionsQuery({ organizationId, ...filters, today: orgToday }) : null);
   /* Transações abre o painel de exportação: o resumo segue a regra de moeda do arquivo (fincla-api#520, D1). */
   const summaryQueryKey = JSON.stringify(
-    organizationId ? withSliceCurrency(buildTransactionsSummaryQuery({ organizationId, ...filters })) : null,
+    askable ? withSliceCurrency(buildTransactionsSummaryQuery({ organizationId, ...filters, today: orgToday })) : null,
   );
   const query = useMemo(() => JSON.parse(queryKey), [queryKey]);
   const summaryQuery = useMemo(() => JSON.parse(summaryQueryKey), [summaryQueryKey]);

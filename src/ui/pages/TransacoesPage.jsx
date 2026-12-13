@@ -1898,14 +1898,14 @@ function TransacoesPageBody({
   }, [transferEligible, transfersKey, organizationId, singleFilteredAccountId]);
   const transferRows = useMemo(() => {
     if (!transferEligible || accountTransfers.key !== transfersKey) return [];
-    const range = transactionsDateRangeFor(filter.period, filter.customFrom, filter.customTo);
+    const range = transactionsDateRangeFor(filter.period, filter.customFrom, filter.customTo, orgToday);
     const byId = Object.fromEntries(accountsForFilter.map((a) => [a.id, a]));
     return transfersToRows(accountTransfers.rows, singleFilteredAccountId, byId, {
       dateStart: range.date_start,
       dateEnd: range.date_end,
     });
   }, [transferEligible, accountTransfers, transfersKey, singleFilteredAccountId, filter.period,
-      filter.customFrom, filter.customTo, accountsForFilter]);
+      filter.customFrom, filter.customTo, orgToday, accountsForFilter]);
 
 
   // fincla-frontend#106 — mesmo padrão do calendário (`useCalendarData`):
@@ -2403,8 +2403,8 @@ function TransacoesPageBody({
      voo não deixa a linha da outra org aparecer. */
   const debtMovementsSummary = debtMovementsBlock;
   const debtMovementsRange = useMemo(
-    () => transactionsDateRangeFor(filter.period, filter.customFrom, filter.customTo),
-    [filter.period, filter.customFrom, filter.customTo],
+    () => transactionsDateRangeFor(filter.period, filter.customFrom, filter.customTo, orgToday),
+    [filter.period, filter.customFrom, filter.customTo, orgToday],
   );
   const debtMovementsReq = useMemo(
     () => (debtMovementsSummary ? debtMovementsRequest(organizationId, debtMovementsRange, effectiveAccountSel) : null),
@@ -3106,8 +3106,8 @@ function TransacoesPageBody({
       : null,
   );
   const exportFilterParams = useMemo(
-    () => (organizationId ? buildTransactionsSummaryQuery({ organizationId, ...transactionsFilters }) : null),
-    [organizationId, transactionsFilters],
+    () => (organizationId && orgToday ? buildTransactionsSummaryQuery({ organizationId, ...transactionsFilters, today: orgToday }) : null),
+    [organizationId, orgToday, transactionsFilters],
   );
   // Celular: "Cancelar · N selecionados · Concluir" no topo e as ações no lugar da barra de baixo (final-topo-celular 4).
   const shellDrawsSelection = useHasMobileChrome() && isMobile;

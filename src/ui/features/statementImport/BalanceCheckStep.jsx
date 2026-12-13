@@ -308,7 +308,7 @@ function HintNote({ item, entry, busy, onPairHint }) {
   );
 }
 
-function ChangeDateForm({ item, periodEnd, busy, onApply, onCancel }) {
+export function ChangeDateForm({ item, periodEnd, busy, onApply, onCancel }) {
   const [day, setDay] = useState(item.new_date ?? item.day);
   const block = useBlockToday(); // a data nova não passa do hoje da organização (o servidor recusa dia depois dele)
   const today = block.today;

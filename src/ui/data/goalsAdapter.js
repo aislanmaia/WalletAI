@@ -57,7 +57,8 @@ export function deadlineToMonthInput(value) {
   return /^\d{4}-\d{2}/.test(v) ? v.slice(0, 7) : "";
 }
 
-export function mapGoalToUi(goal) {
+/** `todayIso` = o hoje da organização da meta ("YYYY-MM-DD"): base do prazo derivado (curto/médio/longo). Sem ele a meta com prazo fica sem prazo derivado. */
+export function mapGoalToUi(goal, todayIso = null) {
   return {
     id: goal.id,
     nome: goal.name,
@@ -74,7 +75,7 @@ export function mapGoalToUi(goal) {
     annual_return_rate: goal.annual_return_rate == null ? null : Number(goal.annual_return_rate),
     deadline: goal.deadline || null,
     prazo: formatDeadline(goal.deadline),
-    term: effectiveTerm(goal),
+    term: effectiveTerm(goal, todayIso),
     termExplicit: goal.term || null,
     prioridade: priorityFromNumber(goal.priority),
     projection: goal.projection

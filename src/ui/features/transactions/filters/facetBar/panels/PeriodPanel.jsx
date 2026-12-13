@@ -4,7 +4,8 @@ import { G } from "../../../../../typography";
 import { Icon } from "../../shared/Icon.jsx";
 import { PanelHeader } from "./PanelHeader.jsx";
 import { LocaleDateRangePicker } from "../../../../../components/LocaleDateRangePicker.jsx";
-import { resolvePeriodDisplayBounds } from "../../../periodDateBounds.js";
+import { parseLocalYmd, resolvePeriodDisplayBounds } from "../../../periodDateBounds.js";
+import { useOrganizationToday } from "../../../../../time/useOrganizationToday.js";
 
 /* NÃO existe chip "Personalizado".
    Ele chegou a ser proposto e caiu no protótipo fechado, pelo motivo que o
@@ -34,8 +35,8 @@ const UNIDADES = {
   a: { um: "ano", varios: "anos", max: 20 },
 };
 
-/** O intervalo de uma janela relativa, inclusivo nas duas pontas. */
-export function faixaRelativa(n, u, hoje = new Date()) {
+/** O intervalo de uma janela relativa, inclusivo nas duas pontas. `hoje` = o dia da ORGANIZAÇÃO como `Date` civil (nunca o do aparelho). */
+export function faixaRelativa(n, u, hoje) {
   const fim = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   const inicio = new Date(fim);
   if (u === "d") inicio.setDate(inicio.getDate() - (n - 1));
@@ -54,9 +55,9 @@ export function faixaRelativa(n, u, hoje = new Date()) {
 
 /* Qual janela relativa descreve o intervalo em vigor — DERIVADO, não guardado.
    Se o intervalo não for uma janela redonda, cai no padrão de 3 meses. */
-function janelaDoIntervalo(period, from, to) {
+function janelaDoIntervalo(period, from, to, hoje) {
   const padrao = { n: 3, u: "m" };
-  if (period !== "rel" || !from || !to) return padrao;
+  if (period !== "rel" || !from || !to || !hoje) return padrao;
   const di = new Date(`${from}T00:00:00`);
   const df = new Date(`${to}T00:00:00`);
   if (Number.isNaN(di) || Number.isNaN(df)) return padrao;
@@ -75,7 +76,7 @@ function janelaDoIntervalo(period, from, to) {
      dias", e as duas descrevem o mesmo intervalo. */
   candidatos.sort((a, b) => "asmd".indexOf(a[1]) - "asmd".indexOf(b[1]));
   for (const [n, u] of candidatos) {
-    const [i, f] = faixaRelativa(n, u);
+    const [i, f] = faixaRelativa(n, u, hoje);
     if (ymdLocal(i) === from && ymdLocal(f) === to) return { n, u };
   }
   return padrao;
@@ -105,15 +106,17 @@ export function PeriodPanel({
      uma janela relativa. Guardá-los só localmente fazia o chip reabrir dizendo
      "Últimos 3 meses" sobre um recorte de 45 dias — e o primeiro clique, ou só
      um blur no campo, reescrevia a janela da pessoa em silêncio. */
-  const [relN, setRelN] = useState(() => janelaDoIntervalo(period, customFrom, customTo).n);
-  const [relU, setRelU] = useState(() => janelaDoIntervalo(period, customFrom, customTo).u);
+  const { today: orgToday } = useOrganizationToday();
+  const hoje = orgToday ? parseLocalYmd(orgToday) : null;
+  const [relN, setRelN] = useState(() => janelaDoIntervalo(period, customFrom, customTo, hoje).n);
+  const [relU, setRelU] = useState(() => janelaDoIntervalo(period, customFrom, customTo, hoje).u);
 
   useEffect(() => {
     if (period !== "rel") return;
-    const { n, u } = janelaDoIntervalo(period, customFrom, customTo);
+    const { n, u } = janelaDoIntervalo(period, customFrom, customTo, parseLocalYmd(orgToday));
     setRelN(n);
     setRelU(u);
-  }, [period, customFrom, customTo]);
+  }, [period, customFrom, customTo, orgToday]);
 
   /* Uma tecla no número não pode virar uma ida ao backend: digitar "120" são
      três recortes sem sentido (1, 12, 120) e três refetches. O valor digitado
@@ -149,7 +152,7 @@ export function PeriodPanel({
          história — alargando o filtro justamente no chip que existe para
          estreitá-lo. */
       if (!customFrom && !customTo) {
-        const bounds = resolvePeriodDisplayBounds(period, customFrom, customTo);
+        const bounds = resolvePeriodDisplayBounds(period, customFrom, customTo, orgToday);
         if (bounds.from) setCustomFrom(bounds.from);
         if (bounds.to) setCustomTo(bounds.to);
       }
@@ -185,8 +188,9 @@ export function PeriodPanel({
      Não fecha o painel: quem acabou de acendê-lo quase sempre ajusta o número em
      seguida, e fechar obrigaria a reabrir a cada ajuste. */
   const aplicarRelativo = (n = relN, u = relU) => {
+    if (!hoje) return; // sem o dia da organização a janela não se calcula
     const q = Math.max(1, Math.min(UNIDADES[u].max, Number(n) || 1));
-    const [ini, fim] = faixaRelativa(q, u);
+    const [ini, fim] = faixaRelativa(q, u, hoje);
     setPeriod("rel");
     setCustomFrom(ymdLocal(ini));
     setCustomTo(ymdLocal(fim));

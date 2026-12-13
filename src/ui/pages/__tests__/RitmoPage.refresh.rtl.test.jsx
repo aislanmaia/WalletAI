@@ -48,6 +48,7 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
 }));
 
 import { RitmoPage } from "../RitmoPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const today = new Date();
 const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;

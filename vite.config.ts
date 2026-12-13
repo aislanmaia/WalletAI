@@ -112,6 +112,8 @@ export default defineConfig(({ mode }) => ({
     globals: false,
     include: ["src/**/*.{test,spec}.{js,jsx,ts,tsx}"],
     setupFiles: ["./src/test/vitest-setup.js"],
+    // O aparelho dos testes fica em UTC (ver o comentário do arquivo): senão o dia dele coincide com o da organização em São Paulo.
+    globalSetup: ["./src/test/globalTimezone.js"],
     environmentMatchGlobs: [["**/*.rtl.test.*", "jsdom"]],
     /* 45 s, não os 5 s padrão — e o número vem de MEDIÇÃO, não de estimativa.
        Primeiro escrevi aqui que "isolado, todo arquivo passa em menos de 3 s".

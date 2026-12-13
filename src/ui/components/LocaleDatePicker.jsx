@@ -129,11 +129,12 @@ export function LocaleDatePicker({
   const maxD = useMemo(() => parseYmd(max), [max]);
 
   const selected = parseYmd(value);
-  const [cursor, setCursor] = useState(() =>
-    selected
-      ? new Date(selected.getFullYear(), selected.getMonth(), 1)
-      : new Date(),
-  );
+  // "Hoje" do calendário e do botão "Hoje" = o dia do USUÁRIO (F-H3), nunca o relógio/fuso do aparelho.
+  const todayY = useUserToday();
+  const [cursor, setCursor] = useState(() => {
+    const anchor = selected ?? parseYmd(todayY); // sem valor o calendário abre no mês de hoje do usuário
+    return new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  });
 
   useEffect(() => {
     setDraft(popoverMode === "expand" ? formatExpandDraft(value, locale) : formatYmdToLocaleDisplay(value, locale));
@@ -246,9 +247,6 @@ export function LocaleDatePicker({
   const shiftMonth = (delta) => {
     setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1));
   };
-
-  // "Hoje" do calendário e do botão "Hoje" = o dia do USUÁRIO (F-H3), nunca o relógio/fuso do aparelho.
-  const todayY = useUserToday();
 
   const canPrev =
     !minD ||

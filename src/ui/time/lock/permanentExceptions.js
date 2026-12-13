@@ -7,6 +7,9 @@ export const PERMANENT_EXCEPTIONS = Object.freeze({
   "src/ui/features/consultant/PortfolioExpenseDistribution.jsx": { ".toISOString().slice(0, 10)": 2 },
   "src/ui/features/accounts/AdjustBalanceModal.jsx": { ".toISOString().slice(0, 10)": 1 },
   "src/ui/features/cardTransactions/ledgerHistory.js": { ".toISOString().slice(0, 10)": 1 },
+  // Instante, não dia: "último uso há N dias" e "pontuação calculada há N horas" medem tempo decorrido desde um instante.
+  "src/ui/features/aiApps/catalog.js": { "new Date() as a default parameter": 1 },
+  "src/ui/features/consultant/HealthScoreControl.jsx": { "new Date() as a default parameter": 2 },
 });
 
 /** As próprias definições dos helpers antigos não contam (quem os chama é que conta). */
