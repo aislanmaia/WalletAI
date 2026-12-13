@@ -8,6 +8,7 @@ import { fail, installHttp, invoiceWire, money, ok } from "../../cards/model/hoo
 import { smallTouchTargets } from "../../../../test/touchTargets.js";
 import { CardHomePage } from "../CardHomePage.jsx";
 import { TODAY, massRoutes, principal, travel } from "./homeMass.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); window.innerWidth = 390; window.innerHeight = 844; });

@@ -17,6 +17,7 @@ import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { RecorrenciasPage } from "../RecorrenciasPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const LINHA_BRL = {
   id: "rt-brl",

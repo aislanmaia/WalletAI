@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PlannedVsActualPage } from "../PlannedVsActualPage.jsx";
 import { getMonthlyPlan } from "../../../api/monthlyPlans";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 vi.mock("../../../api/monthlyPlans", () => ({
   getMonthlyPlan: vi.fn(),

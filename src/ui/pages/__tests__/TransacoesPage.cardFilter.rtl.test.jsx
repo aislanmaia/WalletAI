@@ -82,6 +82,7 @@ vi.mock("../../../api/organizations", () => ({
 }));
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const CARDS = [
   { id: 5, description: "Nubank Roxinho", brand: "Mastercard", last4: "1234", color: null },

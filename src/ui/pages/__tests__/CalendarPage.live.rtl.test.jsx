@@ -33,6 +33,7 @@ vi.mock("../../../api/balanceAdjustments", async (importOriginal) => {
 import * as transactionsApi from "../../../api/transactions";
 import * as balanceAdjustmentsApi from "../../../api/balanceAdjustments";
 import { CalendarPage } from "../CalendarPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 function todayYmd() {
   const d = new Date();

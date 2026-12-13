@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { AdjustBalanceModal } from "../AdjustBalanceModal.jsx";
 import { TransferModal } from "../TransferModal.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * "Today" is the user's calendar day, not UTC's. At 23:30 in Brasília it is already

@@ -9,6 +9,7 @@ import { homeMenuSections } from "../HomeTopMenu.jsx";
 import { CardHomePage } from "../CardHomePage.jsx";
 import { NativeTopShell } from "../../../../test/nativeTopShell.jsx";
 import { TODAY, loja, massRoutes, principal, travel } from "./homeMass.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); window.innerWidth = 390; window.innerHeight = 844; });

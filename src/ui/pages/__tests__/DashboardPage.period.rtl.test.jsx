@@ -13,6 +13,7 @@ import {
   dashboardApi,
   defaultSummary,
 } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Seletor de período na Visão Geral (#370): fica na linha da saudação, à direita, mostra os

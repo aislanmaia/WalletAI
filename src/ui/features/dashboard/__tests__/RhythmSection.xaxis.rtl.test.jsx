@@ -6,6 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../../../pages/DashboardPage.jsx";
 import { FAKE_TODAY, apiTransaction, dashboardApi } from "../../../../test/fakeDashboardApi.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * As marcas do eixo X são decididas por `planXTicks`; o recharts não pode descartar nenhuma por

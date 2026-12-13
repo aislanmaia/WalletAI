@@ -7,6 +7,7 @@ import { smallTouchTargets } from "../../../../test/touchTargets.js";
 import { ALERTS, ITEMS, TODAY_DATE, byInvoiceWire, cardWire, futureWire, ok, recurringWire, routesFor } from "./commitmentsFixture.js";
 import { labelledBars } from "../CommitmentsByInvoiceChart.jsx";
 import { centsOf, mountMobile, text } from "./mobileMount.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let view;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });

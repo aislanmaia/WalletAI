@@ -6,6 +6,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { ORG, PUB, cardWire, entry, futureWire, histRow, historyWire, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * BUG-03 (G6): `GET /invoices/{y}/{m}` e o histórico não trazem `days_overdue` (só `/overdue-invoices`). Dentro do cartão a

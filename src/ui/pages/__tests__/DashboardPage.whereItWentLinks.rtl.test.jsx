@@ -7,6 +7,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FAKE_TODAY, apiCategory, dashboardApi } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * "Para onde foi": cada categoria com id é um link para os Lançamentos, já com a categoria e o período

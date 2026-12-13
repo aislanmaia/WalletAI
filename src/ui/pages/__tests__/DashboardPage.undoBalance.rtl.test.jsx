@@ -8,6 +8,7 @@ import { HttpResponse, http } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Desfazer pagamento devolve o Saldo total (BUG-03): o servidor fica com o saldo certo a cada passo

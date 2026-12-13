@@ -12,6 +12,7 @@ vi.mock("../../../api/overviewAlerts", () => ({ getOverviewAlerts: vi.fn(() => P
 vi.mock("../../features/budgets/BudgetHistoryChart.jsx", () => ({ BudgetHistoryChart: () => null }));
 
 import { OrcamentosPage } from "../OrcamentosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 

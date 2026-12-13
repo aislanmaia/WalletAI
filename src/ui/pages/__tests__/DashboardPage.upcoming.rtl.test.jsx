@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FAKE_TODAY, dashboardApi } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Card "Próximos 14 dias" (#375): as ocorrências da projeção de recorrências na janela

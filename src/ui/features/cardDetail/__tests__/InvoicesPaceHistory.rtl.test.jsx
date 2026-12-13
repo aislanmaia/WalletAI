@@ -6,6 +6,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { ORG, PUB, TODAY_DATE, fail, historyWire, money, ok, routesFor } from "./cardDetailFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 // BUG-04 (seam): the previous invoice's installments reach the "Velocidade de gasto" through the invoices history
 // request (include_commitments=true), exactly as the App mounts the screen. The double answers `installments_amount`

@@ -63,6 +63,7 @@ import { TransacoesPage } from "../TransacoesPage.jsx";
 import fixture from "../../../api/__fixtures__/transactions_debt.example.json";
 import { stampCurrency, unwrapMoney } from "../../../api/money";
 import { mapApiTransactionToUi } from "../../data/transactionsAdapter.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const NB = " ";
 const money = (amount) => ({ amount, currency: "BRL" });

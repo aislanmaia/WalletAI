@@ -15,6 +15,7 @@ import {
   dashboardApi,
   defaultSummary,
 } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Período passado (#381, decisão 14): com o seletor num período ENCERRADO o topo e o card falam

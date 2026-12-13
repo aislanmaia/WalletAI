@@ -8,6 +8,7 @@ import { fail, installHttp, ok } from "../../cards/model/hooks/__tests__/httpDou
 import { useWalletEntries } from "../../cardHome/useCardHomeData.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { ORG, PUB, cardWire, entry, futureWire, histRow, historyWire, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * A fatura ABERTA depois do fechamento é a do mês SEGUINTE e o histórico do backend termina no mês corrente: ela não vem de

@@ -8,6 +8,7 @@ import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
 import { FAKE_TODAY, apiAccountBalance, apiTransaction, apiCategory, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Revisão r2, itens 1 e 2: (1) a reserva das metas de A nunca aparece em B; (2) dado lido ANTES de um salvamento

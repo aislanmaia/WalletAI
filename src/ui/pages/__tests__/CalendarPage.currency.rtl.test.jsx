@@ -20,6 +20,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { CalendarPage } from "../CalendarPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "66666666-6666-4666-8666-666666666666";
 const d = new Date();

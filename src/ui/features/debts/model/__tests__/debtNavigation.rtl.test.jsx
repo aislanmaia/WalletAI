@@ -27,6 +27,7 @@ import path from "node:path";
 import { SIDEBAR_NAV } from "../../../../layouts/Sidebar.jsx";
 import { mobileTopConfig, mobileTopMode } from "../../../../layouts/mobileRoutes.js";
 import { MobileTopBar } from "../../../../layouts/MobileTopBar.jsx";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 async function open(path) {
   window.localStorage.setItem("auth_token", "token");

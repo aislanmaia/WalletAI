@@ -12,6 +12,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import { GoalProjectionModal } from "../GoalProjectionModal.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "88888888-8888-4888-8888-888888888888";
 let goalCurrency = "USD";

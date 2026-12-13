@@ -11,6 +11,7 @@ import { DashboardPage } from "../../../pages/DashboardPage.jsx";
 import { FAKE_TODAY, apiTransaction, dashboardApi } from "../../../../test/fakeDashboardApi.js";
 import { T } from "../../../tokens";
 import { RHYTHM_TONE_LIMITS } from "../overviewThresholds.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Gráfico de ritmo na Visão Geral (#372), com a API dublada por MSW e o recharts de verdade.

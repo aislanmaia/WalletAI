@@ -13,6 +13,7 @@ import { clearCurrencyRegistry } from "../../../../money/currencyRegistry.js";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-05";

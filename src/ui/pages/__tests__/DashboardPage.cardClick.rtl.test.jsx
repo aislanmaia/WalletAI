@@ -9,6 +9,7 @@ import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
 
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /** O card principal inteiro é clicável (final-avisos): fora dos botões abre a gaveta, pela regra do "Ver detalhes". */
 vi.mock("recharts", () => ({

@@ -36,6 +36,7 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 import { finclaRootSearchSchema } from "../../routing/finclaRootSearchSchema.js";
 import { useNavTo } from "../../routing/useNavTo.js";
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 function Overview() {
   const navTo = useNavTo({ session: {}, setCenarioId() {}, onSignOutReset() {} });

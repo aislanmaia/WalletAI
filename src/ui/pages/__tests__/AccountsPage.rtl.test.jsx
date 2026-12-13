@@ -5,6 +5,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AccountsPage } from "../AccountsPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * `fetchAllTransactionsPages` devolve `{ data, pagination }`, NÃO um array. Este mock

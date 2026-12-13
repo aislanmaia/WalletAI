@@ -130,6 +130,7 @@ vi.mock("../../../api/accounts", () => ({
 }));
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   localStorage.clear();

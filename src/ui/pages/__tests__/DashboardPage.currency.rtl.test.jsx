@@ -15,6 +15,7 @@ import {
   dashboardApi,
   defaultSummary,
 } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * #310 — com a base da organização em dólar, a Visão Geral escrevia "R$ 5.092,19" no

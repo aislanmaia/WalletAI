@@ -11,6 +11,7 @@ import {
   apiCategory,
   dashboardApi,
 } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * A API é dublada pela rede (MSW) — o hook de dados e a página são os de verdade.

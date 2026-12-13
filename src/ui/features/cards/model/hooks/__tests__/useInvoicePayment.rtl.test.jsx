@@ -120,11 +120,11 @@ describe("useInvoicePayment (BE-8)", () => {
   });
   // Seed: monta a fatura (enche a memória), desmonta. Depois da escrita, remontar tem que ser "loading", não a memória velha.
   const seedInvoiceMemory = async () => {
-    const seed = renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 }));
+    const seed = renderHook(() => useCardInvoice({ today: "2026-12-01", organizationId: "o1", card: principal, year: 2026, month: 10 }));
     await waitFor(() => expect(seed.result.current.status).toBe("ready"));
     seed.unmount();
   };
-  const revisit = () => renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 })).result.current.status;
+  const revisit = () => renderHook(() => useCardInvoice({ today: "2026-12-01", organizationId: "o1", card: principal, year: 2026, month: 10 })).result.current.status;
   const invoiceRoute = { method: "GET", match: /\/invoices\/2026\/10$/, reply: () => ok(invoiceWire({ month: "2026-10" })) };
   it("o Desfazer de pagar esquece a memória: revisitar não mostra o número de antes", async () => {
     const { result } = setup([invoiceRoute,

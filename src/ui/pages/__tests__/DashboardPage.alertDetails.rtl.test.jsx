@@ -11,6 +11,7 @@ import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSum
 import { T } from "../../tokens";
 import { BALANCE_TONES } from "../../features/dashboard/overviewTones.js";
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Corpo de cada detalhe da gaveta de avisos (pacote 2b): A categoria em alta, B orçamento apertado, C orçamento

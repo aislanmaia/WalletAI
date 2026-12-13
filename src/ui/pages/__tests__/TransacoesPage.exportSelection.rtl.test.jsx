@@ -73,6 +73,7 @@ vi.mock("../../features/transactions/shared/TransactionRow.jsx", async (importOr
 }));
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const row = (id, desc, val, accountId = ACC_A) => ({
   id, desc, cat: "Alimentação", categoryTagId: "cat-alim", val, method: "Pix", paymentMethodKey: "pix", type: val > 0 ? "income" : "expense",

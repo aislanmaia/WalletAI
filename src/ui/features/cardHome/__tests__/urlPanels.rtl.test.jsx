@@ -10,6 +10,7 @@ import { finclaRootSearchSchema } from "../../../routing/finclaRootSearchSchema.
 import { CardHomePage } from "../CardHomePage.jsx";
 import { TODAY, loja, massRoutes, principal, travel } from "./homeMass.js";
 import { ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 // Ids públicos em UUID: o schema do endereço descarta `?card=` e `?panel_card=` que não forem UUID.
 const UUID = { p1: "11111111-1111-4111-8111-111111111111", p2: "22222222-2222-4222-8222-222222222222", p3: "33333333-3333-4333-8333-333333333333" };

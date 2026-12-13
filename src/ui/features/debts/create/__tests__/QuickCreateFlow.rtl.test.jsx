@@ -7,6 +7,7 @@ import { QuickCreateFlow } from "../QuickCreateFlow.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { hold } from "../../model/hooks/__tests__/debtHttpDouble.js";
 import { ACCOUNT, QUICK_PREVIEW_DECLARED, QUICK_PREVIEW_OFFER, installCreateHttp, fail, ok, fixtures } from "./createHarness.js";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => clearRequestMemory());

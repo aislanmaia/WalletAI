@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Paridade do estado vazio com a prancha FinalVazio (TI.94–TI.100, TI.38, N39): texto, ordem, presença por faixa e estilos-chave (tokens).
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
@@ -10,6 +10,7 @@ import { MOTION, RADIUS, SPACE, T } from "../../../tokens";
 import { MOBILE_PAD_BOTTOM } from "../../../layouts/mainScroll.js";
 import { CardHomePage } from "../CardHomePage.jsx";
 import { CardsEmptyState, EMPTY_TEXT, EMPTY_TITLE } from "../CardsEmptyState.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(() => { cleanup(); delete window.matchMedia; });
 

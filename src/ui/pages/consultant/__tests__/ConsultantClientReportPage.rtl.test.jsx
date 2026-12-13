@@ -44,6 +44,7 @@ import { listDebts } from "../../../../api/debts";
 import debtFixtures from "../../../../api/__fixtures__/debt_family.example.json";
 import { ConsultantClientReportPage } from "../ConsultantClientReportPage.jsx";
 import { rangeForDashboardPreset } from "../../../features/dashboard/dashboardDateRange.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const HEALTH = {
   reference_month: "2026-06-01",

@@ -37,6 +37,7 @@ vi.mock("../../features/accounts/useAccountsData.js", () => ({
 }));
 
 import { AccountsPage } from "../AccountsPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const drafts = () => contract.imports.imports.filter((i) => i.status === "draft").map(normalizeStatementImportListItem);
 

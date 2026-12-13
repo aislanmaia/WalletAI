@@ -52,6 +52,7 @@ import { ConsultantInsightsPage } from "../ConsultantInsightsPage.jsx";
 import { ConsultantProfilePage } from "../ConsultantProfilePage.jsx";
 import { ConsultantCopilotoPage } from "../ConsultantCopilotoPage.jsx";
 import { __resetStore } from "../../../features/consultant/copilotoStore.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const money = (amount, currency) => ({ amount, currency });
 const NBSP = " ";

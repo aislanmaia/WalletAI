@@ -6,6 +6,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { smallTouchTargets } from "../../../../test/touchTargets.js";
 import { ALERTS, ITEMS, ORG, TODAY_DATE, fail, futureWire, byInvoiceWire, ok, recurringWire, routesFor } from "./commitmentsFixture.js";
 import { mountMobile, text } from "./mobileMount.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let view;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });

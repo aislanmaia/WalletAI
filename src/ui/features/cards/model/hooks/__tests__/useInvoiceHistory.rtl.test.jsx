@@ -47,7 +47,7 @@ describe("useInvoiceHistory", () => {
   it("a leitura da atual falhou: error (nunca a lista sem a aberta) e o retry refaz os dois", async () => {
     let bad = true;
     http = install([{ match: /\/invoices\/history$/, reply: () => ok(history([row(11)])) }, { match: /\/invoices\/current$/, reply: () => (bad ? fail(500) : ok(null)) }]);
-    const { result } = renderHook(() => useInvoiceHistory({ organizationId: "o-f", card: principal }));
+    const { result } = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-f", card: principal }));
     await waitFor(() => expect(result.current.status).toBe("error"));
     expect(result.current.invoices).toEqual([]);
     bad = false;
@@ -57,13 +57,13 @@ describe("useInvoiceHistory", () => {
   });
   it("months nunca passa de 24 e as opções vão no pedido", async () => {
     http = install([{ match: /\/invoices\/history$/, reply: () => ok(history([row(9)])) }]);
-    const { result } = renderHook(() => useInvoiceHistory({ organizationId: "o1", card: principal, months: 40, includeCommitments: true, includeCategorySeries: true }));
+    const { result } = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o1", card: principal, months: 40, includeCommitments: true, includeCategorySeries: true }));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(http.calls[0].params).toMatchObject({ months: 24, include_commitments: true, include_category_series: true });
   });
   it("recurring_charges_amount: valor quando vem, null quando não vem (nunca 0); BE-7 opcionais ficam undefined", async () => {
     http = install([{ match: /\/invoices\/history$/, reply: () => ok(history([row(9, { recurring_charges_amount: money(59.9) }), row(10)])) }]);
-    const { result } = renderHook(() => useInvoiceHistory({ organizationId: "o2", card: principal, includeCommitments: true }));
+    const { result } = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o2", card: principal, includeCommitments: true }));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.invoices.map((i) => i.recurringChargesCents)).toEqual([5990, null]);
     expect(result.current.invoices[0].reconciled).toBeUndefined();
@@ -71,8 +71,8 @@ describe("useInvoiceHistory", () => {
   });
   it("histórico vazio é ready+isEmpty; erro é error (não vazio)", async () => {
     http = install([{ match: /\/invoices\/history$/, reply: (c) => (c.params.organization_id === "o-ok" ? ok(history([])) : fail(500)) }]);
-    const empty = renderHook(() => useInvoiceHistory({ organizationId: "o-ok", card: principal }));
-    const broken = renderHook(() => useInvoiceHistory({ organizationId: "o-bad", card: principal }));
+    const empty = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-ok", card: principal }));
+    const broken = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-bad", card: principal }));
     await waitFor(() => expect(empty.result.current.status).toBe("ready"));
     await waitFor(() => expect(broken.result.current.status).toBe("error"));
     expect(empty.result.current.isEmpty).toBe(true);
@@ -84,7 +84,7 @@ describe("useInvoiceHistory", () => {
       { match: /credit-cards\/1\/invoices\/history$/, reply: () => slow.reply() },
       { match: /credit-cards\/2\/invoices\/history$/, reply: () => ok(history([row(11, { total_amount: money(222) })])) },
     ]);
-    const { result, rerender } = renderHook(({ c }) => useInvoiceHistory({ organizationId: "o-s", card: c }), { initialProps: { c: card({ id: 1 }) } });
+    const { result, rerender } = renderHook(({ c }) => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-s", card: c }), { initialProps: { c: card({ id: 1 }) } });
     rerender({ c: card({ id: 2 }) });
     await waitFor(() => expect(result.current.invoices[0]?.totalCents).toBe(22200));
     await act(async () => slow.release(ok(history([row(11, { total_amount: money(111) })]))));
@@ -93,7 +93,7 @@ describe("useInvoiceHistory", () => {
   it("retry refaz só a leitura das faturas (histórico + atual), nada além", async () => {
     let bad = true;
     http = install([{ match: /\/invoices\/history$/, reply: () => (bad ? fail(500) : ok(history([row(9)]))) }]);
-    const { result } = renderHook(() => useInvoiceHistory({ organizationId: "o-rt", card: principal }));
+    const { result } = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-rt", card: principal }));
     await waitFor(() => expect(result.current.status).toBe("error"));
     bad = false;
     act(() => result.current.retry());
@@ -104,13 +104,13 @@ describe("useInvoiceHistory", () => {
   it("troca de organização: a memória da outra não vale, e forgetOrganization alcança a chave", async () => {
     const slow = hold();
     http = install([{ match: /\/invoices\/history$/, reply: (c) => (c.params.organization_id === "o-1" ? ok(history([row(9)])) : slow.reply()) }]);
-    const one = renderHook(() => useInvoiceHistory({ organizationId: "o-1", card: principal }));
+    const one = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-1", card: principal }));
     await waitFor(() => expect(one.result.current.status).toBe("ready"));
-    const two = renderHook(() => useInvoiceHistory({ organizationId: "o-2", card: principal }));
+    const two = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-2", card: principal }));
     expect(two.result.current).toMatchObject({ status: "loading", data: null });
     one.unmount(); two.unmount();
     forgetOrganization("o-1");
-    const again = renderHook(() => useInvoiceHistory({ organizationId: "o-1", card: principal }));
+    const again = renderHook(() => useInvoiceHistory({ today: "2026-12-01", organizationId: "o-1", card: principal }));
     expect(again.result.current).toMatchObject({ status: "loading", data: null });
   });
 
