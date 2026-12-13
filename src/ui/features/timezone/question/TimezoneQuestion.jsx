@@ -10,7 +10,7 @@ import { useMinuteClock } from "../../../time/useMinuteClock.js";
 import { useOrganizationTimezoneActions } from "../../../time/useOrganizationTimezoneActions.js";
 import { formatDayMonth, formatHour, formatWeekday, shortZoneName } from "../../../time/zonedFormat.js";
 import { RADIUS, SIZE, SPACE, T } from "../../../tokens.js";
-import { TYPE } from "../../../typography.js";
+import { G, TYPE } from "../../../typography.js";
 import { UndoToast } from "../../transactions/UndoToast.jsx";
 import { isPasskeyOfferOpen, subscribePasskeyOffer } from "../../passkeys/PasskeyOffer.jsx";
 import { dismissTimezoneQuestion, isTimezoneQuestionDismissed } from "./dismissedFlag.js";
@@ -25,7 +25,7 @@ const NOTE = "Nenhum lançamento muda de data. Esta pergunta não aparece de nov
 const ICON_BOX = 48; // tokens-ok: ícone 48×48 (SPEC §2.5 linha 2; valor sem token)
 const ICON_SIZE = 24; // tokens-ok: relógio 24 (SPEC §2.5 linha 2)
 const TITLE_BODY_GAP = 6; // tokens-ok: gap 6 do título ao corpo (SPEC §2.5 linha 4)
-const LABEL_STYLE = { fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: T.inkLight }; // tokens-ok: rótulo 11/700 maiúsculas (SPEC §2.5 linha 5; sem token)
+const LABEL_STYLE = { ...G, fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: T.inkLight }; // tokens-ok: rótulo 11/700 maiúsculas (SPEC §2.5 linha 5; sem token)
 const COMPARISON_PAD = `${SPACE[10]}px ${SPACE[14]}px`;
 
 const asKey = (organizationId) => organizationId ?? "none";
