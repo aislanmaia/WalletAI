@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BottomSheet } from "../BottomSheet.jsx";
+import { BottomSheet, useBottomSheetClose } from "../BottomSheet.jsx";
 
 const touch = (y) => ({ touches: [{ clientY: y }], changedTouches: [{ clientY: y }] });
 
@@ -234,5 +234,92 @@ describe("<BottomSheet panel> title placement", () => {
     const h = screen.getByRole("heading", { name: "Avisos de novembro" });
     expect(h.parentElement.parentElement.style.display).toBe("flex");
     expect(h.parentElement.style.textAlign).toBe("");
+  });
+});
+
+describe("<BottomSheet hideHeader> (the one-time timezone question has no header row)", () => {
+  it("by default the native header (title and Fechar) is drawn", () => {
+    setup();
+    expect(screen.getByRole("heading", { name: "Período" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fechar" })).toBeTruthy();
+  });
+
+  it("with hideHeader there is no title row and no Fechar, but the handle stays and the sheet keeps its name", () => {
+    setup({ hideHeader: true });
+    expect(screen.queryByRole("heading", { name: "Período" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    expect(screen.getByTestId("t-handle")).toBeTruthy();
+    expect(screen.getByRole("dialog").getAttribute("aria-label")).toBe("Período");
+  });
+
+  it("with hideHeader Esc and the scrim still close (after the exit animation)", () => {
+    const first = setup({ hideHeader: true });
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(first.onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    const second = setup({ hideHeader: true });
+    fireEvent.click(second.backdrop);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(second.onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("<BottomSheet trapSuspended> (a picker stacked over the sheet owns the Tab)", () => {
+  const stubOffsetParent = () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return this.parentNode; } });
+    return () => { if (original) Object.defineProperty(HTMLElement.prototype, "offsetParent", original); else delete HTMLElement.prototype.offsetParent; };
+  };
+  const renderWithOutside = (suspended) => (
+    <>
+      <button type="button">fora</button>
+      <BottomSheet title="Período" native trapFocus trapSuspended={suspended} onClose={() => {}} testIdPrefix="t"><button type="button">dentro</button></BottomSheet>
+    </>
+  );
+
+  it("by default the trap pulls a Tab from outside back into the sheet; suspended, it leaves the Tab alone and does not move the focus", () => {
+    const restore = stubOffsetParent();
+    try {
+      const view = render(renderWithOutside(false));
+      const outside = screen.getByRole("button", { name: "fora" });
+      outside.focus();
+      expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(false); // prevented: the trap acted
+      view.rerender(renderWithOutside(true));
+      outside.focus();
+      expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(true); // left alone
+      expect(outside).toHaveFocus();
+      view.rerender(renderWithOutside(false));
+      expect(fireEvent.keyDown(outside, { key: "Tab" })).toBe(false); // back in charge
+    } finally { restore(); }
+  });
+});
+
+describe("useBottomSheetClose (content closes the sheet like Esc, with the exit animation)", () => {
+  function CloseButton() {
+    const close = useBottomSheetClose();
+    return <button type="button" onClick={close}>sair daqui</button>;
+  }
+  it("slides the sheet out and calls onClose after the exit, not immediately", () => {
+    const onClose = vi.fn();
+    render(<BottomSheet title="Período" native onClose={onClose} testIdPrefix="t"><CloseButton /></BottomSheet>);
+    fireEvent.click(screen.getByRole("button", { name: "sair daqui" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog").getAttribute("data-closing")).toBe("animated");
+    act(() => { vi.advanceTimersByTime(381); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("respects dismissible={false} like every other way out", () => {
+    const onClose = vi.fn();
+    render(<BottomSheet title="Período" native dismissible={false} onClose={onClose} testIdPrefix="t"><CloseButton /></BottomSheet>);
+    fireEvent.click(screen.getByRole("button", { name: "sair daqui" }));
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("outside a sheet the hook is inert", () => {
+    render(<CloseButton />);
+    expect(() => fireEvent.click(screen.getByRole("button", { name: "sair daqui" }))).not.toThrow();
   });
 });
