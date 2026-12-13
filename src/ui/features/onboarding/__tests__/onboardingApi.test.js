@@ -312,6 +312,35 @@ describe("submitOnboarding", () => {
     });
   });
 
+  describe("fuso do cadastro (F-K1, §3.6 U)", () => {
+    // T22 = 2026-12-13T01:00Z: 12/12 em São Paulo, 13/12 em Tóquio.
+    it("the recurring start date is the day in the chosen zone, not the device's", async () => {
+      vi.setSystemTime(new Date("2026-12-13T01:00:00Z"));
+      await submitOnboarding({ orgNome: "Casa", orgTipo: "couple", temRec: "sim", recVal: "1000", recDia: 5, timezone: "Asia/Tokyo" });
+      expect(mocks.createRecurringSeries.mock.calls[0][1].start_date).toBe("2026-12-13");
+    });
+
+    it("without a chosen zone the day is the default zone's (America/Sao_Paulo), never the device's", async () => {
+      vi.setSystemTime(new Date("2026-12-13T01:00:00Z"));
+      await submitOnboarding({ orgNome: "Casa", orgTipo: "couple", temRec: "sim", recVal: "1000", recDia: 5 });
+      expect(mocks.createRecurringSeries.mock.calls[0][1].start_date).toBe("2026-12-12");
+    });
+
+    it("the chosen zone travels on create; a reused organization keeps the one it has", async () => {
+      await submitOnboarding({ orgNome: "Casa", orgTipo: "couple", timezone: "America/New_York" });
+      expect(mocks.createOrganization).toHaveBeenCalledWith(expect.objectContaining({ timezone: "America/New_York" }));
+      mocks.createOrganization.mockClear();
+      mocks.getMyOrganizations.mockResolvedValue({
+        organizations: [{ organization: { id: "org-9", timezone: "America/Sao_Paulo" }, membership: { role: "owner" } }],
+        total: 1,
+      });
+      mocks.updateOrganization.mockResolvedValue({ id: "org-9", timezone: "America/Sao_Paulo" });
+      await submitOnboarding({ orgNome: "Casa", orgTipo: "couple", timezone: "America/New_York" });
+      expect(mocks.createOrganization).not.toHaveBeenCalled();
+      expect(mocks.updateOrganization.mock.calls[0][1]).not.toHaveProperty("timezone");
+    });
+  });
+
   it("envia convites por e-mail após criar a organização e antes de marcar onboarding concluído", async () => {
     await submitOnboarding({
       orgNome: "Casa",

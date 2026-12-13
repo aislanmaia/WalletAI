@@ -5,6 +5,9 @@ const mocks = vi.hoisted(() => ({
   createOrganization: vi.fn(),
   getMyOrganizations: vi.fn(),
   updateOrganization: vi.fn(),
+  getOrganization: vi.fn(),
+  confirmOrganizationTimezone: vi.fn(),
+  updateOrganizationTimezone: vi.fn(),
   createOrganizationInvitations: vi.fn(),
   createAccount: vi.fn(),
   listAccounts: vi.fn(),
@@ -25,6 +28,9 @@ vi.mock("../../../../api/organizations", () => ({
   createOrganization: mocks.createOrganization,
   getMyOrganizations: mocks.getMyOrganizations,
   updateOrganization: mocks.updateOrganization,
+  getOrganization: mocks.getOrganization,
+  confirmOrganizationTimezone: mocks.confirmOrganizationTimezone,
+  updateOrganizationTimezone: mocks.updateOrganizationTimezone,
   createOrganizationInvitations: mocks.createOrganizationInvitations,
 }));
 vi.mock("../../../../api/accounts", () => ({
@@ -57,6 +63,7 @@ const ORG = { id: "org-1", name: "Finanças de Marina", org_type: "personal", cr
 
 const fullData = () => ({
   firstName: "Marina",
+  timezone: "America/Sao_Paulo",
   skipAll: false,
   motives: ["control_card", "save_for_goal"],
   account: { name: "Conta principal", type: "checking", balance: "2.450,00" },
@@ -78,6 +85,9 @@ describe("submitConversationalOnboarding", () => {
     mocks.createOrganization.mockResolvedValue({ organization: ORG });
     mocks.getMyOrganizations.mockResolvedValue({ organizations: [], total: 0 });
     mocks.updateOrganization.mockResolvedValue(ORG);
+    mocks.confirmOrganizationTimezone.mockImplementation(async (id, timezone) => ({ ...ORG, id, timezone, timezone_confirmed: true }));
+    mocks.updateOrganizationTimezone.mockImplementation(async (id, timezone) => ({ ...ORG, id, timezone, timezone_confirmed: true }));
+    mocks.getOrganization.mockResolvedValue(ORG);
     mocks.updateMyProfile.mockResolvedValue({});
     mocks.createAccount.mockResolvedValue({ id: "acc-1", name: "Conta principal" });
     mocks.listAccounts.mockResolvedValue([]);
@@ -103,6 +113,7 @@ describe("submitConversationalOnboarding", () => {
       name: "Finanças de Marina",
       description: "Organizacao pessoal criada no onboarding",
       org_type: "personal",
+      timezone: "America/Sao_Paulo",
     });
     expect(mocks.createAccount).toHaveBeenCalledWith("org-1", {
       name: "Conta principal",
@@ -418,19 +429,92 @@ describe("submitConversationalOnboarding", () => {
     expect(result.warnings).toEqual(["Não foi possível salvar o cartão."]);
   });
 
-  it("uses the LOCAL date: 23:30 in UTC-3 is still the same day (not tomorrow in UTC)", async () => {
-    const originalTz = process.env.TZ;
-    process.env.TZ = "America/Fortaleza";
-    try {
+  describe("fuso do cadastro (F-K1, F-K2, §3.6 linhas U)", () => {
+    const createdIn = (timezone) => ({ ...ORG, timezone });
+    const reusedOrg = (timezone) => {
+      mocks.getMyOrganizations.mockResolvedValue({
+        organizations: [{ organization: { ...ORG, timezone }, membership: { role: "owner" } }],
+        total: 1,
+      });
+      mocks.updateOrganization.mockResolvedValue({ ...ORG, timezone }); // o PATCH genérico devolve a organização com o fuso dela
+    };
+
+    it("creates the organization with the chosen zone", async () => {
+      await submitConversationalOnboarding({ ...fullData(), timezone: "America/New_York" });
+      expect(mocks.createOrganization.mock.calls[0][0].timezone).toBe("America/New_York");
+    });
+
+    it("a garbage or offset zone never reaches the API: America/Sao_Paulo (F-Z8)", async () => {
+      await submitConversationalOnboarding({ ...fullData(), timezone: "-03:00" });
+      expect(mocks.createOrganization.mock.calls[0][0].timezone).toBe("America/Sao_Paulo");
+    });
+
+    it("confirms after onboarding_completed when the created organization already has the chosen zone", async () => {
+      const order = [];
+      mocks.createOrganization.mockResolvedValue({ organization: createdIn("America/New_York") });
+      mocks.updateMyProfile.mockImplementation(async (body) => { if (body.onboarding_completed) order.push("completed"); return {}; });
+      mocks.confirmOrganizationTimezone.mockImplementation(async (id, timezone) => { order.push("confirm"); return { ...ORG, id, timezone, timezone_confirmed: true }; });
+      const result = await submitConversationalOnboarding({ ...fullData(), timezone: "America/New_York" });
+      expect(order).toEqual(["completed", "confirm"]);
+      expect(mocks.confirmOrganizationTimezone).toHaveBeenCalledWith("org-1", "America/New_York");
+      expect(mocks.updateOrganizationTimezone).not.toHaveBeenCalled();
+      expect(result.organization.timezone_confirmed).toBe(true);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it("a reused organization in SP with NY chosen is patched, not confirmed", async () => {
+      reusedOrg("America/Sao_Paulo");
+      const result = await submitConversationalOnboarding({ ...fullData(), timezone: "America/New_York" });
+      expect(mocks.updateOrganizationTimezone).toHaveBeenCalledWith("org-1", "America/New_York");
+      expect(mocks.confirmOrganizationTimezone).not.toHaveBeenCalled();
+      expect(result.organization.timezone).toBe("America/New_York");
+    });
+
+    it("a 409 from confirm re-reads the organization and patches with the chosen zone", async () => {
+      reusedOrg("America/Sao_Paulo");
+      mocks.confirmOrganizationTimezone.mockRejectedValue(Object.assign(new Error("409"), { response: { status: 409 } }));
+      const result = await submitConversationalOnboarding(fullData());
+      expect(mocks.getOrganization).toHaveBeenCalledWith("org-1");
+      expect(mocks.updateOrganizationTimezone).toHaveBeenCalledWith("org-1", "America/Sao_Paulo");
+      expect(result.warnings).toEqual([]);
+    });
+
+    it("skipAll creates and confirms the same way", async () => {
+      mocks.createOrganization.mockResolvedValue({ organization: createdIn("America/Manaus") });
+      await submitConversationalOnboarding({ ...fullData(), skipAll: true, timezone: "America/Manaus" });
+      expect(mocks.createOrganization.mock.calls[0][0].timezone).toBe("America/Manaus");
+      expect(mocks.confirmOrganizationTimezone).toHaveBeenCalledWith("org-1", "America/Manaus");
+    });
+
+    it("a failure becomes the exact notice, the onboarding still finishes", async () => {
+      mocks.updateOrganizationTimezone.mockRejectedValue(new Error("500"));
+      const result = await submitConversationalOnboarding({ ...fullData(), timezone: "America/New_York" });
+      expect(result.warnings).toEqual(["Não foi possível salvar o fuso horário. Confira em Perfil › Organização."]);
+      expect(result.organization.id).toBe("org-1");
+      expect(profileCalls()).toContainEqual({ onboarding_completed: true });
+    });
+
+    it("onboarding_completed failing saves no zone", async () => {
+      mocks.updateMyProfile.mockImplementation(async (body) => { if (body.onboarding_completed) throw new Error("boom"); return {}; });
+      await expect(submitConversationalOnboarding(fullData())).rejects.toThrow();
+      expect(mocks.confirmOrganizationTimezone).not.toHaveBeenCalled();
+      expect(mocks.updateOrganizationTimezone).not.toHaveBeenCalled();
+    });
+
+    // T22 = 2026-12-13T01:00Z: em São Paulo ainda é 12/12 (22:00), em Tóquio já é 13/12 (10:00).
+    it.each([
+      ["America/Sao_Paulo", "2026-12-12"],
+      ["Asia/Tokyo", "2026-12-13"],
+    ])("the suggested dates are the day in the chosen zone (%s -> %s), not the device's", async (timezone, day) => {
       vi.useFakeTimers();
-      vi.setSystemTime(new Date("2026-12-12T02:30:00Z")); // 11/12 23:30 em Fortaleza
-      await submitConversationalOnboarding(fullData());
-      expect(mocks.createAccount.mock.calls[0][1].initial_date).toBe("2026-12-11");
-      expect(mocks.createRecurringSeries.mock.calls[0][1].start_date).toBe("2026-12-11");
-    } finally {
-      vi.useRealTimers();
-      if (originalTz === undefined) delete process.env.TZ;
-      else process.env.TZ = originalTz;
-    }
+      vi.setSystemTime(new Date("2026-12-13T01:00:00Z"));
+      try {
+        await submitConversationalOnboarding({ ...fullData(), timezone });
+        expect(mocks.createAccount.mock.calls[0][1].initial_date).toBe(day);
+        expect(mocks.createRecurringSeries.mock.calls[0][1].start_date).toBe(day);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
