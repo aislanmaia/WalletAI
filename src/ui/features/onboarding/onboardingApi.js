@@ -14,9 +14,9 @@ import {
 import { buildCreateCreditCardPayload } from "../../data/creditCardsAdapter.js";
 import {
   buildOrganizationDescription,
-  formatLocalIsoDate,
   parseOnboardingMoney,
 } from "./onboardingValueUtils.js";
+import { userTodayYmd } from "../../time/useUserToday.js";
 import { currencyUsesDotDecimal, moneyInputStatus } from "../../money/moneyInput.js";
 import { ONBOARDING_FLOW_LEGACY_ICON_KEYS, ONBOARDING_FLOW_TO_ICON_KEY } from "../../data/onboardingFlowCategories.js";
 
@@ -168,8 +168,9 @@ function collectInvitationEmails(data) {
   return unique.filter((e) => EMAIL_RE.test(e));
 }
 
-function buildRecurringStartDate() {
-  return formatLocalIsoDate(new Date());
+// §3.6 (U): o dia sugerido é o do fuso escolhido no cadastro (sem ele, o padrão America/Sao_Paulo), nunca o do aparelho.
+function buildRecurringStartDate(data) {
+  return userTodayYmd({ now: new Date(), userTimezone: data?.timezone ?? null });
 }
 
 function buildOnboardingRecurringPayload(data) {
@@ -182,7 +183,7 @@ function buildOnboardingRecurringPayload(data) {
     value,
     payment_method: "pix",
     frequency: "monthly",
-    start_date: buildRecurringStartDate(),
+    start_date: buildRecurringStartDate(data),
     day_of_month: Number.parseInt(data?.recDia, 10) || 5,
     value_kind: "exact",
     category: "Receita",
@@ -351,6 +352,10 @@ export async function submitOnboarding(data) {
   }
   if (monthlyIncome != null) {
     createPayload.monthly_income = monthlyIncome;
+  }
+  // F-K1: o fuso escolhido no cadastro viaja na criação (id IANA; a reutilização de uma organização não o altera: F-K2).
+  if (data.timezone) {
+    createPayload.timezone = data.timezone;
   }
 
   let organization;
