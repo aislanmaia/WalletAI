@@ -581,7 +581,7 @@ export default function App() {
         <div style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:16, padding:"28px 24px", minWidth:320, textAlign:"center", boxShadow:T.sm }}>
           <img src="/logo.png" alt="Fincla" width={32} height={32} style={{ objectFit:"contain", display:"block", margin:"0 auto 14px" }} />
           <div style={{ ...S, fontSize:28, color:T.ink, marginBottom:10 }}>
-            Carregando sua sessao
+            Carregando sua sessão
           </div>
           <div style={{ ...G, fontSize:13, color:T.inkMid, lineHeight:1.65 }}>
             Buscando usuario, organizacao ativa e estado inicial do app.
@@ -627,7 +627,7 @@ export default function App() {
           });
         } catch (error) {
           setOnboardingError(
-            error instanceof Error ? error.message : "Nao foi possivel concluir o onboarding.",
+            error instanceof Error ? error.message : "Não foi possível concluir o onboarding.",
           );
         } finally {
           setOnboardingSubmitting(false);

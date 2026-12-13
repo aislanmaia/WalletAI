@@ -224,7 +224,7 @@ export function useSession() {
       // O interceptor já apagou o token: só o navegador e o selo (o backend limpa a assinatura no 410).
       teardownPushOnLogout().catch(() => {});
       resetSession({
-        error: "Sua sessao expirou. Entre novamente para continuar.",
+        error: "Sua sessão expirou. Entre novamente para continuar.",
       });
     };
 
@@ -273,7 +273,7 @@ export function useSession() {
         const nextSession = await bootstrap();
 
         if (!nextSession) {
-          throw new Error("Nao foi possivel carregar sua sessao.");
+          throw new Error("Não foi possível carregar sua sessão.");
         }
 
         return nextSession;
