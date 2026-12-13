@@ -2,6 +2,9 @@
 import { clientsClaim } from "workbox-core";
 import { isCacheableAssetResponse } from "./assetResponse.js";
 import { buildNotification, focusOrOpen, inlineNotificationImages, resolveNotificationUrl } from "./pushPayload.js";
+import { handleSubscriptionChange } from "./pushRotation.js";
+import { urlBase64ToUint8Array } from "./pushKey.js";
+import { API_CONFIG } from "../api/config";
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
 import { ExpirationPlugin } from "workbox-expiration";
 import { registerRoute } from "workbox-routing";
@@ -81,6 +84,22 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = resolveNotificationUrl(event.notification.data?.url, self.location.origin);
   event.waitUntil(focusOrOpen(self.clients, url, self.location.origin));
+});
+
+/*
+ * O navegador trocou a assinatura sozinho (o serviço de push a renovou). Sem isso o backend seguiria mandando para a
+ * velha, que responde "gone", e os avisos parariam até a pessoa abrir o app. Pouco disparado pelo Chrome hoje.
+ */
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    handleSubscriptionChange(event, {
+      caches: self.caches,
+      pushManager: self.registration.pushManager,
+      fetch: (...args) => self.fetch(...args),
+      apiBase: API_CONFIG.BASE_URL,
+      toKey: urlBase64ToUint8Array,
+    }),
+  );
 });
 
 // Só assume as abas depois que a pessoa aceitou a atualização (skipWaiting acima).

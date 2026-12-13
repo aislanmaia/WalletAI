@@ -1,5 +1,7 @@
 import { getPushBadge, getPushConfig, registerPushSubscription, removePushSubscription } from "../api/push";
 import { isIos, isStandalone } from "./platform.js";
+import { urlBase64ToUint8Array } from "./pushKey.js";
+import { forgetDevice, rememberDevice } from "./pushRotation.js";
 import { getSessionUserId } from "./sessionSignal.js";
 
 export const PUSH_OWNER_KEY = "fincla_push_owner";
@@ -35,14 +37,7 @@ export function getPushSupport(env = readPushEnvironment()) {
   return "available";
 }
 
-/** base64url → Uint8Array (formato do `applicationServerKey`). */
-export function urlBase64ToUint8Array(value) {
-  const padded = `${value}${"=".repeat((4 - (value.length % 4)) % 4)}`.replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(padded);
-  const out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
-  return out;
-}
+export { urlBase64ToUint8Array };
 
 /**
  * A assinatura foi feita com a chave VAPID atual? Sem `options.applicationServerKey` (navegador não informa)
@@ -93,6 +88,9 @@ const realDeps = () => ({
   getUserId: getSessionUserId,
   getOwner: () => localStorage.getItem(PUSH_OWNER_KEY),
   setOwner: (id) => { if (id) localStorage.setItem(PUSH_OWNER_KEY, id); else localStorage.removeItem(PUSH_OWNER_KEY); },
+  // O que o service worker precisa para trocar a assinatura sozinho quando o navegador a renovar (pushRotation.js).
+  rememberDevice: (subscription, vapidPublicKey) => rememberDevice(subscription, vapidPublicKey),
+  forgetDevice: () => forgetDevice(),
 });
 
 /**
@@ -136,6 +134,7 @@ export async function subscribe(config = null, deps = realDeps()) {
       applicationServerKey: urlBase64ToUint8Array(effective.vapid_public_key),
     });
     await deps.api.registerPushSubscription(toSubscriptionPayload(subscription, deps.env.userAgent ?? ""));
+    await deps.rememberDevice?.(subscription, effective.vapid_public_key);
     // Quem criou esta assinatura: o sync só a reaproveita para o MESMO usuário.
     deps.setOwner(deps.getUserId());
     refreshBadge(deps).catch(() => {});
@@ -157,6 +156,7 @@ export async function unsubscribe(deps = realDeps(), { token, skipBackend = fals
     const subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       deps.setOwner(null);
+      await deps.forgetDevice?.();
       return { browser: true, backend: true, ok: true };
     }
     let backend = true;
@@ -175,6 +175,7 @@ export async function unsubscribe(deps = realDeps(), { token, skipBackend = fals
     }
     if (browser) {
       deps.setOwner(null);
+      await deps.forgetDevice?.();
       Promise.resolve(deps.setBadge(0)).catch(() => {});
     }
     return { browser, backend, ok: browser && backend };
@@ -249,6 +250,7 @@ export async function syncOnStart(deps = realDeps()) {
       return false;
     }
     await deps.api.registerPushSubscription(toSubscriptionPayload(subscription, deps.env.userAgent ?? ""));
+    await deps.rememberDevice?.(subscription, config.vapid_public_key);
     await refreshBadge(deps);
     return true;
   } catch {
