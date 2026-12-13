@@ -122,7 +122,7 @@ function Block({ id, pose, active, blockRef, page, pop, isMobile, dir, children 
 
 /**
  * Onboarding conversacional com a Ana (spec qa/onboarding-SPEC.md). Substitui `OnboardingFlow`.
- * `onComplete({ ...toSubmitData(state), inviteEmails? })`; `inviteEmails` (opcional) leva o e-mail digitado em "Convidar alguém"; o convite sai depois que tudo foi salvo.
+ * `onComplete({ ...toSubmitData(state, { timezone }), inviteEmails? })`; `inviteEmails` (opcional) leva o e-mail digitado em "Convidar alguém"; o convite sai depois que tudo foi salvo.
  *
  * Decisão sobre o WhatsApp: o vínculo precisa de organização. Ela é criada (ou reaproveitada) só quando o usuário pede o
  * código no passo 6, via `resolveOnboardingOrganization`; a saga final usa o mesmo caminho e reaproveita essa organização.
