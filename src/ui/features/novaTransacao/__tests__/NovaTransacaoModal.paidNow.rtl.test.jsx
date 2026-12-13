@@ -154,6 +154,17 @@ describe("NovaTransacaoModal — subtexto (F-L3) e aviso (F-L4, §2.6)", () => {
     expect(hint).toHaveAttribute("data-spec", "2.6.aviso");
   });
 
+  it("painel do computador: o aviso fica fora da coluna da Data, na linha inteira abaixo de Categoria | Data", async () => {
+    render(<Harness />);
+    const hint = await screen.findByTestId("org-day-hint");
+    const dateColumn = document.getElementById("nova-tx-date-desktop").closest("div[style*='uppercase']")?.parentElement
+      ?? document.getElementById("nova-tx-date-desktop").parentElement.parentElement;
+    const row = dateColumn.parentElement;
+    expect(dateColumn.contains(hint)).toBe(false);
+    expect(row.contains(hint)).toBe(false);
+    expect(row.nextElementSibling).toBe(hint);
+  });
+
   it("T08: usuário e organização no mesmo dia: 'agora' e nenhum aviso", async () => {
     vi.setSystemTime(T08);
     render(<Harness organization={org()} user={{ id: 1, timezone: "America/Sao_Paulo" }} preConfig={preConfig({ dateIso: "2026-12-12" })} />);

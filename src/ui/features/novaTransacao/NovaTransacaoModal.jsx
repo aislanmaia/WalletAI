@@ -3957,9 +3957,10 @@ export const NovaTransacaoModal = ({
                       }}
                     />
                   <InstallmentDueNote preConfig={preConfig} />
-                  <OrgDayHint date={txDateYmd} settled={settled} method={method} />
                   </div>
                 </div>
+                {/* Painel: o aviso ocupa a linha inteira, abaixo de Categoria | Data (a coluna da Data é estreita demais). */}
+                <OrgDayHint date={txDateYmd} settled={settled} method={method} />
                 <div>
                   <div style={{ ...G, fontSize: 11, fontWeight:700, color:T.inkMid, textTransform:"uppercase", letterSpacing:"0.09em", marginBottom:8 }}>Tags</div>
                   {detailTagsError ? (
