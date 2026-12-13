@@ -129,7 +129,9 @@ function MatchRows({ entry, match, highlight }) {
     if (match.account_name) rows.push(["Conta", <Hl key="c" on={highlight && has(match, "account")}>{match.account_name}</Hl>]);
     rows.push(["Categoria", match.category_name ?? "Sem categoria"]);
     if (match.tag_names?.length) rows.push(["Etiquetas", match.tag_names.join(", ")]);
-    rows.push(["Situação", match.paid_on ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(match.paid_on))}` : "Em aberto"]);
+    // `paid_at` é legado: as fixtures do BE ainda o trazem até BE-2 regenerá-las (pendente); o contrato novo é `paid_on`.
+    const paidDay = match.paid_on ?? (match.status === "paid" ? match.paid_at : null);
+    rows.push(["Situação", paidDay ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(paidDay))}` : "Em aberto"]);
   }
   if (compact) {
     // Compacta (fincla-api#517): data, descrição e valor numa linha; o resto na segunda.

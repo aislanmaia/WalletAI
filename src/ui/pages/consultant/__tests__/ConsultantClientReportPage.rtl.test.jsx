@@ -67,6 +67,7 @@ function client(over = {}) {
     trend: over.trend ?? "up",
     last_active: over.last_active ?? "2026-06-28",
     patrimonio: over.patrimonio ?? "50000.00",
+    today: over.today ?? "2026-06-28",
   };
 }
 

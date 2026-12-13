@@ -18,7 +18,7 @@ const fetchAllTransactionsPagesMock = vi.fn().mockResolvedValue({
   data: [
     { id: 1, account_id: "a1", type: "expense", description: "Antiga", value: 100,
       payment_method: "pix", date: "2026-08-10T12:00:00", status: "paid",
-      paid_at: "2026-08-10T12:00:00", tags: {} },
+      paid_on: "2026-08-10", tags: {} },
   ],
   pagination: { has_next: false },
 });

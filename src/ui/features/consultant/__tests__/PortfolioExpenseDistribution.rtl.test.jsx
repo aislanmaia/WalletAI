@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getConsultantPortfolioCategoryContributors, streamConsultantPortfolioExpenseAnalysis } from "../../../../api/consultant.ts";
 import { PortfolioExpenseDistribution } from "../PortfolioExpenseDistribution.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 vi.mock("../../../../api/consultant.ts", () => ({ streamConsultantPortfolioExpenseAnalysis: vi.fn(), getConsultantPortfolioCategoryContributors: vi.fn() }));
 

@@ -31,7 +31,7 @@ let rows;
 let orgDelayMs;
 const tx = (id, value, currency, description) => ({
   id, type: "expense", description, value: { amount: value, currency },
-  date: `${today}T12:00:00`, paid_at: `${today}T12:00:00`, status: "paid", payment_method: "pix", tags: {},
+  date: `${today}T12:00:00`, paid_on: today, status: "paid", payment_method: "pix", tags: {},
 });
 
 const server = setupServer(

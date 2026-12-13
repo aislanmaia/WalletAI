@@ -43,6 +43,7 @@ export const CHANGED_FIELD_LABEL = {
   date: "data",
   status: "situação",
   paid_on: "data de pagamento",
+  paid_at: "data de pagamento", // legado: fixtures do BE ainda trazem paid_at até BE-2 regenerá-las
   account: "conta",
   payment_method: "forma de pagamento",
   tags: "categoria ou etiquetas",

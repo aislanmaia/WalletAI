@@ -125,7 +125,7 @@ function MiniCalendar({ recorrencias = [], selectedDay, onSelectDay, today }) {
         ))}
         {Array.from({ length: daysInMonth }, (_, i) => {
           const day = i + 1;
-          const isHoje = day === hoje.getDate() && mes === hoje.getMonth() && ano === hoje.getFullYear();
+          const isHoje = day === Number(today.slice(8, 10));
           const isVenc = diasVenc.has(day);
           const isSel = selectedDay === day;
           return (

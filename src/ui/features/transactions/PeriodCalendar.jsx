@@ -179,7 +179,7 @@ function PeriodCalendarContent({
           const from = isFrom(day);
           const to = isTo(day);
           const range = inRange(day);
-          const today = isToday(day);
+          const isTodayCell = isToday(day);
           const hov = hoverDay === day;
           return (
             <div
@@ -205,7 +205,7 @@ function PeriodCalendarContent({
                   alignItems: "center",
                   justifyContent: "center",
                   background: edge ? T.ink : hov ? T.bg : "transparent",
-                  border: today && !edge ? `1.5px solid ${T.ink}` : "none",
+                  border: isTodayCell && !edge ? `1.5px solid ${T.ink}` : "none",
                   boxSizing: "border-box",
                   transition: "background 0.1s",
                 }}
@@ -214,8 +214,8 @@ function PeriodCalendarContent({
                   style={{
                     ...G,
                     fontSize: 12,
-                    fontWeight: edge || today ? 700 : 500,
-                    color: edge ? "#fff" : today ? T.ink : T.inkMid,
+                    fontWeight: edge || isTodayCell ? 700 : 500,
+                    color: edge ? "#fff" : isTodayCell ? T.ink : T.inkMid,
                   }}
                 >
                   {day}
