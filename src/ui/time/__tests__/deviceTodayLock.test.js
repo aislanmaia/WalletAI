@@ -56,8 +56,8 @@ describe("the real tree", () => {
       "src/ui/features/cardTransactions/ledgerHistory.js",
       "src/ui/features/consultant/PortfolioExpenseDistribution.jsx",
     ]);
-    expect(Object.keys(PENDING_SWEEP)).toContain("src/ui/features/cards/demo/demoCardsApi.js");
-    expect(Object.keys(PENDING_SWEEP)).toEqual(expect.arrayContaining(["src/ui/pages/CalendarPage.jsx", "src/ui/features/calendar/calendarModel.js"]));
+    // O F-2 esvaziou a lista dele (a demonstração e o calendário trocaram o "hoje" do aparelho pela fundação).
+    expect(PENDING_SWEEP).toEqual({});
   });
 });
 
