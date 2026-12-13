@@ -16,9 +16,11 @@ import { parse } from "@babel/parser";
 
 const CARDS_PATHS = ["cards", "cardHome", "cardDetail", "cardTransactions", "cardCommitments"].map((d) => `src/ui/features/${d}/**`);
 const DEBTS_PATHS = ["src/ui/features/debts/**", "src/ui/components/StepProgress.jsx", "src/ui/components/MovementTag.jsx"];
-export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS, ...DEBTS_PATHS];
+// Datas e fusos (épico #479): a fundação de fusos, o seletor e as telas de fuso (a pasta `features/timezone` nasce nos pacotes de tela).
+const TIMEZONE_PATHS = ["src/ui/time/**", "src/ui/components/TimezonePicker.jsx", "src/ui/features/timezone/**"];
+export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS, ...DEBTS_PATHS, ...TIMEZONE_PATHS];
 // Caminhos padrão que podem ainda não existir (pasta/arquivo de épico em construção): pulados em silêncio.
-const OPTIONAL_DEFAULTS = new Set([...CARDS_PATHS, ...DEBTS_PATHS]);
+const OPTIONAL_DEFAULTS = new Set([...CARDS_PATHS, ...DEBTS_PATHS, ...TIMEZONE_PATHS]);
 
 const TYPE_PROPS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing"]);
 const SPACE_PROP = /^(padding|margin)([A-Z]\w*)?$|^(gap|rowGap|columnGap)$/;

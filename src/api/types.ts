@@ -83,6 +83,8 @@ export interface User {
   avatar_url: string | null;
   phone: string | null;
   onboarding_completed: boolean;
+  /** Fuso IANA do usuário; `null` = usa o da organização. Só muda data sugerida e hora de aviso. */
+  timezone?: string | null;
   /** Chaves estáveis dos motivos do onboarding (1 a 5); `null`/ausente = não informado. */
   onboarding_motives?: OnboardingMotive[] | null;
   created_at: string;
@@ -259,6 +261,12 @@ export interface Organization {
    *  saúde compara o gasto. */
   monthly_income: number | null;
   avatar_url: string | null;
+  /** Fuso IANA da organização (relógio contábil). Ausente = contrato antigo: erro de contrato, não SP. */
+  timezone: string;
+  /** A dona já confirmou o fuso? Ausente = a pergunta única não aparece. */
+  timezone_confirmed: boolean;
+  /** Hoje da organização, `YYYY-MM-DD`, pelo relógio do pedido: a única fonte de "hoje" das regras de dinheiro. */
+  today: string;
   created_at: string;
   updated_at: string | null;
 }

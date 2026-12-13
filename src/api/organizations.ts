@@ -136,3 +136,27 @@ export const cancelOrganizationInvitation = async (
     `/organizations/${organizationId}/invitations/${invitationId}`
   );
 };
+
+/**
+ * Troca o fuso da organização (só a dona; 403 para os demais, 422 `INVALID_TIMEZONE`).
+ * Devolve a organização inteira, já com o `today` novo.
+ */
+export const updateOrganizationTimezone = async (
+  orgId: string,
+  timezone: string
+): Promise<Organization> => {
+  const response = await apiClient.patch<Organization>(`/organizations/${orgId}/timezone`, { timezone });
+  return unwrapMoney(response.data);
+};
+
+/**
+ * Confirma o fuso da organização (só a dona). Já confirmada: o mesmo fuso é 200 sem efeito;
+ * outro fuso é 409 `TIMEZONE_ALREADY_CONFIRMED` (use `updateOrganizationTimezone`).
+ */
+export const confirmOrganizationTimezone = async (
+  orgId: string,
+  timezone: string
+): Promise<Organization> => {
+  const response = await apiClient.post<Organization>(`/organizations/${orgId}/timezone/confirm`, { timezone });
+  return unwrapMoney(response.data);
+};
