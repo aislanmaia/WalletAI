@@ -9,6 +9,7 @@ import {
   createFakeServer, openApp, organization, setWidth, viewing,
 } from "./appClientViewHarness.jsx";
 import { VIEWED_CLIENT_KEY, viewedClientStore } from "../viewedClientStore.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * The portfolio screen, standing in for the buttons and the notice of the next task: it drives the internal

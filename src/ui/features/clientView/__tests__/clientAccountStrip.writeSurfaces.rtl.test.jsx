@@ -29,6 +29,7 @@ import { WRITERS as CARD_COMMITMENTS_WRITERS } from "./writeSurfaces/cardCommitm
 import { WRITERS as CARD_DETAIL_WRITERS } from "./writeSurfaces/cardDetail.js";
 import { WRITERS as CARD_HOME_WRITERS } from "./writeSurfaces/cardHome.js";
 import { WRITERS as CARD_TRANSACTIONS_WRITERS } from "./writeSurfaces/cardTransactions.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * R11 acceptance: every place where a consultant SAVES inside a client's panel shows whose account it changes

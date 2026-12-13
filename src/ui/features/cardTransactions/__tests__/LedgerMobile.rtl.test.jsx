@@ -9,6 +9,7 @@ import { TODAY_DATE, ledgerRoutes, summaryOf } from "./ledgerFixture.js";
 import { mountLedger } from "./ledgerHarness.jsx";
 import { MobileShell } from "./mobileShell.jsx";
 import { LedgerSummarySheet } from "../LedgerMobileBars.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let ctx;
 const text = (el) => el.textContent.replace(/\s+/g, " ");
