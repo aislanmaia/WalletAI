@@ -233,6 +233,8 @@ export interface UpdateProfileRequest {
   phone?: string | null;
   onboarding_completed?: boolean | null;
   onboarding_motives?: OnboardingMotive[] | null;
+  /** Fuso IANA próprio do usuário; `null` = usa o da organização (SPEC-backend §4.2). */
+  timezone?: string | null;
 }
 
 // ===== ORGANIZAÇÕES =====
