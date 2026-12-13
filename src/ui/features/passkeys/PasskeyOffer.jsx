@@ -28,6 +28,20 @@ function offerErrorMessage(error) {
   return NETWORK_ERROR;
 }
 
+// Leitura/assinatura de "o convite está aberto" para quem precisa esperar a vez dele (a pergunta única do fuso).
+let offerOpen = false;
+const offerListeners = new Set();
+export const isPasskeyOfferOpen = () => offerOpen;
+export function subscribePasskeyOffer(listener) {
+  offerListeners.add(listener);
+  return () => { offerListeners.delete(listener); };
+}
+function publishOfferOpen(open) {
+  if (offerOpen === open) return;
+  offerOpen = open;
+  offerListeners.forEach((listener) => listener());
+}
+
 const isWide = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(WIDE_QUERY).matches;
 
 function readDismissed(userId) {
@@ -110,6 +124,11 @@ export function PasskeyOffer() {
     window.addEventListener("popstate", recheck);
     return () => { window.clearInterval(timer); window.removeEventListener("popstate", recheck); };
   }, [userId, abortInFlight]);
+
+  useEffect(() => {
+    publishOfferOpen(Boolean(userId));
+    return () => publishOfferOpen(false);
+  }, [userId]);
 
   const busy = phase === "activating";
   // Esc, fundo, ✕ e arrasto só fecham: voltam no próximo login por senha. Nada disso vale durante a ativação.
