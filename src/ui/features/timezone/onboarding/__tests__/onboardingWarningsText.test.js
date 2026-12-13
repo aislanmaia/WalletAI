@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ONBOARDING_TIMEZONE_NOTICE } from "../../onboarding/onboardingTimezone.js";
-import { onboardingWarningsText } from "../../../../App.jsx";
+import { ONBOARDING_TIMEZONE_NOTICE } from "../onboardingTimezone.js";
+import { onboardingWarningsText } from "../onboardingWarningsText.js";
 
 const SUFFIX = "Você pode cadastrar isso agora pelo menu lateral.";
 const INVITE = "Não foi possível enviar o convite para a@b.com. Tente de novo em Perfil › Membros.";

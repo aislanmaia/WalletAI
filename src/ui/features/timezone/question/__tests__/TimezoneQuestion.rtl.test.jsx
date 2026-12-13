@@ -230,9 +230,9 @@ describe("TimezoneQuestion actions (F-Q2, F-C4, §5)", () => {
     expect(screen.getByRole("heading", { name: TITLE }).style.letterSpacing).toBe("-0.01em");
   });
 
-  it("the phone sheet has no header row (no Fechar button, no empty heading)", async () => {
+  it("the phone sheet has no header row: no empty heading, and the only 'Fechar' is the visually hidden one", async () => {
     await show({ isMobile: true });
-    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Fechar" })).toHaveLength(1);
     expect(screen.getAllByRole("heading")).toHaveLength(1);
   });
 
@@ -279,6 +279,21 @@ describe("TimezoneQuestion actions (F-Q2, F-C4, §5)", () => {
     expect(window.localStorage.getItem(flagKey)).toBeNull();
   });
 
+  it("a 409 whose re-read is still in flight when the organization switches leaves no error on the new organization's question", async () => {
+    let releaseReread;
+    vi.mocked(confirmOrganizationTimezone).mockRejectedValue(httpError(409));
+    vi.mocked(getOrganization).mockImplementation(async (id) => org({ id, timezone: id === "org-2" ? "Asia/Tokyo" : SP }));
+    const view = await show({});
+    vi.mocked(getOrganization).mockImplementationOnce(() => new Promise((resolve) => { releaseReread = () => resolve(org({ timezone: NY, timezone_confirmed: true })); }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Manter Brasília" })); });
+    view.rerender(<Harness orgId="org-2" />);
+    await act(async () => {});
+    await act(async () => { releaseReread(); });
+    expect(screen.getByRole("dialog", { name: TITLE })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Usar Nova York" }).disabled).toBe(false);
+  });
+
   it("a late answer after an organization switch is discarded: no toast, nothing of the old organization", async () => {
     let finish;
     vi.mocked(updateOrganizationTimezone).mockImplementation(() => new Promise((resolve) => { finish = () => resolve(org({ timezone: NY, timezone_confirmed: true })); }));
@@ -294,6 +309,41 @@ describe("TimezoneQuestion actions (F-Q2, F-C4, §5)", () => {
 });
 
 describe("TimezoneQuestion dismissal (F-Q3, §6)", () => {
+  it("phone: a screen-reader-only 'Fechar' dismisses, writes the flag and sends nothing", async () => {
+    await show({ isMobile: true });
+    const close = screen.getByRole("button", { name: "Fechar" });
+    expect(close.closest('[data-spec="2.5.7"]')).toBeNull(); // not one of the board's buttons
+    expect(close.style.position).toBe("absolute"); // visually hidden: the board is unchanged
+    await act(async () => { fireEvent.click(close); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.localStorage.getItem(flagKey)).toBe("1");
+    expect(updateOrganizationTimezone).not.toHaveBeenCalled();
+    expect(confirmOrganizationTimezone).not.toHaveBeenCalled();
+  });
+
+  it("phone: initial focus is the sheet content, never 'Usar' (an Enter must not change the zone)", async () => {
+    await show({ isMobile: true });
+    await act(async () => {});
+    expect(document.activeElement).toBe(document.querySelector('[data-spec="2.5.1"]'));
+    expect(document.activeElement.textContent).toContain("Usar Nova York");
+    expect(document.activeElement.tagName).not.toBe("BUTTON");
+  });
+
+  it("if the flag cannot be written the question still closes (kept in memory)", async () => {
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    try {
+      await show({ isMobile: false });
+      await act(async () => { fireEvent.keyDown(document, { key: "Escape" }); });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally { spy.mockRestore(); }
+  });
+
+  it("with no user id the question still closes", async () => {
+    await show({ isMobile: false, userId: null });
+    await act(async () => { fireEvent.keyDown(document, { key: "Escape" }); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("desktop Esc: closes, writes the flag, makes no request", async () => {
     await show({ isMobile: false });
     await act(async () => { fireEvent.keyDown(document, { key: "Escape" }); });

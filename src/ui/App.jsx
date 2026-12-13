@@ -104,7 +104,7 @@ import { resolveDataMode } from "./dataMode.js";
 import { nextDuplicateLabel } from "./features/transactions/duplicateLabel.js";
 import { ensureCurrencyRegistry } from "./money/useCurrencyRegistry.js";
 import { ActiveOrganizationProvider } from "./time/ActiveOrganizationProvider.jsx";
-import { ONBOARDING_TIMEZONE_NOTICE } from "./features/timezone/onboarding/onboardingTimezone.js";
+import { onboardingWarningsText } from "./features/timezone/onboarding/onboardingWarningsText.js";
 import { TimezoneQuestion } from "./features/timezone/question/TimezoneQuestion.jsx";
 import { userTodayYmd } from "./time/useUserToday.js";
 import { ClientViewContext } from "./features/clientView/clientViewContext.js";
@@ -118,14 +118,6 @@ import { canReconcile, isConsultantPath } from "./features/clientView/viewedAcco
 /** Na visão do cliente não existe "semente" do onboarding (ela é da conta pessoal). */
 const NO_SEEDS = [];
 
-const ONBOARDING_WARNINGS_SUFFIX = "Você pode cadastrar isso agora pelo menu lateral.";
-/** O texto do aviso do cadastro: os avisos juntos mais o convite a cadastrar pelo menu. */
-export function onboardingWarningsText(warnings) {
-  // O aviso do fuso aponta para Perfil › Organização: o convite do menu lateral não vale para ele.
-  const ordinary = (warnings ?? []).filter((warning) => warning !== ONBOARDING_TIMEZONE_NOTICE);
-  const timezone = (warnings ?? []).includes(ONBOARDING_TIMEZONE_NOTICE) ? [ONBOARDING_TIMEZONE_NOTICE] : [];
-  return [...(ordinary.length > 0 ? [`${ordinary.join(" ")} ${ONBOARDING_WARNINGS_SUFFIX}`] : []), ...timezone].join(" ");
-}
 const NO_PAGES = Object.freeze({});
 
 /** Para onde "/" levou da última vez (a casca da Visão Geral não aparece para quem cai na área do consultor). */

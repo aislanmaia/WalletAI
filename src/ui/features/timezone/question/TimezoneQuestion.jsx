@@ -18,7 +18,7 @@ import { evaluateTimezoneQuestion } from "./timezoneQuestionRule.js";
 
 // SPEC-telas §2.5 (pergunta única), F-Q1..F-Q4, §5 "Pergunta", §6 "Pergunta".
 // `data-spec="2.5.<linha>"`: 1 contêiner, 2 ícone, 3 título, 4 corpo, 5 comparação, 6 nota, 7 botões.
-// Celular: folha (`BottomSheet`, arrasto/Esc/véu/Fechar). Computador: janela de 500 no molde de `PaidEffectDialog` (sem `ModalShell`).
+// Celular: folha (`BottomSheet` sem cabeçalho: arrasto/Esc/véu, e um "Fechar" só para leitor de tela). Computador: janela de 500 no molde de `PaidEffectDialog` (sem `ModalShell`).
 
 const SAVE_ERROR = "Não foi possível salvar agora. Tente de novo.";
 const UNDO_ERROR = "Não foi possível desfazer. Tente de novo.";
@@ -30,6 +30,8 @@ const ICON_BOX = 48; // tokens-ok: ícone 48×48 (SPEC §2.5 linha 2; valor sem 
 const ICON_SIZE = 24; // tokens-ok: relógio 24 (SPEC §2.5 linha 2)
 const TITLE_BODY_GAP = 6; // tokens-ok: gap 6 do título ao corpo (SPEC §2.5 linha 4)
 const LABEL_STYLE = { ...G, fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: T.inkLight }; // tokens-ok: rótulo 11/700 maiúsculas (SPEC §2.5 linha 5; sem token)
+// "Fechar" só para leitor de tela (a folha do celular não tem cabeçalho): fora da vista, o visual da prancha não muda.
+const SR_ONLY = { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }; // tokens-ok: técnica de texto só para leitor de tela (1 px), sem token
 const COMPARISON_PAD = `${SPACE[10]}px ${SPACE[14]}px`;
 
 const asKey = (organizationId) => organizationId ?? "none";
@@ -63,7 +65,7 @@ function Comparison({ organizationZone, deviceZone, now }) {
   );
 }
 
-function Body({ organizationZone, deviceZone, now, isMobile, busy, error, onUse, onKeep }) {
+function Body({ organizationZone, deviceZone, now, isMobile, busy, error, onUse, onKeep, onClose }) {
   const org = shortZoneName(organizationZone);
   const device = shortZoneName(deviceZone);
   const title = `Parece que você está em ${device}`;
@@ -75,6 +77,7 @@ function Body({ organizationZone, deviceZone, now, isMobile, busy, error, onUse,
   );
   return (
     <>
+      {isMobile ? <button type="button" style={SR_ONLY} disabled={busy} onClick={onClose}>Fechar</button> : null}
       <div data-spec="2.5.2" aria-hidden="true" style={{ width: ICON_BOX, height: ICON_BOX, borderRadius: RADIUS.chip, background: T.blueLight, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <Clock size={ICON_SIZE} strokeWidth={1.8} color={T.blueDeep} />
       </div>
@@ -91,6 +94,16 @@ function Body({ organizationZone, deviceZone, now, isMobile, busy, error, onUse,
         {isMobile ? <>{use}{keep}</> : <>{keep}{use}</>}
       </div>
     </>
+  );
+}
+
+/** Conteúdo da folha do celular: o foco inicial é ele (como na janela do computador), nunca o "Usar": um Enter não troca o fuso. */
+function SheetContent({ children }) {
+  const ref = useRef(null);
+  // O `BottomSheet` foca o 1º controle no efeito dele, que roda depois do nosso: tomamos o foco de volta logo depois.
+  useEffect(() => { queueMicrotask(() => ref.current?.focus({ preventScroll: true })); }, []);
+  return (
+    <div ref={ref} data-spec="2.5.1" tabIndex={-1} style={{ display: "flex", flexDirection: "column", gap: SPACE[14], paddingTop: SPACE[14], position: "relative", outline: "none" }}>{children}</div>
   );
 }
 
@@ -149,6 +162,8 @@ export function TimezoneQuestion({ userId = null, organizationId = null, role = 
 
   // Troca de organização: nada em voo nem de erro da anterior sobrevive.
   const activeId = organization?.id ?? null;
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
   useEffect(() => { setBusy(false); setError(null); setToast(null); }, [activeId]);
 
   const showToast = useCallback((label, withUndo) => { toastId.current += 1; setToast({ id: toastId.current, label, withUndo }); }, []);
@@ -156,15 +171,19 @@ export function TimezoneQuestion({ userId = null, organizationId = null, role = 
   const dismiss = useCallback(() => {
     if (busy) return;
     dismissTimezoneQuestion(userId, organization?.id);
+    // Em memória também: sem armazenamento (ou sem usuário) a bandeira não grava, e a pergunta fecha do mesmo jeito.
+    setClosedFor(organization?.id ?? null);
     bump((n) => n + 1);
   }, [busy, userId, organization?.id]);
 
   const run = useCallback(async (action) => {
     if (busy) return;
+    const startedFor = activeIdRef.current;
     setBusy(true);
     setError(null);
     const result = await action();
-    if (result.kind === "stale") return; // a organização mudou no meio: o efeito de troca já limpou tudo
+    // A organização mudou no meio (inclusive durante a releitura de um 409): a resposta é da anterior e some sem rastro.
+    if (result.kind === "stale" || activeIdRef.current !== startedFor) return;
     setBusy(false);
     if (result.ok) return result;
     if (result.kind === "conflict" && result.organization?.timezone) {
@@ -194,12 +213,12 @@ export function TimezoneQuestion({ userId = null, organizationId = null, role = 
   if (!latched) return toastView;
 
   const title = `Parece que você está em ${shortZoneName(device)}`;
-  const body = <Body organizationZone={organization.timezone} deviceZone={device} now={now} isMobile={isMobile} busy={busy} error={error} onUse={onUse} onKeep={onKeep} />;
+  const body = <Body organizationZone={organization.timezone} deviceZone={device} now={now} isMobile={isMobile} busy={busy} error={error} onUse={onUse} onKeep={onKeep} onClose={dismiss} />;
   return (
     <>
       {isMobile ? (
         <BottomSheet key={organization.id} native hideHeader trapFocus writes="change" title={title} ariaLabel={title} dismissible={!busy} backdropDismissible={!busy} onClose={dismiss}>
-          <div data-spec="2.5.1" style={{ display: "flex", flexDirection: "column", gap: SPACE[14], paddingTop: SPACE[14] }}>{body}</div>
+          <SheetContent>{body}</SheetContent>
         </BottomSheet>
       ) : (
         <Desktop key={organization.id} title={title} busy={busy} onDismiss={dismiss}>{body}</Desktop>
