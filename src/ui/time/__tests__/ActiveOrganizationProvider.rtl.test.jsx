@@ -47,14 +47,11 @@ describe("F-H0 organization switch with a late answer", () => {
     expect(result.current.today).toMatchObject({ today: "2026-12-14", timezone: "America/Sao_Paulo" });
   });
 
-  it("shows nothing of A in the render right after the switch", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-12T15:00:00Z"));
-    getOrganization.mockImplementation((id) => new Promise(() => { void id; }));
+  it("shows nothing of A in the render right after the switch (the login-seeded B is still loading)", async () => {
+    getOrganization.mockImplementation(() => new Promise(() => {}));
     const props = { current: { organizationId: "org-a", initialOrganization: org("org-a") } };
     const { result, rerender } = setup(props);
-    expect(result.current.today.today).toBe("2026-12-12");
-    props.current = { organizationId: "org-b" };
+    props.current = { organizationId: "org-b", initialOrganization: org("org-b", { today: "2026-12-20" }) };
     rerender();
     expect(result.current.active.organization).toBeNull();
     expect(result.current.today).toMatchObject({ today: null, status: "loading" });
@@ -253,34 +250,55 @@ describe("F-H1 the midnight re-read always re-arms (backoff 30 s, 1 min, 2 min, 
   });
 });
 
-describe("F-H0 the login-time `today` of my-organizations is not fresh", () => {
-  it("uses the organization's zone to compute today until the first read of the new organization succeeds", async () => {
+describe("F-H0/F-H2 the login-time `today` of my-organizations is not fresh and the device never fills in", () => {
+  it("is loading with today null until the first read of the organization succeeds, even if the device clock says otherwise", async () => {
     vi.useFakeTimers(FAKE);
-    vi.setSystemTime(new Date("2026-12-13T05:00:00Z")); // 02:00 of 13/12 in São Paulo
+    vi.setSystemTime(new Date("2026-12-13T02:10:00Z")); // 23:10 of 12/12 in São Paulo, device 1 h ahead would say 13/12
     const pending = deferred();
     getOrganization.mockReturnValue(pending.promise);
-    const seed = org("org-a", { today: "2026-12-12" }); // login-time value, stale
-    const { result } = setup({ current: { organizationId: "org-a", initialOrganization: seed } });
-    expect(result.current.today).toMatchObject({ today: "2026-12-13", timezone: "America/Sao_Paulo", status: "ready" });
-    await act(async () => { pending.resolve(org("org-a", { today: "2026-12-13" })); });
-    expect(result.current.today.today).toBe("2026-12-13");
+    const { result } = setup({ current: { organizationId: "org-a", initialOrganization: org("org-a", { today: "2026-12-12" }) } });
+    expect(result.current.today).toEqual({ today: null, timezone: null, status: "loading" });
+    expect(result.current.active.organization).toBeNull();
+    vi.setSystemTime(new Date("2026-12-13T03:10:00Z")); // the device runs ahead
+    await advance(61_000);
+    expect(result.current.today.today).toBeNull();
+    await act(async () => { pending.resolve(org("org-a", { today: "2026-12-12" })); });
+    expect(result.current.today).toEqual({ today: "2026-12-12", timezone: "America/Sao_Paulo", status: "ready" });
   });
 
-  it("reads the new organization at once and, if that fails, retries with the same backoff", async () => {
+  it("retries a failing first read with the backoff and lands on the server's day", async () => {
     vi.useFakeTimers(FAKE);
     vi.setSystemTime(new Date("2026-12-13T05:00:00Z"));
     getOrganization.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(org("org-a", { today: "2026-12-13", name: "fresh" }));
     const { result } = setup({ current: { organizationId: "org-a", initialOrganization: org("org-a", { today: "2026-12-12", name: "seed" }) } });
     await advance(0);
     expect(getOrganization).toHaveBeenCalledTimes(1);
-    expect(result.current.today.today).toBe("2026-12-13"); // computed locally meanwhile, never the stale 12/12
-    expect(result.current.active.organization.name).toBe("seed");
+    expect(result.current.today).toMatchObject({ today: null, status: "loading" });
     await advance(30_000);
     expect(getOrganization).toHaveBeenCalledTimes(2);
     expect(result.current.active.organization.name).toBe("fresh");
+    expect(result.current.today.today).toBe("2026-12-13");
   });
 
-  it("switching A -> B reads B at once and never shows A's login-time day for B", async () => {
+  it("after the first read plus the 30 s / 1 min / 2 min retries all fail it is an error (never a day), and `reload` recovers", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date("2026-12-13T05:00:00Z"));
+    getOrganization.mockRejectedValue(new Error("down"));
+    const { result } = setup({ current: { organizationId: "org-a", initialOrganization: org("org-a", { today: "2026-12-12" }) } });
+    await advance(0);
+    await advance(30_000);
+    await advance(60_000);
+    expect(result.current.today).toMatchObject({ today: null, status: "loading" });
+    await advance(120_000);
+    expect(getOrganization).toHaveBeenCalledTimes(4);
+    expect(result.current.today).toMatchObject({ today: null, status: "error" });
+    expect(result.current.active.status).toBe("error");
+    getOrganization.mockResolvedValue(org("org-a", { today: "2026-12-13" }));
+    await act(async () => { await result.current.active.reload(); });
+    expect(result.current.today).toMatchObject({ today: "2026-12-13", status: "ready" });
+  });
+
+  it("switching A -> B reads B at once and shows nothing for B (not A's day, not B's login-time day) until it answers", async () => {
     vi.useFakeTimers(FAKE);
     vi.setSystemTime(new Date("2026-12-13T05:00:00Z"));
     getOrganization.mockReturnValue(new Promise(() => {}));
@@ -288,7 +306,7 @@ describe("F-H0 the login-time `today` of my-organizations is not fresh", () => {
     const { result, rerender } = setup(props);
     props.current = { organizationId: "org-b", initialOrganization: org("org-b", { timezone: "Asia/Tokyo", today: "2026-12-12" }) };
     rerender();
-    expect(result.current.today).toMatchObject({ today: "2026-12-13", timezone: "Asia/Tokyo" }); // Tokyo is 14:00 of 13/12
+    expect(result.current.today).toMatchObject({ today: null, status: "loading" });
     expect(getOrganization.mock.calls.map((call) => call[0])).toContain("org-b");
   });
 });

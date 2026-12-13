@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { getOrganization } from "../../api/organizations";
-import { useMinuteClock } from "./useMinuteClock.js";
 import { isValidTimeZone } from "./zoneId.js";
 import { todayInZone } from "./zonedFormat.js";
 
@@ -12,6 +11,8 @@ import { todayInZone } from "./zonedFormat.js";
 const MAX_TIMER_MS = 60 * 60 * 1000;
 /** Espera entre tentativas quando a releitura falha ou o servidor ainda diz o dia de ontem: 30 s, 1 min, 2 min, depois a cada 5 min. */
 const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000];
+/** Leituras seguidas que falham (a primeira e as de 30 s, 1 min e 2 min) até a organização-semente virar erro. */
+const SEED_FAILURES_BEFORE_ERROR = 4;
 const backoff = (attempt) => BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
 
 const ActiveOrganizationContext = createContext(null);
@@ -73,9 +74,15 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     } catch (error) {
       if (activeIdRef.current !== id || generationRef.current !== generation) return null;
       // Já tinha a organização: uma releitura que falha não a apaga (o `today` de antes continua o mais certo que há).
-      setState((current) => (current.organizationId === id && current.organization
-        ? { ...current, error }
-        : { organizationId: id, organization: null, status: "error", error, fresh: false }));
+      setState((current) => {
+        if (current.organizationId !== id) return current;
+        // Já leu uma vez: a releitura que falha não apaga o que há (o `today` do servidor de antes continua o mais certo).
+        if (current.fresh && current.organization) return { ...current, error };
+        // Semente do login (ou nada): continua "carregando" até esgotar as tentativas; sem semente, o erro é imediato.
+        const failures = (current.failures ?? 0) + 1;
+        const status = !current.organization || failures >= SEED_FAILURES_BEFORE_ERROR ? "error" : current.status;
+        return { ...current, organization: current.organization ?? null, status, error, failures, fresh: false };
+      });
       return null;
     }
   }, []);
@@ -141,19 +148,14 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     return () => { cancelled = true; clearTimeout(timer); };
   }, [organizationId, timezone, shownToday, fresh, errored, read]);
 
-  // O dia da organização enquanto só há a semente do login (ou o dia do servidor ficou para trás): vem do fuso dela, nunca do valor velho.
-  const clock = useMinuteClock();
+  // F-H1/F-H2: enquanto só há a semente do login, NADA dela é mostrado (nem o `today` velho, nem um dia calculado com o
+  // relógio do aparelho): "carregando" até a primeira leitura dar certo; esgotadas as tentativas, "erro" com `reload`.
   const shown = state.organizationId === organizationId ? state : (organizationId ? { ...IDLE, organizationId, status: "loading" } : IDLE);
-  const localToday = !shown.fresh && isValidTimeZone(shown.organization?.timezone) ? todayInZone(clock, shown.organization.timezone) : null;
+  const exposed = shown.fresh ? shown.organization : null;
+  const exposedStatus = shown.fresh ? shown.status : shown.status === "error" ? "error" : organizationId ? "loading" : "idle";
   const value = useMemo(
-    () => ({
-      organization: localToday && shown.organization ? { ...shown.organization, today: localToday } : shown.organization,
-      status: shown.status,
-      error: shown.error,
-      reload: read,
-      replace,
-    }),
-    [shown.organization, shown.status, shown.error, localToday, read, replace],
+    () => ({ organization: exposed, status: exposedStatus, error: shown.error, reload: read, replace }),
+    [exposed, exposedStatus, shown.error, read, replace],
   );
 
   const userValue = useMemo(() => ({ user, updateUser: onUserChange ?? (() => {}) }), [user, onUserChange]);

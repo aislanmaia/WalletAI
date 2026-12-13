@@ -102,11 +102,16 @@ describe("useUserTimezone", () => {
 });
 
 describe("useOrganizationTimezoneActions", () => {
-  const setup = () => renderHook(() => ({ actions: useOrganizationTimezoneActions(), active: useActiveOrganization() }), { wrapper: withSession({ id: "u", timezone: null }) });
+  // The login-seeded organization is "loading" until the first read; the actions need the real one.
+  const setup = async () => {
+    const hook = renderHook(() => ({ actions: useOrganizationTimezoneActions(), active: useActiveOrganization() }), { wrapper: withSession({ id: "u", timezone: null }) });
+    await waitFor(() => expect(hook.result.current.active.organization).not.toBeNull());
+    return hook;
+  };
 
   it("change: success hands the organization to the provider, so `today` is new everywhere", async () => {
     vi.mocked(updateOrganizationTimezone).mockResolvedValue(org({ timezone: "Asia/Tokyo", timezone_confirmed: true, today: "2026-12-13" }));
-    const { result } = setup();
+    const { result } = await setup();
     let outcome;
     await act(async () => { outcome = await result.current.actions.change("Asia/Tokyo"); });
     expect(updateOrganizationTimezone).toHaveBeenCalledWith("org-a", "Asia/Tokyo");
@@ -118,7 +123,7 @@ describe("useOrganizationTimezoneActions", () => {
     vi.mocked(updateOrganizationTimezone)
       .mockResolvedValueOnce(org({ timezone: "Asia/Tokyo", today: "2026-12-13" }))
       .mockResolvedValueOnce(org({ timezone: "America/Sao_Paulo", today: "2026-12-12" }));
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => { await result.current.actions.change("Asia/Tokyo"); });
     await act(async () => { await result.current.actions.undoLastChange(); });
     expect(updateOrganizationTimezone).toHaveBeenLastCalledWith("org-a", "America/Sao_Paulo");
@@ -126,7 +131,7 @@ describe("useOrganizationTimezoneActions", () => {
   });
 
   it("undo with nothing to undo does not call the API", async () => {
-    const { result } = setup();
+    const { result } = await setup();
     let outcome;
     await act(async () => { outcome = await result.current.actions.undoLastChange(); });
     expect(outcome).toMatchObject({ ok: false, kind: "nothing-to-undo" });
@@ -135,7 +140,7 @@ describe("useOrganizationTimezoneActions", () => {
 
   it("confirm: success replaces; 409 re-reads the organization and returns a typed `conflict` with the fresh one", async () => {
     vi.mocked(confirmOrganizationTimezone).mockRejectedValue(httpError(409));
-    const { result } = setup();
+    const { result } = await setup();
     vi.mocked(getOrganization).mockResolvedValue(org({ timezone: "America/New_York", timezone_confirmed: true }));
     let outcome;
     await act(async () => { outcome = await result.current.actions.confirm("America/Sao_Paulo"); });
@@ -146,7 +151,7 @@ describe("useOrganizationTimezoneActions", () => {
   });
 
   it("maps 403, 422 and network failures to typed results and never throws", async () => {
-    const { result } = setup();
+    const { result } = await setup();
     for (const [failure, kind] of [[httpError(403), "forbidden"], [httpError(422), "invalid"], [httpError(500), "unavailable"], [new Error("Network Error"), "unavailable"]]) {
       vi.mocked(updateOrganizationTimezone).mockRejectedValueOnce(failure);
       let outcome;
@@ -166,6 +171,7 @@ describe("useOrganizationTimezoneActions", () => {
       return <ActiveOrganizationProvider organizationId={id} initialOrganization={id === "org-a" ? org() : null}>{children}</ActiveOrganizationProvider>;
     }
     const { result } = renderHook(() => ({ actions: useOrganizationTimezoneActions(), active: useActiveOrganization() }), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.active.organization).not.toBeNull());
     let pending;
     act(() => { pending = result.current.actions.change("Asia/Tokyo"); });
     vi.mocked(getOrganization).mockResolvedValue(org({ id: "org-b", today: "2026-12-20" }));
@@ -184,6 +190,7 @@ describe("useOrganizationTimezoneActions", () => {
       return <ActiveOrganizationProvider organizationId={id} initialOrganization={id === "org-a" ? org() : null}>{children}</ActiveOrganizationProvider>;
     }
     const { result } = renderHook(() => ({ actions: useOrganizationTimezoneActions(), active: useActiveOrganization() }), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.active.organization).not.toBeNull());
     let pending;
     act(() => { pending = result.current.actions.confirm("America/Sao_Paulo"); });
     vi.mocked(getOrganization).mockResolvedValue(org({ id: "org-b", name: "B", today: "2026-12-20" }));
@@ -206,6 +213,7 @@ describe("useOrganizationTimezoneActions", () => {
       return <ActiveOrganizationProvider organizationId={id} initialOrganization={id === "org-a" ? org() : null}>{children}</ActiveOrganizationProvider>;
     }
     const { result } = renderHook(() => ({ actions: useOrganizationTimezoneActions(), active: useActiveOrganization() }), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.active.organization).not.toBeNull());
     let pending;
     act(() => { pending = result.current.actions.change("Asia/Tokyo"); });
     vi.mocked(getOrganization).mockResolvedValue(org({ id: "org-b" }));
