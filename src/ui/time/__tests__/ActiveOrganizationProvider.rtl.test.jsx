@@ -43,6 +43,8 @@ describe("F-H0 organization switch with a late answer", () => {
   });
 
   it("shows nothing of A in the render right after the switch", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T15:00:00Z"));
     getOrganization.mockImplementation((id) => new Promise(() => { void id; }));
     const props = { current: { organizationId: "org-a", initialOrganization: org("org-a") } };
     const { result, rerender } = setup(props);
@@ -164,5 +166,124 @@ describe("replace (PATCH / confirm / Desfazer hand the answer over)", () => {
     act(() => { accepted = result.current.active.replace(org("org-b", { today: "2030-01-01" })); });
     expect(accepted).toBe(false);
     expect(result.current.today.today).toBe("2026-12-12");
+  });
+});
+
+const FAKE = { toFake: ["setTimeout", "clearTimeout", "Date"] };
+const SP_2359 = "2026-12-13T02:59:30Z"; // 23:59:30 of 12/12 in São Paulo
+const advance = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+describe("F-H1 the midnight re-read always re-arms (backoff 30 s, 1 min, 2 min, then 5 min)", () => {
+  it("(a) a failing read after midnight is retried and lands on 13/12", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date(SP_2359));
+    getOrganization
+      .mockResolvedValueOnce(org("org-a", { today: "2026-12-12" }))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(org("org-a", { today: "2026-12-13" }));
+    const { result } = setup({ current: { organizationId: "org-a" } });
+    await advance(0);
+    await advance(31_000); // 00:00:01, the read fails
+    expect(getOrganization).toHaveBeenCalledTimes(2);
+    expect(result.current.today.today).toBe("2026-12-12");
+    await advance(30_000); // first retry
+    expect(getOrganization).toHaveBeenCalledTimes(3);
+    expect(result.current.today.today).toBe("2026-12-13");
+  });
+
+  it("(b) a server that still answers 12/12 once is retried and lands on 13/12", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date(SP_2359));
+    getOrganization
+      .mockResolvedValueOnce(org("org-a", { today: "2026-12-12" }))
+      .mockResolvedValueOnce(org("org-a", { today: "2026-12-12" }))
+      .mockResolvedValue(org("org-a", { today: "2026-12-13" }));
+    const { result } = setup({ current: { organizationId: "org-a" } });
+    await advance(0);
+    await advance(31_000);
+    expect(getOrganization).toHaveBeenCalledTimes(2);
+    expect(result.current.today.today).toBe("2026-12-12");
+    await advance(30_000);
+    expect(result.current.today.today).toBe("2026-12-13");
+  });
+
+  it("backs off 30 s, 1 min, 2 min, then every 5 min until today advances", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date(SP_2359));
+    getOrganization.mockResolvedValueOnce(org("org-a", { today: "2026-12-12" })).mockRejectedValue(new Error("down"));
+    setup({ current: { organizationId: "org-a" } });
+    await advance(0);
+    await advance(31_000);
+    const calls = () => getOrganization.mock.calls.length;
+    expect(calls()).toBe(2);
+    await advance(29_000); expect(calls()).toBe(2);
+    await advance(1_000); expect(calls()).toBe(3); // +30 s
+    await advance(59_000); expect(calls()).toBe(3);
+    await advance(1_000); expect(calls()).toBe(4); // +1 min
+    await advance(119_000); expect(calls()).toBe(4);
+    await advance(1_000); expect(calls()).toBe(5); // +2 min
+    await advance(299_000); expect(calls()).toBe(5);
+    await advance(1_000); expect(calls()).toBe(6); // +5 min
+    await advance(300_000); expect(calls()).toBe(7); // and again +5 min
+  });
+
+  it("leaves no timer behind on unmount and on organization switch", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date(SP_2359));
+    getOrganization.mockImplementation((id) => Promise.resolve(org(id, { today: "2026-12-12" })));
+    const props = { current: { organizationId: "org-a" } };
+    const { rerender, unmount } = setup(props);
+    await advance(0);
+    props.current = { organizationId: "org-b" };
+    rerender();
+    await advance(0);
+    await advance(31_000); // org-b re-reads (server still says 12/12) and backs off
+    const idsBefore = getOrganization.mock.calls.map((call) => call[0]);
+    expect(idsBefore.filter((id) => id === "org-a")).toHaveLength(1); // org-a never read again after the switch
+    unmount();
+    const callsAtUnmount = getOrganization.mock.calls.length;
+    await advance(20 * 60_000);
+    expect(getOrganization.mock.calls.length).toBe(callsAtUnmount);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("F-H0 the login-time `today` of my-organizations is not fresh", () => {
+  it("uses the organization's zone to compute today until the first read of the new organization succeeds", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date("2026-12-13T05:00:00Z")); // 02:00 of 13/12 in São Paulo
+    const pending = deferred();
+    getOrganization.mockReturnValue(pending.promise);
+    const seed = org("org-a", { today: "2026-12-12" }); // login-time value, stale
+    const { result } = setup({ current: { organizationId: "org-a", initialOrganization: seed } });
+    expect(result.current.today).toMatchObject({ today: "2026-12-13", timezone: "America/Sao_Paulo", status: "ready" });
+    await act(async () => { pending.resolve(org("org-a", { today: "2026-12-13" })); });
+    expect(result.current.today.today).toBe("2026-12-13");
+  });
+
+  it("reads the new organization at once and, if that fails, retries with the same backoff", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date("2026-12-13T05:00:00Z"));
+    getOrganization.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(org("org-a", { today: "2026-12-13", name: "fresh" }));
+    const { result } = setup({ current: { organizationId: "org-a", initialOrganization: org("org-a", { today: "2026-12-12", name: "seed" }) } });
+    await advance(0);
+    expect(getOrganization).toHaveBeenCalledTimes(1);
+    expect(result.current.today.today).toBe("2026-12-13"); // computed locally meanwhile, never the stale 12/12
+    expect(result.current.active.organization.name).toBe("seed");
+    await advance(30_000);
+    expect(getOrganization).toHaveBeenCalledTimes(2);
+    expect(result.current.active.organization.name).toBe("fresh");
+  });
+
+  it("switching A -> B reads B at once and never shows A's login-time day for B", async () => {
+    vi.useFakeTimers(FAKE);
+    vi.setSystemTime(new Date("2026-12-13T05:00:00Z"));
+    getOrganization.mockReturnValue(new Promise(() => {}));
+    const props = { current: { organizationId: "org-a", initialOrganization: org("org-a") } };
+    const { result, rerender } = setup(props);
+    props.current = { organizationId: "org-b", initialOrganization: org("org-b", { timezone: "Asia/Tokyo", today: "2026-12-12" }) };
+    rerender();
+    expect(result.current.today).toMatchObject({ today: "2026-12-13", timezone: "Asia/Tokyo" }); // Tokyo is 14:00 of 13/12
+    expect(getOrganization.mock.calls.map((call) => call[0])).toContain("org-b");
   });
 });

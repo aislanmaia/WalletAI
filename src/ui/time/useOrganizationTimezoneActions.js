@@ -15,7 +15,7 @@ export function classifyTimezoneError(error) {
 /**
  * As ações de fuso da organização (F-C4, F-Q2). Cada sucesso entrega a `OrganizationResponse` ao provedor (`replace`);
  * um 409 relê a organização. Resultado: `{ok:true, organization}` ou `{ok:false, kind, organization?}` (`kind` de
- * `classifyTimezoneError`; em `conflict`, `organization` é a relida). Nada lança.
+ * `classifyTimezoneError`, ou `stale` = a organização ativa mudou no meio: descarte, sem aviso; em `conflict`, `organization` é a relida). Nada lança.
  */
 export function useOrganizationTimezoneActions() {
   const { organization, replace, reload } = useActiveOrganization();
@@ -28,12 +28,16 @@ export function useOrganizationTimezoneActions() {
     const { organization: before } = latest.current;
     if (!before?.id) return { ok: false, kind: "unavailable" };
     const orgId = before.id;
+    // A organização ativa mudou enquanto o pedido voava: a resposta (sucesso, 409 ou erro) é de outra organização e some sem rastro.
+    const isStale = () => latest.current.organization?.id !== orgId;
     try {
       const updated = await call(orgId);
+      if (isStale()) return { ok: false, kind: "stale" };
       latest.current.replace(updated);
       if (remember) lastChange.current = { organizationId: orgId, timezone: before.timezone };
       return { ok: true, organization: updated };
     } catch (error) {
+      if (isStale()) return { ok: false, kind: "stale" };
       const kind = classifyTimezoneError(error);
       if (kind === "conflict") {
         const fresh = await latest.current.reload();

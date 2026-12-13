@@ -173,4 +173,46 @@ describe("useOrganizationTimezoneActions", () => {
     await act(async () => { finish(org({ timezone: "Asia/Tokyo", today: "2026-12-13" })); await pending; });
     expect(result.current.active.organization).toMatchObject({ id: "org-b", timezone: "America/Sao_Paulo" });
   });
+
+  it("a 409 that arrives after the active organization changed is discarded: no re-read, no state change, a `stale` result", async () => {
+    let fail;
+    vi.mocked(confirmOrganizationTimezone).mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+    vi.mocked(getOrganization).mockResolvedValue(org());
+    function Wrapper({ children }) {
+      const [id, setId] = useState("org-a");
+      globalThis.__switch = setId;
+      return <ActiveOrganizationProvider organizationId={id} initialOrganization={id === "org-a" ? org() : null}>{children}</ActiveOrganizationProvider>;
+    }
+    const { result } = renderHook(() => ({ actions: useOrganizationTimezoneActions(), active: useActiveOrganization() }), { wrapper: Wrapper });
+    let pending;
+    act(() => { pending = result.current.actions.confirm("America/Sao_Paulo"); });
+    vi.mocked(getOrganization).mockResolvedValue(org({ id: "org-b", name: "B", today: "2026-12-20" }));
+    await act(async () => { globalThis.__switch("org-b"); });
+    const readsBefore = vi.mocked(getOrganization).mock.calls.length;
+    let outcome;
+    await act(async () => { fail(httpError(409)); outcome = await pending; });
+    expect(outcome).toEqual({ ok: false, kind: "stale" });
+    expect(vi.mocked(getOrganization).mock.calls.length).toBe(readsBefore);
+    expect(result.current.active.organization).toMatchObject({ id: "org-b" });
+  });
+
+  it("a success that arrives after the switch is not remembered for Desfazer", async () => {
+    let finish;
+    vi.mocked(updateOrganizationTimezone).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    vi.mocked(getOrganization).mockResolvedValue(org());
+    function Wrapper({ children }) {
+      const [id, setId] = useState("org-a");
+      globalThis.__switch = setId;
+      return <ActiveOrganizationProvider organizationId={id} initialOrganization={id === "org-a" ? org() : null}>{children}</ActiveOrganizationProvider>;
+    }
+    const { result } = renderHook(() => ({ actions: useOrganizationTimezoneActions(), active: useActiveOrganization() }), { wrapper: Wrapper });
+    let pending;
+    act(() => { pending = result.current.actions.change("Asia/Tokyo"); });
+    vi.mocked(getOrganization).mockResolvedValue(org({ id: "org-b" }));
+    await act(async () => { globalThis.__switch("org-b"); });
+    await act(async () => { finish(org({ timezone: "Asia/Tokyo" })); await pending; });
+    let undo;
+    await act(async () => { undo = await result.current.actions.undoLastChange(); });
+    expect(undo).toMatchObject({ ok: false, kind: "nothing-to-undo" });
+  });
 });

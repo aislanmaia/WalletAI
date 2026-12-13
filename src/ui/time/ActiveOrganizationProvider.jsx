@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { getOrganization } from "../../api/organizations";
+import { useMinuteClock } from "./useMinuteClock.js";
 import { isValidTimeZone } from "./zoneId.js";
 import { todayInZone } from "./zonedFormat.js";
 
@@ -9,11 +10,14 @@ import { todayInZone } from "./zonedFormat.js";
 // (que entregam a resposta por `replace`) e de um 409. Resposta de pedido feito para outra organização é descartada.
 
 const MAX_TIMER_MS = 60 * 60 * 1000;
+/** Espera entre tentativas quando a releitura falha ou o servidor ainda diz o dia de ontem: 30 s, 1 min, 2 min, depois a cada 5 min. */
+const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000];
+const backoff = (attempt) => BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
 
 const ActiveOrganizationContext = createContext(null);
 const SessionUserContext = createContext({ user: null, updateUser: () => {} });
 
-const IDLE = { organizationId: null, organization: null, status: "idle", error: null };
+const IDLE = { organizationId: null, organization: null, status: "idle", error: null, fresh: false };
 
 function isOrganizationFor(organization, organizationId) {
   return Boolean(organization) && organization.id === organizationId;
@@ -35,7 +39,7 @@ function msUntilNextMidnight(timeZone, now) {
  */
 export function ActiveOrganizationProvider({ organizationId = null, initialOrganization = null, user = null, onUserChange = null, children }) {
   const [state, setState] = useState(() => (organizationId
-    ? { organizationId, organization: isOrganizationFor(initialOrganization, organizationId) ? initialOrganization : null, status: isOrganizationFor(initialOrganization, organizationId) ? "ready" : "loading", error: null }
+    ? { organizationId, organization: isOrganizationFor(initialOrganization, organizationId) ? initialOrganization : null, status: isOrganizationFor(initialOrganization, organizationId) ? "ready" : "loading", error: null, fresh: false }
     : IDLE));
 
   // Quem manda é a organização que está ativa AGORA; toda resposta confere com ela antes de entrar.
@@ -53,7 +57,7 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     generationRef.current += 1;
     const seeded = organizationId && isOrganizationFor(initialOrganization, organizationId);
     setState(organizationId
-      ? { organizationId, organization: seeded ? initialOrganization : null, status: seeded ? "ready" : "loading", error: null }
+      ? { organizationId, organization: seeded ? initialOrganization : null, status: seeded ? "ready" : "loading", error: null, fresh: false }
       : IDLE);
   }
 
@@ -64,14 +68,14 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     try {
       const organization = await getOrganization(id);
       if (activeIdRef.current !== id || generationRef.current !== generation || !isOrganizationFor(organization, id)) return null;
-      setState({ organizationId: id, organization, status: "ready", error: null });
+      setState({ organizationId: id, organization, status: "ready", error: null, fresh: true });
       return organization;
     } catch (error) {
       if (activeIdRef.current !== id || generationRef.current !== generation) return null;
       // Já tinha a organização: uma releitura que falha não a apaga (o `today` de antes continua o mais certo que há).
       setState((current) => (current.organizationId === id && current.organization
         ? { ...current, error }
-        : { organizationId: id, organization: null, status: "error", error }));
+        : { organizationId: id, organization: null, status: "error", error, fresh: false }));
       return null;
     }
   }, []);
@@ -80,7 +84,7 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     const id = activeIdRef.current;
     if (!id || !isOrganizationFor(organization, id)) return false;
     generationRef.current += 1;
-    setState({ organizationId: id, organization, status: "ready", error: null });
+    setState({ organizationId: id, organization, status: "ready", error: null, fresh: true });
     return true;
   }, []);
 
@@ -102,27 +106,54 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     };
   }, [organizationId, read]);
 
-  // Meia-noite do fuso da organização (molde de `useToday`): a cada passo confere se o dia virou; se virou, relê.
+  // Releitura que sempre se rearma: na meia-noite do fuso da organização, enquanto o dia que o servidor deu for mais
+  // velho que o dia local da organização, enquanto a organização ainda é a do login (semente) e depois de um erro.
+  // Cada tentativa que falha, ou que não adianta o dia, espera mais (30 s, 1 min, 2 min, depois 5 min).
   const timezone = state.organizationId === organizationId ? state.organization?.timezone ?? null : null;
   const shownToday = state.organizationId === organizationId ? state.organization?.today ?? null : null;
+  const fresh = state.organizationId === organizationId && state.fresh;
+  const errored = state.organizationId === organizationId && state.status === "error";
   useEffect(() => {
-    if (!organizationId || !isValidTimeZone(timezone)) return undefined;
+    if (!organizationId) return undefined;
+    const zoneKnown = isValidTimeZone(timezone);
+    const staleToday = () => zoneKnown && todayInZone(new Date(), timezone) !== shownToday;
+    const needsRead = () => errored || !fresh || staleToday();
     let timer;
-    const arm = () => {
-      timer = setTimeout(() => {
-        const now = new Date();
-        if (todayInZone(now, timezone) !== shownToday) void read();
-        else arm();
-      }, Math.min(MAX_TIMER_MS, Math.max(1000, msUntilNextMidnight(timezone, new Date()))));
-    };
-    arm();
-    return () => clearTimeout(timer);
-  }, [organizationId, timezone, shownToday, read]);
+    let cancelled = false;
+    let attempt = 0;
+    const arm = (delay) => { timer = setTimeout(tick, delay); };
+    async function tick() {
+      if (cancelled) return;
+      if (!needsRead()) {
+        // Acordou por causa do teto de uma hora, ou antes da meia-noite: nada a ler, dorme até a próxima.
+        arm(zoneKnown ? Math.min(MAX_TIMER_MS, Math.max(1000, msUntilNextMidnight(timezone, new Date()))) : MAX_TIMER_MS);
+        return;
+      }
+      await read();
+      if (cancelled) return;
+      // Se a leitura resolveu, o estado muda e este efeito recomeça (este timer é limpo); senão tenta de novo, mais devagar.
+      arm(backoff(attempt));
+      attempt += 1;
+    }
+    if (!fresh || errored) arm(backoff(0)); // a leitura de agora é a do efeito de entrada; a próxima, se falhar, é a da escada
+    else if (staleToday()) arm(0);
+    else arm(zoneKnown ? Math.min(MAX_TIMER_MS, Math.max(1000, msUntilNextMidnight(timezone, new Date()))) : MAX_TIMER_MS);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [organizationId, timezone, shownToday, fresh, errored, read]);
 
+  // O dia da organização enquanto só há a semente do login (ou o dia do servidor ficou para trás): vem do fuso dela, nunca do valor velho.
+  const clock = useMinuteClock();
   const shown = state.organizationId === organizationId ? state : (organizationId ? { ...IDLE, organizationId, status: "loading" } : IDLE);
+  const localToday = !shown.fresh && isValidTimeZone(shown.organization?.timezone) ? todayInZone(clock, shown.organization.timezone) : null;
   const value = useMemo(
-    () => ({ organization: shown.organization, status: shown.status, error: shown.error, reload: read, replace }),
-    [shown.organization, shown.status, shown.error, read, replace],
+    () => ({
+      organization: localToday && shown.organization ? { ...shown.organization, today: localToday } : shown.organization,
+      status: shown.status,
+      error: shown.error,
+      reload: read,
+      replace,
+    }),
+    [shown.organization, shown.status, shown.error, localToday, read, replace],
   );
 
   const userValue = useMemo(() => ({ user, updateUser: onUserChange ?? (() => {}) }), [user, onUserChange]);
