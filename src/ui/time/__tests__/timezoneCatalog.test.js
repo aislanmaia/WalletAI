@@ -117,9 +117,19 @@ describe("F-S9 support text", () => {
   });
 });
 
-describe("F-Z5 aliases in the platform list", () => {
-  it("does not offer a zone that is equivalent to a catalog zone as 'Outros fusos'", () => {
-    // Reykjavik is UTC+0 all year, like the catalog's UTC.
-    expect(ids(groupTimezones({ deviceZone: null, selectedZone: "UTC", query: "reykjavik", now: NOW }))).not.toContain("Atlantic/Reykjavik");
+describe("aliases in the platform list (orchestrator: only canonical aliases are hidden)", () => {
+  it("still finds a distinct named zone whose offsets equal a catalog zone (Reykjavik is UTC+0 like UTC)", () => {
+    const groups = groupTimezones({ deviceZone: null, selectedZone: "UTC", query: "reykjavik", now: NOW });
+    expect(groupOf(groups, "Outros fusos").zones.map((zone) => zone.id)).toEqual(["Atlantic/Reykjavik"]);
+  });
+  it("hides an alias of a catalog zone (same canonical id)", () => {
+    expect(ids(groupTimezones({ deviceZone: null, selectedZone: "UTC", query: "calcutta", now: NOW }))).not.toContain("Asia/Calcutta");
+    expect(ids(groupTimezones({ deviceZone: null, selectedZone: "UTC", query: "buenos aires", now: NOW }))).toEqual(["America/Argentina/Buenos_Aires"]);
+  });
+  it("a device zone that is an alias of its catalog entry shows once, in 'Do seu aparelho'", () => {
+    const groups = groupTimezones({ deviceZone: "Asia/Calcutta", selectedZone: "UTC", query: "", now: NOW });
+    expect(groups[0]).toMatchObject({ label: DEVICE_GROUP_LABEL });
+    expect(groups[0].zones[0].id).toBe("Asia/Kolkata");
+    expect(ids(groups).filter((id) => id === "Asia/Kolkata")).toHaveLength(1);
   });
 });

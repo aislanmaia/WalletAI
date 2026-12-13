@@ -1,7 +1,6 @@
 // Catálogo curado de fusos, grupos do seletor, busca e texto de apoio (SPEC-telas §3.2, F-Z1 … F-Z8, F-S9).
 // O seletor só devolve ids IANA (F-Z8): nunca `-03:00` nem `BRT`.
-import { areEquivalentZones } from "./timezoneEquivalence.js";
-import { isValidTimeZone as isValid } from "./zoneId.js";
+import { canonicalZone, isValidTimeZone as isValid } from "./zoneId.js";
 
 export const REGION_KEYS = Object.freeze({
   south: "América do Sul",
@@ -115,6 +114,12 @@ export const TIMEZONE_CATALOG = Object.freeze([
 ]);
 
 const CATALOG_BY_ID = new Map(TIMEZONE_CATALOG.map((zone) => [zone.id, zone]));
+const CATALOG_BY_CANONICAL = new Map(TIMEZONE_CATALOG.map((zone) => [canonicalZone(zone.id), zone]));
+
+/** A entrada do catálogo deste id: o próprio id ou um alias do mesmo fuso canônico (não por deslocamento igual). */
+function catalogEntryFor(id) {
+  return CATALOG_BY_ID.get(id) ?? CATALOG_BY_CANONICAL.get(canonicalZone(id)) ?? null;
+}
 
 /** F-F8 sem depender do catálogo inteiro: nome do que não é do catálogo. */
 function fallbackShort(id) {
@@ -163,10 +168,11 @@ function supportedZones() {
  *  - F-Z6: busca sem acento; grupo vazio some; com >= 2 letras entra "Outros fusos" (sem duplicar o catálogo).
  * Retorna `[{key, label, zones: [{id, short, label, country}]}]`.
  */
-export function groupTimezones({ deviceZone = null, selectedZone = null, query = "", now = Date.now() } = {}) {
+export function groupTimezones({ deviceZone = null, selectedZone = null, query = "" } = {}) {
   const needle = normalizeSearch(query);
   const device = isValid(deviceZone) ? deviceZone : null;
   const groups = [];
+  const deviceEntry = device ? catalogEntryFor(device) : null;
 
   const selectedOutside = selectedZone && selectedZone !== device && !CATALOG_BY_ID.has(selectedZone) && isValid(selectedZone) ? selectedZone : null;
   if (selectedOutside) {
@@ -175,13 +181,13 @@ export function groupTimezones({ deviceZone = null, selectedZone = null, query =
   }
 
   if (device) {
-    const zone = CATALOG_BY_ID.get(device) ?? uncataloged(device);
+    const zone = deviceEntry ?? uncataloged(device);
     if (matches(zone, needle)) groups.push({ key: "device", label: DEVICE_GROUP_LABEL, zones: [zone] });
   }
 
   for (const region of REGION_ORDER.slice(1)) {
     const zones = TIMEZONE_CATALOG
-      .filter((zone) => zone.region === region && zone.id !== device && matches(zone, needle))
+      .filter((zone) => zone.region === region && zone.id !== (deviceEntry?.id ?? device) && matches(zone, needle))
       .sort((a, b) => a.rank - b.rank);
     if (zones.length) groups.push({ key: region, label: region, zones });
   }
@@ -192,11 +198,9 @@ export function groupTimezones({ deviceZone = null, selectedZone = null, query =
     const others = TIMEZONE_CATALOG.filter((zone) => zone.region === OTHER_GROUP_LABEL && !seen.has(zone.id) && zone.id !== device && matches(zone, needle));
     if (needle.length >= 2) {
       for (const id of supportedZones()) {
-        if (CATALOG_BY_ID.has(id) || seen.has(id) || id === device || id === selectedOutside) continue;
+        if (catalogEntryFor(id) || seen.has(id) || id === device || id === selectedOutside) continue;
         const zone = uncataloged(id);
         if (!matches(zone, needle)) continue;
-        // Alias de um fuso do catálogo (mesmo deslocamento o ano todo): não duplica.
-        if (TIMEZONE_CATALOG.some((known) => areEquivalentZones(id, known.id, now))) continue;
         others.push(zone);
       }
     }

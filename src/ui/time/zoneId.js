@@ -11,3 +11,9 @@ export function isValidTimeZone(id) {
     return false;
   }
 }
+
+/** O id canônico que o Intl resolve (aliases do mesmo fuso dão o mesmo valor; ex.: America/Buenos_Aires e America/Argentina/Buenos_Aires). */
+export function canonicalZone(id) {
+  if (!isValidTimeZone(id)) return null;
+  return new Intl.DateTimeFormat("en", { timeZone: id }).resolvedOptions().timeZone;
+}
