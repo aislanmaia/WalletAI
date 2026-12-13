@@ -236,3 +236,31 @@ describe("<BottomSheet panel> title placement", () => {
     expect(h.parentElement.style.textAlign).toBe("");
   });
 });
+
+describe("<BottomSheet hideHeader> (the one-time timezone question has no header row)", () => {
+  it("by default the native header (title and Fechar) is drawn", () => {
+    setup();
+    expect(screen.getByRole("heading", { name: "Período" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fechar" })).toBeTruthy();
+  });
+
+  it("with hideHeader there is no title row and no Fechar, but the handle stays and the sheet keeps its name", () => {
+    setup({ hideHeader: true });
+    expect(screen.queryByRole("heading", { name: "Período" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    expect(screen.getByTestId("t-handle")).toBeTruthy();
+    expect(screen.getByRole("dialog").getAttribute("aria-label")).toBe("Período");
+  });
+
+  it("with hideHeader Esc and the scrim still close (after the exit animation)", () => {
+    const first = setup({ hideHeader: true });
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(first.onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    const second = setup({ hideHeader: true });
+    fireEvent.click(second.backdrop);
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(second.onClose).toHaveBeenCalledTimes(1);
+  });
+});

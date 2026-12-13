@@ -7,6 +7,7 @@ import { PasskeyOfferSheet } from "./PasskeyOfferSheet.jsx";
 import { usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
 import { getOfferCopy } from "./passkeyOfferCopy.js";
 import { PASSKEY_OFFER_EVENT } from "./passkeyEvents.js";
+import { publishPasskeyOfferOpen } from "./passkeyOfferOpenState.js";
 import { hasPlatformAuthenticator, isPasskeyCancel, readPasskeyEnvironment } from "./passkeyPlatform.js";
 
 const ROUTE_RECHECK_MS = 500;
@@ -26,20 +27,6 @@ function offerErrorMessage(error) {
   if (isTooManyAttempts(error)) return TOO_MANY_ATTEMPTS;
   if (isApiError(error) && error.response.status < 500) return describeRegisterError(error) || NETWORK_ERROR;
   return NETWORK_ERROR;
-}
-
-// Leitura/assinatura de "o convite está aberto" para quem precisa esperar a vez dele (a pergunta única do fuso).
-let offerOpen = false;
-const offerListeners = new Set();
-export const isPasskeyOfferOpen = () => offerOpen;
-export function subscribePasskeyOffer(listener) {
-  offerListeners.add(listener);
-  return () => { offerListeners.delete(listener); };
-}
-function publishOfferOpen(open) {
-  if (offerOpen === open) return;
-  offerOpen = open;
-  offerListeners.forEach((listener) => listener());
 }
 
 const isWide = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(WIDE_QUERY).matches;
@@ -126,8 +113,8 @@ export function PasskeyOffer() {
   }, [userId, abortInFlight]);
 
   useEffect(() => {
-    publishOfferOpen(Boolean(userId));
-    return () => publishOfferOpen(false);
+    publishPasskeyOfferOpen(Boolean(userId));
+    return () => publishPasskeyOfferOpen(false);
   }, [userId]);
 
   const busy = phase === "activating";

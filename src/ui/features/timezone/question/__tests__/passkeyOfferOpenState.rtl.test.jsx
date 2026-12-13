@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../../passkeys/passkeyPlatform.js", async (orig) => ({ ...(await orig()), hasPlatformAuthenticator: vi.fn().mockResolvedValue(true) }));
 
 import { markSessionEnded, markSessionReady } from "../../../../../pwa/sessionSignal.js";
-import * as offerModule from "../../../passkeys/PasskeyOffer.jsx";
+import * as offerModule from "../../../passkeys/passkeyOfferOpenState.js";
+import { PasskeyOffer } from "../../../passkeys/PasskeyOffer.jsx";
 import { PASSKEY_OFFER_EVENT } from "../../../passkeys/passkeyEvents.js";
 
-const { PasskeyOffer } = offerModule;
 const open = () => offerModule.isPasskeyOfferOpen?.();
 const openOffer = () => act(async () => {
   markSessionReady("u1");

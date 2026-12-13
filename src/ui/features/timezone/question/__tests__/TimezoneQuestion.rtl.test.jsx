@@ -156,7 +156,7 @@ describe("TimezoneQuestion precedence (F-Q1, orchestrator reading)", () => {
   });
 
   it("waits while the passkey offer is open", async () => {
-    const offer = await import("../../../passkeys/PasskeyOffer.jsx");
+    const offer = { ...(await import("../../../passkeys/PasskeyOffer.jsx")), ...(await import("../../../passkeys/passkeyOfferOpenState.js")) };
     const { markSessionReady, markSessionEnded } = await import("../../../../../pwa/sessionSignal.js");
     const { PASSKEY_OFFER_EVENT } = await import("../../../passkeys/passkeyEvents.js");
     const platform = await import("../../../passkeys/passkeyPlatform.js");
@@ -193,6 +193,47 @@ describe("TimezoneQuestion actions (F-Q2, F-C4, §5)", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Usar Nova York" })); });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Desfazer" })); });
     expect(updateOrganizationTimezone).toHaveBeenLastCalledWith("org-1", SP);
+  });
+
+  const useThenUndo = async () => {
+    await show({});
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Usar Nova York" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Desfazer" })); });
+  };
+  it("while the undo is in flight the toast says 'Desfazendo…' and is not clickable", async () => {
+    let finish;
+    vi.mocked(updateOrganizationTimezone).mockResolvedValueOnce(org({ timezone: NY, timezone_confirmed: true }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve(org({ timezone: SP, timezone_confirmed: true })); }));
+    await useThenUndo();
+    expect(screen.getByRole("status").textContent).toContain("Desfazendo…");
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+    await act(async () => { finish(); });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+  it("a failed undo shows the copy with 'Desfazer' still available", async () => {
+    vi.mocked(updateOrganizationTimezone).mockResolvedValueOnce(org({ timezone: NY, timezone_confirmed: true })).mockRejectedValueOnce(new Error("down"));
+    await useThenUndo();
+    const toast = screen.getByRole("status");
+    expect(toast.textContent).toContain("Não foi possível desfazer. Tente de novo.");
+    expect(within(toast).getByRole("button", { name: "Desfazer" })).toBeTruthy();
+  });
+  it("an undo refused with 403 shows the 403 copy, still with 'Desfazer'", async () => {
+    vi.mocked(updateOrganizationTimezone).mockResolvedValueOnce(org({ timezone: NY, timezone_confirmed: true })).mockRejectedValueOnce(httpError(403));
+    await useThenUndo();
+    const toast = screen.getByRole("status");
+    expect(toast.textContent).toContain("Só a dona da organização pode trocar o fuso.");
+    expect(within(toast).getByRole("button", { name: "Desfazer" })).toBeTruthy();
+  });
+
+  it("the title keeps the board's letter-spacing (-0.01em) so it fits one line at 390", async () => {
+    await show({});
+    expect(screen.getByRole("heading", { name: TITLE }).style.letterSpacing).toBe("-0.01em");
+  });
+
+  it("the phone sheet has no header row (no Fechar button, no empty heading)", async () => {
+    await show({ isMobile: true });
+    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
   });
 
   it("'Manter' confirms the organization's CURRENT zone, closes, shows no undo toast", async () => {
@@ -271,11 +312,11 @@ describe("TimezoneQuestion dismissal (F-Q3, §6)", () => {
     expect(window.localStorage.getItem(flagKey)).toBe("1");
   });
 
-  it("phone: the sheet's close control and its backdrop write the flag and send nothing", async () => {
+  it.each([["Esc", () => fireEvent.keyDown(document, { key: "Escape" })], ["scrim", () => fireEvent.click(screen.getByTestId("bottom-sheet-backdrop"))]])("phone: %s closes the sheet, writes the flag and sends nothing", async (_n, close) => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(NOW);
     await show({ isMobile: true });
-    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    close();
     await act(async () => { await vi.advanceTimersByTimeAsync(500); });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.localStorage.getItem(flagKey)).toBe("1");

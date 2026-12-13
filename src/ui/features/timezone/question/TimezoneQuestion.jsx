@@ -12,7 +12,7 @@ import { formatDayMonth, formatHour, formatWeekday, shortZoneName } from "../../
 import { RADIUS, SIZE, SPACE, T } from "../../../tokens.js";
 import { G, TYPE } from "../../../typography.js";
 import { UndoToast } from "../../transactions/UndoToast.jsx";
-import { isPasskeyOfferOpen, subscribePasskeyOffer } from "../../passkeys/PasskeyOffer.jsx";
+import { isPasskeyOfferOpen, subscribePasskeyOffer } from "../../passkeys/passkeyOfferOpenState.js";
 import { dismissTimezoneQuestion, isTimezoneQuestionDismissed } from "./dismissedFlag.js";
 import { evaluateTimezoneQuestion } from "./timezoneQuestionRule.js";
 
@@ -21,6 +21,9 @@ import { evaluateTimezoneQuestion } from "./timezoneQuestionRule.js";
 // Celular: folha (`BottomSheet`, arrasto/Esc/véu/Fechar). Computador: janela de 500 no molde de `PaidEffectDialog` (sem `ModalShell`).
 
 const SAVE_ERROR = "Não foi possível salvar agora. Tente de novo.";
+const UNDO_ERROR = "Não foi possível desfazer. Tente de novo.";
+const FORBIDDEN = "Só a dona da organização pode trocar o fuso.";
+const UNDOING = "Desfazendo…";
 const NOTE = "Nenhum lançamento muda de data. Esta pergunta não aparece de novo; dá para trocar em Perfil › Organização.";
 const ICON_BOX = 48; // tokens-ok: ícone 48×48 (SPEC §2.5 linha 2; valor sem token)
 const ICON_SIZE = 24; // tokens-ok: relógio 24 (SPEC §2.5 linha 2)
@@ -75,7 +78,7 @@ function Body({ organizationZone, deviceZone, now, isMobile, busy, error, onUse,
         <Clock size={ICON_SIZE} strokeWidth={1.8} color={T.blueDeep} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: TITLE_BODY_GAP }}>
-        <h2 data-spec="2.5.3" style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink }}>{title}</h2>
+        <h2 data-spec="2.5.3" style={{ ...TYPE.drawerTitle, letterSpacing: "-0.01em", margin: 0, color: T.ink }}>{title}</h2>
         <p data-spec="2.5.4" style={{ ...TYPE.rowTextSheet, margin: 0, color: T.inkMid }}>
           {`Sua organização usa o horário de ${org}. Quer usar o de ${device}? Ele define o "hoje" e o saldo de todos da organização.`}
         </p>
@@ -129,6 +132,7 @@ export function TimezoneQuestion({ userId = null, organizationId = null, role = 
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
   const toastId = useRef(0);
+  const undoing = useRef(false);
 
   const dismissed = isTimezoneQuestionDismissed(userId, organization?.id);
   const base = { sessionReady, onboardingRequired, isClientView, role, organizationId, organization, deviceZone: device, pathname, dismissed, now };
@@ -174,12 +178,18 @@ export function TimezoneQuestion({ userId = null, organizationId = null, role = 
   const onUse = () => run(() => change(device)).then((result) => { if (result?.ok) showToast(`Fuso da organização: ${shortZoneName(result.organization.timezone)}.`, true); });
   const onKeep = () => run(() => confirm(organization.timezone));
   const onUndo = async () => {
-    setToast(null);
+    if (undoing.current) return;
+    undoing.current = true;
+    // "Desfazendo…": sem botão e sem cronômetro até a resposta.
+    toastId.current += 1;
+    setToast({ id: toastId.current, label: UNDOING, withUndo: false, pending: true });
     const result = await undoLastChange();
-    if (!result.ok && result.kind !== "stale") showToast(SAVE_ERROR, false);
+    undoing.current = false;
+    if (result.ok || result.kind === "stale") { setToast(null); return; }
+    showToast(result.kind === "forbidden" ? FORBIDDEN : UNDO_ERROR, true);
   };
 
-  const toastView = <UndoToast toast={toast} variant={toast?.withUndo ? "default" : "cards"} onUndo={toast?.withUndo ? onUndo : undefined} onDismiss={() => setToast(null)} isMobile={isMobile} />;
+  const toastView = <UndoToast toast={toast} variant={toast?.withUndo ? "default" : "cards"} ttlMs={toast?.pending ? null : undefined} onUndo={toast?.withUndo ? onUndo : undefined} onDismiss={() => setToast(null)} isMobile={isMobile} />;
   if (!latched) return toastView;
 
   const title = `Parece que você está em ${shortZoneName(device)}`;
@@ -187,8 +197,8 @@ export function TimezoneQuestion({ userId = null, organizationId = null, role = 
   return (
     <>
       {isMobile ? (
-        <BottomSheet key={organization.id} native trapFocus writes="change" title="" ariaLabel={title} dismissible={!busy} backdropDismissible={!busy} onClose={dismiss}>
-          <div data-spec="2.5.1" style={{ display: "flex", flexDirection: "column", gap: SPACE[14], paddingTop: SPACE[10] }}>{body}</div>
+        <BottomSheet key={organization.id} native hideHeader trapFocus writes="change" title={title} ariaLabel={title} dismissible={!busy} backdropDismissible={!busy} onClose={dismiss}>
+          <div data-spec="2.5.1" style={{ display: "flex", flexDirection: "column", gap: SPACE[14], paddingTop: SPACE[14] }}>{body}</div>
         </BottomSheet>
       ) : (
         <Desktop key={organization.id} title={title} busy={busy} onDismiss={dismiss}>{body}</Desktop>
