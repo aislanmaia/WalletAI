@@ -118,7 +118,7 @@ describe("F-C4 success, busy and undo", () => {
     const patch = deferred();
     updateOrganizationTimezone.mockReturnValue(patch.promise);
     getOrganization.mockImplementation((id) => Promise.resolve(id === "org-a" ? org({ id: "org-a" }) : org({ id: "org-b", timezone: "America/Manaus" })));
-    const tree = (id) => <ActiveOrganizationProvider organizationId={id}><OrganizationTimezoneSetting key={id} membershipRole="owner" /></ActiveOrganizationProvider>;
+    const tree = (id) => <ActiveOrganizationProvider organizationId={id}><OrganizationTimezoneSetting membershipRole="owner" /></ActiveOrganizationProvider>;
     const view = render(tree("org-a"));
     await user.click(await screen.findByRole("button", { name: "Trocar fuso horário da organização" }));
     await user.click(await screen.findByRole("option", { name: /^Tóquio/ }));
