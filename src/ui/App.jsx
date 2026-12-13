@@ -104,6 +104,7 @@ import { resolveDataMode } from "./dataMode.js";
 import { nextDuplicateLabel } from "./features/transactions/duplicateLabel.js";
 import { ensureCurrencyRegistry } from "./money/useCurrencyRegistry.js";
 import { ActiveOrganizationProvider } from "./time/ActiveOrganizationProvider.jsx";
+import { userTodayYmd } from "./time/useUserToday.js";
 import { ClientViewContext } from "./features/clientView/clientViewContext.js";
 import { ClientViewBand, ClientViewPending, bandHeightVar, bandOverlap } from "./features/clientView/ClientViewBand.jsx";
 import { useClientViewState } from "./features/clientView/useClientViewState.js";
@@ -115,13 +116,6 @@ import { canReconcile, isConsultantPath } from "./features/clientView/viewedAcco
 /** Na visão do cliente não existe "semente" do onboarding (ela é da conta pessoal). */
 const NO_SEEDS = [];
 const NO_PAGES = Object.freeze({});
-
-/** "yyyy-mm-dd" de hoje, no fuso local. */
-function todayIsoDate() {
-  const d = new Date();
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
 
 /** Para onde "/" levou da última vez (a casca da Visão Geral não aparece para quem cai na área do consultor). */
 function readLastHome() {
@@ -515,7 +509,7 @@ export default function App() {
             // do original. O nome vem pré-preenchido e editável — quem quiser
             // outro nome troca antes de salvar.
             desc: nextDuplicateLabel(base.desc),
-            dateIso: todayIsoDate(),
+            dateIso: userTodayYmd({ now: new Date(), userTimezone: session.user?.timezone ?? null, organizationTimezone: activeOrganizationSeed?.timezone ?? null }),
           }),
         );
         openTxModal();

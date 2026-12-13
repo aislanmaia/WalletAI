@@ -50,13 +50,14 @@ describe("the real tree", () => {
       expect(readFileSync(path.join(ROOT, `src/ui/time/lock/${file}.js`), "utf8")).toMatch(/^\/\//);
     }
   });
-  it("lists only the permanent exceptions of §3.6 `M` (demo mode and UTC calendar arithmetic)", () => {
+  it("lists only the permanent exceptions of UTC calendar arithmetic (the demo API is F-2's, pending)", () => {
     expect(Object.keys(PERMANENT_EXCEPTIONS).sort()).toEqual([
       "src/ui/features/accounts/AdjustBalanceModal.jsx",
       "src/ui/features/cardTransactions/ledgerHistory.js",
-      "src/ui/features/cards/demo/demoCardsApi.js",
       "src/ui/features/consultant/PortfolioExpenseDistribution.jsx",
     ]);
+    expect(Object.keys(PENDING_SWEEP)).toContain("src/ui/features/cards/demo/demoCardsApi.js");
+    expect(Object.keys(PENDING_SWEEP)).toEqual(expect.arrayContaining(["src/ui/pages/CalendarPage.jsx", "src/ui/features/calendar/calendarModel.js"]));
   });
 });
 
@@ -82,6 +83,29 @@ describe("the lock itself fails when it should", () => {
       "Intl.DateTimeFormat().resolvedOptions().timeZone",
       "formatLocalIsoDate(new Date())",
     ]) expect(lock(code), code).toHaveLength(1);
+  });
+  it("fails on an ISO-locale toLocaleDateString / DateTimeFormat (en-CA, sv)", () => {
+    for (const code of [
+      'new Date().toLocaleDateString("en-CA")',
+      "d.toLocaleDateString('sv-SE')",
+      'x.toLocaleDateString("sv", { timeZone })',
+      'new Intl.DateTimeFormat("en-CA").format(now)',
+    ]) expect(lock(code), code).toHaveLength(1);
+  });
+  it("does not flag a human-readable locale", () => {
+    expect(lock('d.toLocaleDateString("pt-BR")')).toEqual([]);
+  });
+  it("fails on `new Date().getFullYear/getMonth/getDate(` today reads", () => {
+    for (const code of ["const y = new Date().getFullYear();", "const m = new Date().getMonth() + 1;", "const d = new Date().getDate();"]) {
+      expect(lock(code), code).toHaveLength(1);
+    }
+  });
+  it("fails on a local-day builder: `new Date()` followed by its getFullYear (the todayParts / todayIsoDate shape)", () => {
+    expect(lock("export function todayParts() {\n  const n = new Date();\n  return { year: n.getFullYear() };\n}")).not.toEqual([]);
+    expect(lock("function f() {\n  const d = new Date();\n  return `${d.getFullYear()}-${d.getMonth()}`;\n}")).not.toEqual([]);
+  });
+  it("fails on a caller of `todayParts(`", () => {
+    expect(lock("const { year } = todayParts();")).toHaveLength(1);
   });
   it("passes when the exception list allows exactly that many", () => {
     expect(lock("todayLocalYmd(); todayLocalYmd();", { [FILE]: { "todayLocalYmd(": 2 } })).toEqual([]);

@@ -10,6 +10,12 @@ export const PATTERNS = Object.freeze({
   "resolvedOptions().timeZone": /resolvedOptions\(\)\.timeZone/g,
   "formatLocalIsoDate(new Date": /formatLocalIsoDate\(\s*new Date/g,
   "paid_at / paidAt": /paid_at|paidAt/g,
+  // Dia ISO pelo aparelho por outro caminho: `en-CA` e `sv` formatam `YYYY-MM-DD`.
+  "ISO-locale date (en-CA / sv)": /(?:toLocaleDateString|DateTimeFormat)\(\s*["'](?:en-CA|sv(?:-SE)?)["']/g,
+  // "Hoje" lido do relógio do aparelho por partes.
+  "new Date().getFullYear/getMonth/getDate(": /new Date\(\)\.get(?:FullYear|Month|Date)\(/g,
+  "new Date() then .getFullYear() (local-day builder)": /new Date\(\);\s*\n[^\n]*\.getFullYear\(\)/g,
+  "todayParts(": /\btodayParts\(/g,
 });
 
 const isDefinition = (line) => DEFINITION_LINES.some((pattern) => pattern.test(line));

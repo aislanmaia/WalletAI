@@ -3,8 +3,6 @@
 
 /** SPEC-telas §3.6, linhas "M": mantêm o aparelho de propósito ou só fazem aritmética de data civil em UTC. */
 export const PERMANENT_EXCEPTIONS = Object.freeze({
-  // Modo demonstração: sem organização real, o "hoje" é o do aparelho.
-  "src/ui/features/cards/demo/demoCardsApi.js": { "localToday(": 1 },
   // Aritmética de datas civis em UTC (período anterior): não é "hoje".
   "src/ui/features/consultant/PortfolioExpenseDistribution.jsx": { ".toISOString().slice(0, 10)": 2 },
   "src/ui/features/accounts/AdjustBalanceModal.jsx": { ".toISOString().slice(0, 10)": 1 },
