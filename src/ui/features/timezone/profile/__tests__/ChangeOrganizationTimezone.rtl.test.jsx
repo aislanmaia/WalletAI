@@ -125,6 +125,8 @@ describe("F-C4 success, busy and undo", () => {
     await user.click(within(await screen.findByRole("dialog", { name: dialogName })).getByRole("button", { name: "Trocar para Tóquio" }));
     view.rerender(tree("org-b"));
     await waitFor(() => expect(rowText()).toContain("Manaus"));
+    // B is active while A's request is still in the air: A's dialog must not reappear over B.
+    expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => { patch.resolve(org({ id: "org-a", timezone: "Asia/Tokyo", today: "2026-12-13" })); });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
