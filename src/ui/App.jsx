@@ -104,6 +104,8 @@ import { resolveDataMode } from "./dataMode.js";
 import { nextDuplicateLabel } from "./features/transactions/duplicateLabel.js";
 import { ensureCurrencyRegistry } from "./money/useCurrencyRegistry.js";
 import { ActiveOrganizationProvider } from "./time/ActiveOrganizationProvider.jsx";
+import { onboardingWarningsText } from "./features/timezone/onboarding/onboardingWarningsText.js";
+import { TimezoneQuestion } from "./features/timezone/question/TimezoneQuestion.jsx";
 import { userTodayYmd } from "./time/useUserToday.js";
 import { ClientViewContext } from "./features/clientView/clientViewContext.js";
 import { ClientViewBand, ClientViewPending, bandHeightVar, bandOverlap } from "./features/clientView/ClientViewBand.jsx";
@@ -115,6 +117,7 @@ import { canReconcile, isConsultantPath } from "./features/clientView/viewedAcco
 
 /** Na visão do cliente não existe "semente" do onboarding (ela é da conta pessoal). */
 const NO_SEEDS = [];
+
 const NO_PAGES = Object.freeze({});
 
 /** Para onde "/" levou da última vez (a casca da Visão Geral não aparece para quem cai na área do consultor). */
@@ -767,7 +770,7 @@ export default function App() {
                   Sua conta está pronta, mas nem tudo foi salvo
                 </div>
                 <div style={{ ...G, fontSize:12, color:T.inkMid, lineHeight:1.6 }}>
-                  {onboardingWarnings.join(" ")} Você pode cadastrar isso agora pelo menu lateral.
+                  {onboardingWarningsText(onboardingWarnings)}
                 </div>
               </div>
               <button onClick={() => setOnboardingWarnings([])}
@@ -807,6 +810,8 @@ export default function App() {
       <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} onRefundCreated={onRefundCreated} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
     </div>
     </div>
+    <TimezoneQuestion userId={session.user?.id ?? null} organizationId={account.organizationId ?? null} role={account.role} isClientView={isClientView}
+      sessionReady={session.isAuthenticated && !session.isBootstrapping} onboardingRequired={Boolean(session.onboardingRequired)} pathname={pathname} isMobile={isMobile} />
     </MobileChromeContext.Provider>
     </FinclaPageContext.Provider>
     </>
