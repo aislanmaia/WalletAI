@@ -126,14 +126,14 @@ describe("F-C4 success, busy and undo", () => {
     await waitFor(() => expect(rowText()).toContain("Brasília · hoje é sáb, 12/12"));
   });
 
-  it("Desfazer in flight: the toast says 'Desfazendo…' and a second click does not send a second request", async () => {
+  it("Desfazer in flight: the toast says 'Desfazendo…' with no Desfazer button (and no timer) until the answer", async () => {
     const undo = deferred();
     updateOrganizationTimezone.mockResolvedValueOnce(TOKYO_ORG()).mockReturnValueOnce(undo.promise);
     await openDialogFor(/^Tóquio/);
     await user.click(within(await screen.findByRole("dialog", { name: dialogName })).getByRole("button", { name: "Trocar para Tóquio" }));
     await user.click(await screen.findByRole("button", { name: "Desfazer" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Desfazendo…");
-    await user.click(screen.getByRole("button", { name: "Desfazer" }));
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
     expect(updateOrganizationTimezone).toHaveBeenCalledTimes(2);
     await act(async () => { undo.resolve(org()); });
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());

@@ -105,7 +105,8 @@ export function OrganizationTimezoneSetting({ membershipRole = null, isMobile = 
       {canChange && pendingZone ? (
         <ChangeOrganizationTimezoneDialog currentZone={zone} newZone={pendingZone} isMobile={isMobile} onConfirm={onConfirm} onClose={() => setPending(null)} />
       ) : null}
-      <UndoToast toast={shownToast} isMobile={isMobile} onUndo={onUndo} onDismiss={() => setToast(null)} />
+      {/* Mesmo aviso do T-3 (`TimezoneQuestion`): "Desfazendo…" sai da variante `cards` (sem botão) e sem cronômetro até a resposta. */}
+      <UndoToast toast={shownToast} isMobile={isMobile} variant={undoing ? "cards" : "default"} ttlMs={undoing ? null : undefined} onUndo={undoing ? undefined : onUndo} onDismiss={() => setToast(null)} />
     </div>
   );
 }
