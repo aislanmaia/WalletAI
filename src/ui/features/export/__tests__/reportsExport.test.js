@@ -8,7 +8,7 @@ import { reportsExportScope } from "../reportsExport.js";
  * atual, como `monthly-evolution` no servidor) — e o nome/linha de filtro que o arquivo leva.
  */
 describe("reportsExportScope", () => {
-  const today = new Date(2026, 10, 16, 23, 30); // 16/11/2026, 23h30 no fuso local (após 21h: UTC já é dia 17)
+  const today = "2026-11-16"; // o hoje da ORGANIZAÇÃO (23h30 em São Paulo: o UTC já é dia 17, e não conta)
 
   it.each([
     ["3m", "2026-09-01", "2026-11-30", "relatorios-2026-09-a-2026-11", "Período: 01/09/2026 a 30/11/2026"],
@@ -25,7 +25,7 @@ describe("reportsExportScope", () => {
   });
 
   it("atravessa a virada do ano e termina no último dia do mês atual (fevereiro bissexto)", () => {
-    const scope = reportsExportScope("6m", new Date(2028, 1, 3));
+    const scope = reportsExportScope("6m", "2028-02-03");
     expect(scope.dateStart).toBe("2027-09-01");
     expect(scope.dateEnd).toBe("2028-02-29");
     expect(scope.filePrefix).toBe("relatorios-2027-09-a-2028-02");
@@ -39,5 +39,11 @@ describe("reportsExportScope", () => {
     for (const periodo of ["3m", "6m", "12m"]) {
       expect(reportsExportScope(periodo, today).filePrefix).toMatch(/^[a-z0-9][a-z0-9-]{0,99}$/);
     }
+  });
+
+  it("sem o dia da organização não há recorte (nunca o relógio do aparelho)", () => {
+    expect(reportsExportScope("6m", null)).toBeNull();
+    expect(reportsExportScope("6m", undefined)).toBeNull();
+    expect(reportsExportScope("6m", "amanhã")).toBeNull();
   });
 });

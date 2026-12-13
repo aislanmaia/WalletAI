@@ -185,7 +185,8 @@ export function buildReportKpis(activeData) {
   };
 }
 
-export async function fetchReportsAnalytics(organizationId, periodo) {
+/** `todayIso` = o hoje da organização: corta o ritmo diário do mês corrente e dá o ano de rótulos sem ano. */
+export async function fetchReportsAnalytics(organizationId, periodo, todayIso = null) {
   const months = resolveReportMonths(periodo);
   const monthlyResponse = await getMonthlyEvolution(organizationId, months);
   const monthlyData = mapMonthlyEvolutionToUi(monthlyResponse.months);
@@ -242,6 +243,7 @@ export async function fetchReportsAnalytics(organizationId, periodo) {
             compositionWindow.dateStart,
             compositionWindow.dateEnd,
             latestGasto,
+            todayIso,
           );
     } catch {
       velocityDaily = [];
@@ -250,7 +252,7 @@ export async function fetchReportsAnalytics(organizationId, periodo) {
 
   return {
     monthlyData,
-    drift: buildDriftData(spendingRhythm),
+    drift: buildDriftData(spendingRhythm, todayIso ? Number(todayIso.slice(0, 4)) : null),
     compositionData: buildCategoryComposition(composition.categories),
     compositionWindowLabel: monthlyData[monthlyData.length - 1]?.mes || null,
     waterfallRows,

@@ -33,7 +33,7 @@ const page = (data) => ({ data, pagination: { has_next: false } });
 const RECEIPT = { consolidation: { target_currency: "BRL", rates: [{ base: "USD", quote: "BRL", rate: "5.0000000000" }] } };
 
 const render = () =>
-  renderHook(() => useSpendingPaceData({ organizationId: "org-1", enabled: true, year: 2026, month: 9 }));
+  renderHook(() => useSpendingPaceData({ organizationId: "org-1", enabled: true, year: 2026, month: 9, today: "2026-09-15" }));
 
 describe("useSpendingPaceData — moedas (#331)", () => {
   it("R$ 100 + US$ 100 com taxa 5 = R$ 600 no mês, não R$ 200", async () => {

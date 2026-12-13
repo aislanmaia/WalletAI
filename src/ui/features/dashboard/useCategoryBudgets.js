@@ -7,11 +7,12 @@ import { readCachedBudgets, writeCachedBudgets } from "./dashboardCache.js";
  * O `amount` do orçamento (fincla-api#582) é o limite efetivo do MÊS CORRENTE, e o gasto
  * dele também é o de hoje. Só faz sentido ao lado de um período que seja este mês.
  */
-export function isCurrentCalendarMonth(range, today = new Date()) {
+export function isCurrentCalendarMonth(range, todayYmd) {
   if (!range?.start || !range?.end) return false;
   const start = parseLocalYmd(range.start);
   const end = parseLocalYmd(range.end);
-  if (!start || !end) return false;
+  const today = parseLocalYmd(todayYmd); // o hoje da ORGANIZAÇÃO; sem ele nenhum período é "este mês"
+  if (!start || !end || !today) return false;
   const same = (d) => d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
   return start.getDate() === 1 && same(start) && same(end);
 }

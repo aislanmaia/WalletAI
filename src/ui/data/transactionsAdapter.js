@@ -637,8 +637,22 @@ export function mapApiTransactionToUi(transaction) {
   };
 }
 
-function resolveDateRange(period, customFrom, customTo) {
-  const today = new Date();
+/** Períodos que se contam a partir de hoje (os outros são "tudo" e as datas escolhidas). */
+const RELATIVE_PERIODS = new Set(["hoje", "semana", "mes", "mes-ant", "3m", "6m", "ano"]);
+
+/** `YYYY-MM-DD` → `Date` à meia-noite local (só aritmética de dia civil); `null` se não for um dia. */
+function civilDay(ymd) {
+  const m = typeof ymd === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd) : null;
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+/**
+ * O recorte de datas de um período da tela. `todayYmd` é o hoje da ORGANIZAÇÃO (F-H1): os períodos relativos se contam a
+ * partir dele, nunca do relógio do aparelho. Sem ele um período relativo não tem recorte (`{}`): quem chama espera o dia.
+ */
+function resolveDateRange(period, customFrom, customTo, todayYmd = null) {
+  const today = civilDay(todayYmd);
+  if (!today && RELATIVE_PERIODS.has(period)) return {};
 
   if (period === "hoje") {
     const current = formatLocalIsoDate(today);
@@ -807,6 +821,8 @@ export function buildTransactionsQuery({
   accountIds = null,
   creditCardIds = null,
   limit = 10,
+  /** Hoje da organização (`OrganizationResponse.today`): base dos períodos relativos. */
+  today = null,
 }) {
   const categoryFilter = resolveCategoryParams(filterCat);
   const paymentMethod = resolvePaymentMethodParam(filterMethod);
@@ -819,7 +835,7 @@ export function buildTransactionsQuery({
     ...(filterType === "estorno" ? { type: "refund" } : {}),
     ...categoryFilter,
     ...(paymentMethod ? { payment_method: paymentMethod } : {}),
-    ...resolveDateRange(period, customFrom, customTo),
+    ...resolveDateRange(period, customFrom, customTo, today),
     ...(valueMin != null ? { value_min: valueMin } : {}),
     ...(valueMax != null ? { value_max: valueMax } : {}),
     // A faixa de valor é lida NUMA moeda (#170). Sem isto, clicar na barra "de
@@ -909,6 +925,7 @@ export function buildTransactionsSummaryQuery({
   settlement = "todas",
   accountIds = null,
   creditCardIds = null,
+  today = null,
 }) {
   const categoryFilter = resolveCategoryParams(filterCat);
   const paymentMethod = resolvePaymentMethodParam(filterMethod);
@@ -921,7 +938,7 @@ export function buildTransactionsSummaryQuery({
     ...(filterType === "estorno" ? { type: "refund" } : {}),
     ...categoryFilter,
     ...(paymentMethod ? { payment_method: paymentMethod } : {}),
-    ...resolveDateRange(period, customFrom, customTo),
+    ...resolveDateRange(period, customFrom, customTo, today),
     ...(valueMin != null ? { value_min: valueMin } : {}),
     ...(valueMax != null ? { value_max: valueMax } : {}),
     // A faixa de valor é lida NUMA moeda (#170). Sem isto, clicar na barra "de
@@ -962,8 +979,8 @@ function creditCardFilterParam(creditCardIds) {
 }
 
 /** O intervalo `{date_start, date_end}` (YYYY-MM-DD) de um período da tela. */
-export function transactionsDateRangeFor(period, customFrom = "", customTo = "") {
-  return resolveDateRange(period, customFrom, customTo);
+export function transactionsDateRangeFor(period, customFrom = "", customTo = "", today = null) {
+  return resolveDateRange(period, customFrom, customTo, today);
 }
 
 /**

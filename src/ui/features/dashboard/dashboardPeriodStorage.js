@@ -58,10 +58,15 @@ export function readDashboardPeriodFromStorage(organizationId) {
  * @param {string | null | undefined} organizationId
  * @returns {{ periodPreset: string; customStart: string; customEnd: string }}
  */
-export function getDashboardPeriodBootstrap(organizationId) {
-  const now = new Date();
+export function getDashboardPeriodBootstrap(organizationId, todayYmd = null) {
+  // O mês de partida é o do hoje da organização; sem ele ainda (chega com a organização) as datas ficam vazias e a tela as completa.
+  const anchor = todayYmd ? parseLocalYmd(todayYmd) : null;
+  const monthRange = () => {
+    if (!anchor) return { start: "", end: "" };
+    return rangeForDashboardPreset("este_mes", anchor);
+  };
   if (!organizationId) {
-    const r = rangeForDashboardPreset("este_mes", now);
+    const r = monthRange();
     return { periodPreset: "este_mes", customStart: r.start, customEnd: r.end };
   }
   const stored = readDashboardPeriodFromStorage(organizationId);
@@ -72,7 +77,7 @@ export function getDashboardPeriodBootstrap(organizationId) {
       customEnd: stored.customEnd,
     };
   }
-  const r = rangeForDashboardPreset("este_mes", now);
+  const r = monthRange();
   return { periodPreset: "este_mes", customStart: r.start, customEnd: r.end };
 }
 

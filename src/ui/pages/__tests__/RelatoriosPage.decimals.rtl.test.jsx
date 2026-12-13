@@ -11,6 +11,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../money/currencyRegistry.js";
 import { RelatoriosPage } from "../RelatoriosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const nbsp = " ";
 

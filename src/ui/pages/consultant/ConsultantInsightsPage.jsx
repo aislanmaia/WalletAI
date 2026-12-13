@@ -238,7 +238,9 @@ export function ConsultantInsightsPage() {
           import("@react-pdf/renderer"),
           import("../../features/consultant/ConsultantReportPdf.jsx"),
         ]);
-        const generatedAt = new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+        // "Gerado em" = o dia do usuário (F-H3), o mesmo do nome do arquivo; nunca o relógio/fuso do aparelho.
+        const [stampY, stampM, stampD] = stamp.split("-").map(Number);
+        const generatedAt = new Date(stampY, stampM - 1, stampD).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
         const blob = await pdf(<ConsultantReportDoc data={{ ...reportRef.current, summary, generatedAt }} />).toBlob();
         downloadBlob(blob, `fincla-consultor-consolidado-${stamp}.pdf`);
       } else {

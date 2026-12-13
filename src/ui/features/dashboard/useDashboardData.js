@@ -454,7 +454,7 @@ const RITMO_VAZIO = {
  * estrangeiras entram convertidas pelas taxas do mesmo total (`expensesInBase`).
  * Sem taxa → a curva não é desenhada.
  */
-export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndYmd, baseCurrency = null, rates = null, upToSummary = null) {
+export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndYmd, baseCurrency = null, rates = null, upToSummary = null, todayYmd = null) {
   const startD = parseLocalYmd(rangeStartYmd);
   const endD = parseLocalYmd(rangeEndYmd);
   if (!startD || !endD) return { ...RITMO_VAZIO };
@@ -482,12 +482,10 @@ export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndY
   if (refunds === null) return { ...RITMO_VAZIO };
 
   const D = daysInclusive(startD, endD);
-  const now = new Date();
-  const todayStartMs = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-  ).getTime();
+  // O "até hoje" da curva é o dia da organização; sem ele a curva não se desenha (nunca o relógio do aparelho).
+  const todayD = parseLocalYmd(todayYmd);
+  if (!todayD) return { ...RITMO_VAZIO };
+  const todayStartMs = todayD.getTime();
 
   if (D <= RHYTHM_MAX_DAILY_POINTS) {
     return buildRhythmDaily(expenses, summary, startD, D, todayStartMs, scaleSummary, refunds);
@@ -742,7 +740,7 @@ const DATA_KEYS = [
   "recurringSummary", "recurringInPeriod", "dataRange", "consolidation", "categoriesConsolidation",
 ];
 
-function initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today = toIsoLocalDate(new Date())) {
+function initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today) {
   if (!enabled || !organizationId || !dateStart || !dateEnd) return EMPTY_STATE;
   const cached = readDashboardCache(organizationId, dateStart, dateEnd);
   // O "até hoje" guardado é de OUTRO dia (a tela ficou fechada de ontem para hoje): o dado todo é velho.
@@ -778,8 +776,8 @@ export function useDashboardData({
   refreshKey = 0,
   /** Moeda base lida agora (`null` = ainda não chegou). Diferente da do cache = o cache é de outra moeda. */
   baseCurrency = null,
-  /** Hoje (data local, AAAA-MM-DD): o corte do "até hoje". A virada do dia refaz a leitura. */
-  today = toIsoLocalDate(new Date()),
+  /** Hoje da organização (AAAA-MM-DD): o corte do "até hoje". A virada do dia refaz a leitura. */
+  today = null,
 }) {
   const [state, setState] = useState(() => initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today));
   const [fetchTick, setFetchTick] = useState(0);
@@ -864,7 +862,7 @@ export function useDashboardData({
           }
         : null;
       if (summary && rawTx) {
-        const rhythm = buildRhythmChart(rawTx, summary, start, end, consolidation?.target_currency ?? null, consolidation?.rates ?? null, summaryUpTo ?? null);
+        const rhythm = buildRhythmChart(rawTx, summary, start, end, consolidation?.target_currency ?? null, consolidation?.rates ?? null, summaryUpTo ?? null, today);
         patch.rhythmChart = rhythm.series;
         patch.rhythmMeta = {
           dim: rhythm.dim,

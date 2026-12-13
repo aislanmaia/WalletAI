@@ -36,7 +36,7 @@ export function normalizeOpenRange(fromYmd, toYmd) {
  *
  * @returns {{ from: string; to: string }}
  */
-export function resolvePeriodDisplayBounds(period, customFrom = "", customTo = "") {
+export function resolvePeriodDisplayBounds(period, customFrom = "", customTo = "", todayYmdOrg = null) {
   /* "rel" (janela relativa: últimos N dias/semanas/meses/anos) resolve como
      custom: quem calcula o intervalo é o chip, e ele grava nos campos. Assim o
      backend recebe datas concretas e o calendário mostra o que foi escolhido —
@@ -45,8 +45,10 @@ export function resolvePeriodDisplayBounds(period, customFrom = "", customTo = "
     return { from: customFrom || "", to: customTo || "" };
   }
 
-  const today = new Date();
-  const todayYmd = ymdFromDate(today);
+  // Os atalhos contam do hoje da ORGANIZAÇÃO (F-H1); sem ele ainda, sem limites (nunca o dia do aparelho).
+  const today = parseLocalYmd(todayYmdOrg);
+  if (!today) return { from: "", to: "" };
+  const todayYmd = todayYmdOrg;
 
   if (period === "hoje") {
     return { from: todayYmd, to: todayYmd };

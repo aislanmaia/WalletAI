@@ -40,6 +40,7 @@ vi.mock("recharts", () => {
 import { clearRequestMemory } from "../../features/cards/model/hooks/requestKey.js";
 import { reportsExportScope } from "../../features/export/reportsExport.js";
 import { RelatoriosPage } from "../RelatoriosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 globalThis.ResizeObserver = class {
   observe() {}

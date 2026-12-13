@@ -23,6 +23,7 @@ vi.mock("../../../api/organizations", () => ({
 
 import { LifeProjectsPage } from "../LifeProjectsPage.jsx";
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../money/currencyRegistry.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   base = "USD";

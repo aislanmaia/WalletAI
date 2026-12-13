@@ -48,6 +48,7 @@ vi.mock("../../../api/goals", () => ({
 
 import { LifeProjectsPage } from "../LifeProjectsPage.jsx";
 import { todayLocalYmd as today } from "../../data/transactionsAdapter.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   goals = [META];

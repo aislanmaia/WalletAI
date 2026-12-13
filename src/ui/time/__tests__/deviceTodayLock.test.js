@@ -53,7 +53,9 @@ describe("the real tree", () => {
   it("lists only the permanent exceptions of UTC calendar arithmetic (the demo API is F-2's, pending)", () => {
     expect(Object.keys(PERMANENT_EXCEPTIONS).sort()).toEqual([
       "src/ui/features/accounts/AdjustBalanceModal.jsx",
+      "src/ui/features/aiApps/catalog.js", // instante: "último uso há N dias"
       "src/ui/features/cardTransactions/ledgerHistory.js",
+      "src/ui/features/consultant/HealthScoreControl.jsx", // instante: "pontuação calculada há N horas"
       "src/ui/features/consultant/PortfolioExpenseDistribution.jsx",
     ]);
     // O F-2 esvaziou a lista dele (a demonstração e o calendário trocaram o "hoje" do aparelho pela fundação).
@@ -91,6 +93,22 @@ describe("the lock itself fails when it should", () => {
       'x.toLocaleDateString("sv", { timeZone })',
       'new Intl.DateTimeFormat("en-CA").format(now)',
     ]) expect(lock(code), code).toHaveLength(1);
+  });
+  it("fails on a local-day builder even with blank lines or a comment between `new Date();` and `.getFullYear()`", () => {
+    for (const code of [
+      "const today = new Date();\n\n  const y = today.getFullYear();",
+      "const today = new Date();\n  // o ano\n  const y = today.getFullYear();",
+      "const today = new Date();\n\n\n  // o ano\n\n  const y = today.getFullYear();",
+    ]) expect(lock(code), code).toHaveLength(1);
+    expect(lock("const today = new Date();\n  const x = 1;\n  const y = other.getFullYear();")).toEqual([]);
+  });
+  it("fails on `new Date()` as the default value of a parameter", () => {
+    for (const code of ["function f(x, now = new Date()) {}", "export const g = (today = new Date()) => today;", "function h(a, hoje = new Date(), b) {}"]) {
+      const problems = lock(code);
+      expect(problems, code).toHaveLength(1);
+      expect(problems[0]).toContain("default parameter");
+    }
+    expect(lock("const stamp = new Date();")).toEqual([]);
   });
   it("does not flag a human-readable locale", () => {
     expect(lock('d.toLocaleDateString("pt-BR")')).toEqual([]);

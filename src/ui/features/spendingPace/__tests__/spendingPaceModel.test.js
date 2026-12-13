@@ -12,7 +12,7 @@ import {
 
 describe("getSpendingPaceMonthContext", () => {
   it("marks current month", () => {
-    const now = new Date(2026, 2, 18);
+    const now = "2026-03-18";
     const ctx = getSpendingPaceMonthContext(2026, 3, now);
     expect(ctx.viewMode).toBe("current");
     expect(ctx.daysInMonth).toBe(31);
@@ -22,7 +22,7 @@ describe("getSpendingPaceMonthContext", () => {
   });
 
   it("marks past month as pastLight", () => {
-    const now = new Date(2026, 2, 18);
+    const now = "2026-03-18";
     const ctx = getSpendingPaceMonthContext(2026, 2, now);
     expect(ctx.viewMode).toBe("pastLight");
     expect(ctx.todayInView).toBe(28);

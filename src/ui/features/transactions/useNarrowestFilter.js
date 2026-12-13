@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import {
   buildTransactionsFacetsQuery,
   getTransactionsFacetsForUi,
@@ -28,10 +29,12 @@ export function useNarrowestFilter({
   const [result, setResult] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const lastSignature = useRef(null);
+  // Os períodos relativos se contam do hoje da ORGANIZAÇÃO; sem o dia ainda nada é pedido.
+  const { today: orgToday } = useOrganizationToday();
 
   // Assinatura por conteúdo: `filtersByKey` é reconstruído a cada render, e
   // comparar por referência refaria a rajada inteira a cada quadro.
-  const signature = enabled && organizationId ? JSON.stringify(filtersByKey) : null;
+  const signature = enabled && organizationId && orgToday ? JSON.stringify(filtersByKey) : null;
 
   useEffect(() => {
     if (!signature) {
@@ -54,7 +57,7 @@ export function useNarrowestFilter({
     Promise.all(
       keys.map((key) =>
         getTransactionsFacetsForUi(
-          buildTransactionsFacetsQuery({ organizationId, ...byKey[key], facets: ["type"] }),
+          buildTransactionsFacetsQuery({ organizationId, ...byKey[key], facets: ["type"], today: orgToday }),
         ).then((data) => ({ key, total: data?.total ?? null })),
       ),
     ).then((rows) => {
@@ -107,7 +110,7 @@ export function useNarrowestFilter({
     // `labelsByKey` fica fora: ele muda de identidade a cada render e só
     // alimenta o texto, nunca a medição.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, organizationId]);
+  }, [signature, organizationId, orgToday]);
 
   return { narrowest: result, isLoading };
 }

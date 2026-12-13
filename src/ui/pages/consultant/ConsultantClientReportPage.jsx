@@ -25,9 +25,11 @@ import { ConsultantClientDebtsTab } from "../../features/consultant/ConsultantCl
 import { Icon, useIsNarrow } from "../../features/consultant/consultantUi";
 import { resolveClientReportState } from "../../features/consultant/consultantClientReport";
 import { DEFAULT_CLIENT_REPORT_TAB, isClientReportTab } from "../../features/consultant/consultantReportTabs";
+import { PendingToday } from "../../features/cardHub/useToday.js";
 import { DashboardPeriodSelector } from "../../features/dashboard/DashboardPeriodSelector.jsx";
 import {
   normalizeCustomRange,
+  parseLocalYmd,
   rangeForDashboardPreset,
 } from "../../features/dashboard/dashboardDateRange.js";
 
@@ -66,23 +68,35 @@ export function ConsultantClientReportPage() {
 
   const search = useSearch({ strict: false });
   const [tab, setTab] = React.useState(() => (isClientReportTab(search?.tab) ? search.tab : DEFAULT_CLIENT_REPORT_TAB));
-  const initialPeriod = React.useMemo(() => rangeForDashboardPreset("este_mes"), []);
-  const [periodPreset, setPeriodPreset] = React.useState("este_mes");
-  const [customStart, setCustomStart] = React.useState(initialPeriod.start);
-  const [customEnd, setCustomEnd] = React.useState(initialPeriod.end);
-  const period = React.useMemo(
-    () => periodPreset === "personalizado"
-      ? normalizeCustomRange(customStart, customEnd) ?? initialPeriod
-      : rangeForDashboardPreset(periodPreset),
-    [customEnd, customStart, initialPeriod, periodPreset],
+  // F-H4: o "hoje" do relatório é o da organização DO CLIENTE (`today` do item de `GET /v1/consultant/clients`),
+  // nunca o da organização ativa do consultor nem o relógio do aparelho. Sem ele ainda, nada é pedido.
+  const clientToday = typeof client?.today === "string" && parseLocalYmd(client.today) ? client.today : null;
+  const initialPeriod = React.useMemo(
+    () => (clientToday ? rangeForDashboardPreset("este_mes", parseLocalYmd(clientToday)) : null),
+    [clientToday],
   );
+  const [periodPreset, setPeriodPreset] = React.useState("este_mes");
+  const [customStart, setCustomStart] = React.useState("");
+  const [customEnd, setCustomEnd] = React.useState("");
+  React.useEffect(() => {
+    if (initialPeriod && !customStart && !customEnd) {
+      setCustomStart(initialPeriod.start);
+      setCustomEnd(initialPeriod.end);
+    }
+  }, [initialPeriod, customStart, customEnd]);
+  const period = React.useMemo(() => {
+    if (!clientToday) return { start: "", end: "" };
+    return periodPreset === "personalizado"
+      ? normalizeCustomRange(customStart, customEnd) ?? initialPeriod
+      : rangeForDashboardPreset(periodPreset, parseLocalYmd(clientToday));
+  }, [clientToday, customEnd, customStart, initialPeriod, periodPreset]);
   const changeCustomDates = React.useCallback(({ start, end }) => {
     setCustomStart(start);
     setCustomEnd(end);
   }, []);
   // Os reads por-org só disparam quando o cliente é de fato da carteira (status
   // ready): evita buscas para um id inválido/fora da carteira.
-  const ready = status === "ready";
+  const ready = status === "ready" && Boolean(clientToday);
   const health = useFinancialHealthData({ organizationId: id, enabled: ready });
   const categories = useClientCategories({
     organizationId: id,
@@ -90,7 +104,7 @@ export function ConsultantClientReportPage() {
     dateEnd: period.end,
     enabled: ready,
   });
-  const goals = useGoalsData({ organizationId: id, enabled: ready });
+  const goals = useGoalsData({ organizationId: id, enabled: ready, today: clientToday });
   // Evolução mensal (por-org) — só na aba Visão geral (default), onde o card vive.
   const evolution = useClientMonthlyEvolution({ organizationId: id, enabled: ready && tab === "overview" });
   // Perfil privado (notas/tags) do consultor sobre o cliente — aba Visão geral.
@@ -103,7 +117,7 @@ export function ConsultantClientReportPage() {
     enabled: ready && tab === "transactions",
   });
   // Cartões só carregam ao abrir a aba (a resolução de fatura corrente é pesada).
-  const cards = useClientCreditCards({ organizationId: id, enabled: ready && tab === "cards" });
+  const cards = useClientCreditCards({ organizationId: id, enabled: ready && tab === "cards", today: clientToday });
 
   const goToWallet = React.useCallback(() => {
     navigate({ to: "/consultant/clients" });
@@ -145,14 +159,19 @@ export function ConsultantClientReportPage() {
               </div>
             </div>
             <div style={{ width: narrow ? "100%" : 300, flexShrink: 0 }}>
-              <DashboardPeriodSelector
-                isMobile={narrow}
-                presetId={periodPreset}
-                onPresetChange={setPeriodPreset}
-                customStart={customStart}
-                customEnd={customEnd}
-                onCustomDatesChange={changeCustomDates}
-              />
+              {clientToday ? (
+                <DashboardPeriodSelector
+                  isMobile={narrow}
+                  presetId={periodPreset}
+                  onPresetChange={setPeriodPreset}
+                  customStart={customStart}
+                  customEnd={customEnd}
+                  onCustomDatesChange={changeCustomDates}
+                  todayYmd={clientToday}
+                />
+              ) : (
+                <PendingToday state="loading" />
+              )}
             </div>
           </Card>
           <ConsultantClientReportTabs active={tab} onSelect={setTab} />

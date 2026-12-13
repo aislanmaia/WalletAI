@@ -21,16 +21,14 @@ function pad2(n) {
 /**
  * @param {number} selectedYear
  * @param {number} selectedMonth 1-12
- * @param {Date} [now]
+ * @param {string} todayYmd o hoje da ORGANIZAÇÃO (AAAA-MM-DD); nunca o relógio do aparelho
  */
-export function getSpendingPaceMonthContext(selectedYear, selectedMonth, now = new Date()) {
+export function getSpendingPaceMonthContext(selectedYear, selectedMonth, todayYmd) {
+  const [curY, curM, curD] = String(todayYmd).split("-").map(Number);
   const dim = new Date(selectedYear, selectedMonth, 0).getDate();
   const start = `${selectedYear}-${pad2(selectedMonth)}-01`;
   const end = `${selectedYear}-${pad2(selectedMonth)}-${pad2(dim)}`;
 
-  const curY = now.getFullYear();
-  const curM = now.getMonth() + 1;
-  const curD = now.getDate();
 
   const isCurrent = selectedYear === curY && selectedMonth === curM;
   const isPast =

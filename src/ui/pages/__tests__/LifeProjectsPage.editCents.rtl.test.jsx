@@ -24,6 +24,7 @@ vi.mock("../../features/goals/useGoalsData.js", () => ({
 }));
 
 import { LifeProjectsPage } from "../LifeProjectsPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   goals = [META];

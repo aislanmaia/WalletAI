@@ -14,7 +14,10 @@ export const PATTERNS = Object.freeze({
   "ISO-locale date (en-CA / sv)": /(?:toLocaleDateString|DateTimeFormat)\(\s*["'](?:en-CA|sv(?:-SE)?)["']/g,
   // "Hoje" lido do relógio do aparelho por partes.
   "new Date().getFullYear/getMonth/getDate(": /new Date\(\)\.get(?:FullYear|Month|Date)\(/g,
-  "new Date() then .getFullYear() (local-day builder)": /new Date\(\);\s*\n[^\n]*\.getFullYear\(\)/g,
+  // A próxima instrução pode vir depois de linhas em branco ou de comentários de linha.
+  "new Date() then .getFullYear() (local-day builder)": /new Date\(\);(?:[ \t]*\n|[ \t]*\/\/[^\n]*\n)*[^\n]*\.getFullYear\(\)/g,
+  // `new Date()` como valor padrão de parâmetro (`f(x, now = new Date())`): o "hoje" do aparelho entra por omissão.
+  "new Date() as a default parameter": /\b[A-Za-z_$][\w$]*\s*=\s*new Date\(\)\s*[,)]/g,
   "todayParts(": /\btodayParts\(/g,
 });
 

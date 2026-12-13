@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import {
   buildReportKpis,
   fetchReportsAnalytics,
@@ -28,6 +29,8 @@ export function useReportsData({
   /** Sobe a cada transação criada/editada/excluída no app (#272). */
   refreshKey = 0,
 }) {
+  // O ritmo diário se corta no hoje da ORGANIZAÇÃO; sem o dia ainda a leitura espera (nunca o relógio do aparelho).
+  const { today: todayIso } = useOrganizationToday();
   const [state, setState] = useState(EMPTY_STATE);
   // Chave (org + período) da última leitura BEM-SUCEDIDA. Mesma chave = recarga
   // depois de uma transação: os gráficos ficam até os novos chegarem, e uma falha
@@ -38,6 +41,11 @@ export function useReportsData({
     if (!enabled || !organizationId) {
       loadedKeyRef.current = null;
       setState(EMPTY_STATE);
+      return;
+    }
+    if (!todayIso) {
+      loadedKeyRef.current = null;
+      setState({ ...EMPTY_STATE, isLoading: true });
       return;
     }
 
@@ -51,7 +59,7 @@ export function useReportsData({
       ? { ...current, isRefreshing: true, error: "" }
       : { ...EMPTY_STATE, isLoading: true, error: "" }));
 
-    fetchReportsAnalytics(organizationId, periodo)
+    fetchReportsAnalytics(organizationId, periodo, todayIso)
       .then((result) => {
         if (cancelled) return;
         setState({
@@ -84,7 +92,7 @@ export function useReportsData({
     return () => {
       cancelled = true;
     };
-  }, [enabled, organizationId, periodo, refreshKey]);
+  }, [enabled, organizationId, periodo, refreshKey, todayIso]);
 
   const kpis = useMemo(
     () => buildReportKpis(state.monthlyData),

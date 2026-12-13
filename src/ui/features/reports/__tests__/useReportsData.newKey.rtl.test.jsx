@@ -14,6 +14,7 @@ vi.mock("../../../data/reportsAdapter.js", async (importOriginal) => ({
   fetchReportsAnalytics: (...args) => fetchMock(...args),
 }));
 import { useReportsData } from "../useReportsData.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const result = { monthlyData: [{ m: "nov", r: 1, g: 1 }], drift: { driftData: [], driftColors: {} }, compositionData: [] };
 afterEach(() => {
