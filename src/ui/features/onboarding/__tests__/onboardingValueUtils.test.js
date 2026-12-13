@@ -5,6 +5,7 @@ import {
   formatLocalIsoDate,
   parseMoneyInput,
 } from "../onboardingValueUtils.js";
+import { userTodayYmd } from "../../../time/useUserToday.js";
 
 describe("onboardingValueUtils", () => {
   it("converte valores monetários brasileiros com milhar", () => {
@@ -24,7 +25,7 @@ describe("onboardingValueUtils", () => {
       recVal: "2.200,00",
       recDia: "10",
       recTipo: "fixo",
-    }, new Date(2026, 2, 24, 10, 0, 0))).toMatchObject({
+    }, "2026-03-24")).toMatchObject({
       desc: "Salário",
       val: 2200,
       dia: 10,
@@ -32,6 +33,19 @@ describe("onboardingValueUtils", () => {
       inicio: "Mar 2026",
       valorTipo: "fixo",
     });
+  });
+
+  it("T22: o aparelho já está em 01/04, mas o fuso escolhido no resumo ainda está em 31/03 — a prévia parte de 31/03", () => {
+    const now = new Date("2026-04-01T01:00:00Z"); // aparelho (UTC) = 01/04; São Paulo = 31/03
+    const todayYmd = userTodayYmd({ now, userTimezone: "America/Sao_Paulo" });
+    expect(todayYmd).toBe("2026-03-31");
+    const preview = buildImmediateRecurringPreview({ temRec: "sim", recVal: "1.000,00", recDia: "31" }, todayYmd);
+    expect(preview).toMatchObject({ proximo: "31/03/2026", inicio: "Mar 2026" });
+  });
+
+  it("sem o dia do fuso escolhido não há prévia (nunca o relógio do aparelho)", () => {
+    expect(buildImmediateRecurringPreview({ temRec: "sim", recVal: "1.000,00", recDia: "10" })).toBeNull();
+    expect(buildImmediateRecurringPreview({ temRec: "sim", recVal: "1.000,00", recDia: "10" }, null)).toBeNull();
   });
 
   it("gera descrição coerente para o tipo de organização selecionado", () => {

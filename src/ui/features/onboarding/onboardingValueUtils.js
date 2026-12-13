@@ -52,7 +52,8 @@ export function buildOrganizationDescription(orgType) {
   return "Organizacao criada no onboarding";
 }
 
-export function formatLocalIsoDate(now = new Date()) {
+/** `now` = um `Date` civil já decidido pelo chamador (nunca o relógio do aparelho como padrão). */
+export function formatLocalIsoDate(now) {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
@@ -70,7 +71,7 @@ function formatMonthYearPtBr(date) {
   return `${MONTHS_SHORT_PT[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-function resolveNextRecurringDate(dayOfMonth, now = new Date()) {
+function resolveNextRecurringDate(dayOfMonth, now) {
   const day = Number.parseInt(dayOfMonth, 10) || 5;
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let next = new Date(now.getFullYear(), now.getMonth(), day);
@@ -82,7 +83,13 @@ function resolveNextRecurringDate(dayOfMonth, now = new Date()) {
   return next;
 }
 
-export function buildImmediateRecurringPreview(data, now = new Date()) {
+/**
+ * `todayYmd` = o dia de hoje no fuso ESCOLHIDO no resumo do cadastro (F-K1; F-F5 sobre o instante e esse fuso).
+ * Sem ele não há prévia (nunca o dia do aparelho).
+ */
+export function buildImmediateRecurringPreview(data, todayYmd) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(todayYmd ?? ""))) return null;
+  const now = new Date(Number(todayYmd.slice(0, 4)), Number(todayYmd.slice(5, 7)) - 1, Number(todayYmd.slice(8, 10)));
   const value = parseOnboardingMoney(data?.recVal, data?.orgMoeda);
   if (data?.temRec !== "sim" || value == null || value <= 0) return null;
 

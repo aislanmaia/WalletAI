@@ -60,6 +60,8 @@ describe("the real tree", () => {
     ]);
     // O F-2 esvaziou a lista dele (a demonstração e o calendário trocaram o "hoje" do aparelho pela fundação).
     expect(PENDING_SWEEP).toEqual({});
+    // O T-1 (cadastro) esvaziou a dele: a prévia da recorrência e a data do cadastro recebem o dia do fuso escolhido.
+    expect(PENDING_ONBOARDING).toEqual({});
   });
 });
 
