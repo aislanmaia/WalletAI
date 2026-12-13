@@ -206,7 +206,8 @@ async function refreshBadge(deps) {
 /**
  * Ao abrir o app logado: reenvia ao backend a assinatura deste aparelho e atualiza o selo. Só reaproveita uma
  * assinatura criada pelo MESMO usuário (`fincla_push_owner`); de outro (ou sem dono) é desassinada, nunca re-registrada.
- * Sem assinatura ou com o backend desligado, limpa o selo. Nunca lança.
+ * Se o navegador perdeu a assinatura que esse usuário criou aqui, reassina sozinho. Sem assinatura nem dono, ou com o
+ * backend desligado, limpa o selo. Nunca lança.
  */
 export async function syncOnStart(deps = realDeps()) {
   try {
@@ -214,8 +215,9 @@ export async function syncOnStart(deps = realDeps()) {
     if (!userId || getPushSupport(deps.env) !== "available" || deps.env.permission !== "granted") return false;
     const clearBadge = () => Promise.resolve(deps.setBadge(0)).catch(() => {});
     const registration = await deps.getRegistration();
-    const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
+    let subscription = await registration.pushManager.getSubscription();
+    // Sem assinatura e sem dono: a pessoa nunca ligou (ou desligou) os avisos aqui. Nada a fazer.
+    if (!subscription && deps.getOwner() !== userId) {
       await clearBadge();
       return false;
     }
@@ -223,6 +225,19 @@ export async function syncOnStart(deps = realDeps()) {
     if (!config.enabled) {
       await clearBadge();
       return false;
+    }
+    // A pessoa ligou os avisos aqui e nunca desligou, mas o navegador perdeu a assinatura (o serviço de push a
+    // derrubou ou o Chrome a trocou). Com a permissão já dada, reassinar não precisa de toque: refaz e reenvia,
+    // senão os avisos param em silêncio.
+    if (!subscription) {
+      if (!config.vapid_public_key) {
+        await clearBadge();
+        return false;
+      }
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(config.vapid_public_key),
+      });
     }
     // Chave VAPID trocada: sem toque não dá para reassinar. Remove a velha (backend + navegador); a pessoa religa na tela.
     if (!subscriptionMatchesKey(subscription, config.vapid_public_key)) {
