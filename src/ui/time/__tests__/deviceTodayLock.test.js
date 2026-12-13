@@ -118,8 +118,8 @@ describe("the lock itself fails when it should", () => {
     expect(checkLock({ files: {}, exceptions: { [FILE]: { "todayLocalYmd(": 1 } } })[0]).toContain("Remove it from the list");
   });
   it("does not count the definition of an old helper, only its callers", () => {
-    expect(lock("export function todayLocalYmd(now = new Date()) {}\nexport const localToday = () => 1;\nexport function useToday() {}")).toEqual([]);
-    expect(scanText("export function todayLocalYmd(now) {}\nconst a = todayLocalYmd();")).toEqual({ "todayLocalYmd(": 1 });
+    expect(lock("export function localToday(now = new Date()) {}\nexport const useToday = () => 1;")).toEqual([]);
+    expect(scanText("export function localToday(now) {}\nconst a = localToday();")).toEqual({ "localToday(": 1 });
   });
   it("skips tests, fixtures and the foundation folder", () => {
     for (const file of ["src/ui/features/foo/__tests__/Foo.test.js", "src/ui/Foo.rtl.test.jsx", "src/api/__fixtures__/x.json", "src/ui/time/zonedFormat.js", "src/test/helper.js"]) {

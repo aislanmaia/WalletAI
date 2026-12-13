@@ -47,9 +47,10 @@ vi.mock("../../../api/goals", () => ({
 }));
 
 import { LifeProjectsPage } from "../LifeProjectsPage.jsx";
-import { todayLocalYmd as today } from "../../data/transactionsAdapter.js";
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-13T15:00:00Z")); // fixed day: the aporte date is the user's today (no session: Brasília)
   goals = [META];
   accounts = [MAIN, SAVINGS, EURO];
   balances = [
@@ -60,7 +61,7 @@ beforeEach(() => {
   reserved = { totals: [], by_account: [], by_goal: [] };
   reservedFails = false;
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 
 const money = (text) => new RegExp(text.replace(/\s/g, "\\s").replace(/\$/g, "\\$"));
 
@@ -83,7 +84,7 @@ describe("+ Aportar", () => {
 
     await waitFor(() => expect(contribute).toHaveBeenCalled());
     expect(contribute).toHaveBeenCalledWith("g1", {
-      amount: 400, contributed_at: today(), note: "Salário de novembro", account_id: "acc-main",
+      amount: 400, contributed_at: "2026-12-13", note: "Salário de novembro", account_id: "acc-main",
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });

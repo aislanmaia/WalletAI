@@ -11,6 +11,6 @@ export const PERMANENT_EXCEPTIONS = Object.freeze({
 
 /** As próprias definições dos helpers antigos não contam (quem os chama é que conta). */
 export const DEFINITION_LINES = Object.freeze([
-  /\b(?:export\s+)?(?:async\s+)?function\s+(?:todayLocalYmd|localToday|useToday)\b/,
-  /\b(?:export\s+)?const\s+(?:todayLocalYmd|localToday|useToday)\s*=/,
+  /\b(?:export\s+)?(?:async\s+)?function\s+(?:localToday|useToday)\b/,
+  /\b(?:export\s+)?const\s+(?:localToday|useToday)\s*=/,
 ]);

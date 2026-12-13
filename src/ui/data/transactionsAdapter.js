@@ -1239,18 +1239,6 @@ export function buildRefundLinkedTxFromUi(ui) {
   };
 }
 
-/**
- * Data local do dia do APARELHO (YYYY-MM-DD). Fora de uso aqui: o adaptador recebe o dia por parâmetro
- * (hoje do usuário, F-H3). Fica exportada só até a Nova transação (T-4) deixar de importá-la.
- */
-export function todayLocalYmd(now = new Date()) {
-  const d = now;
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
 function novaTxDateStorageKey(organizationId) {
   return `fincla.v2.novaTxDate.${organizationId || "default"}`;
 }
