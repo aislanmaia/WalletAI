@@ -20,6 +20,10 @@ const CARD_PAD_START = 18; // tokens-ok: pad-esq 18 do cartão (SPEC §2.1 linha
 const LABEL_VALUE_GAP = 3; // tokens-ok: gap 3 entre rótulo e valor (SPEC §2.1 linha 3)
 const BUTTON_HEIGHT = 38; // tokens-ok: altura do botão `Trocar` (SPEC §2.1 linha 4; entre CONTROL_H.sm e md)
 
+// Rótulo e valor = os dos cards vizinhos do resumo (StepBlocks DoneStep): `--ob-fs-small` / `--ob-fs-opt`, na escala do onboarding.
+const LABEL_STYLE = { fontSize: "var(--ob-fs-small, 13px)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: T.inkLight }; // tokens-ok: rótulo dos cards vizinhos (escala --ob-* do onboarding)
+const VALUE_STYLE = { fontSize: "var(--ob-fs-opt, 16px)", lineHeight: 1.3, fontWeight: 400, color: T.inkLight, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }; // tokens-ok: valor dos cards vizinhos (escala --ob-* do onboarding)
+
 function useZoneClock(zone) {
   const now = useMinuteClock();
   return { short: shortZoneName(zone), hour: formatHour(now, zone) ?? "--:--" };
@@ -31,10 +35,9 @@ function Card({ zone, onOpen, triggerRef }) {
   return (
     <div data-spec="2.1.1" style={{ display: "flex", alignItems: "center", gap: SPACE[16], height: CARD_HEIGHT, boxSizing: "border-box", padding: `0 ${SPACE[14]}px 0 ${CARD_PAD_START}px`, background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, minWidth: 0 }}>
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: LABEL_VALUE_GAP }}>
-        {/* tokens-ok: rótulo e valor = os dos cards vizinhos (StepBlocks DoneStep): --ob-fs-small/--ob-fs-opt, 600, .06em */}
-        <span data-spec="2.1.2" style={{ fontSize: "var(--ob-fs-small, 13px)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: T.inkLight }}>{LABEL}</span>
-        <span data-spec="2.1.3" style={{ fontSize: "var(--ob-fs-opt, 16px)", lineHeight: 1.3, fontWeight: 400, color: T.inkLight, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>
-          <span style={{ fontWeight: 600, color: T.ink }}>{short}</span>{rest}
+        <span data-spec="2.1.2" style={LABEL_STYLE}>{LABEL}</span>
+        <span data-spec="2.1.3" style={VALUE_STYLE}>
+          <span style={{ ...TYPE.button, fontSize: "inherit", color: T.ink }}>{short}</span>{rest}
         </span>
       </div>
       <button ref={triggerRef} type="button" data-spec="2.1.4" onClick={onOpen}
@@ -51,7 +54,7 @@ function Row({ zone, onOpen, first, triggerRef }) {
     <div role="listitem" data-spec="2.1.5" style={{ borderTop: first ? undefined : `1px solid ${T.border}` }}>
       <button ref={triggerRef} type="button" aria-label={`${ROW_LABEL}: ${short}, trocar`} onClick={onOpen}
         style={{ ...TYPE.rowText, width: "100%", minHeight: TOUCH_TARGET, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `0 ${SPACE[12]}px 0 ${SPACE[14]}px`, border: "none", background: T.surface, cursor: "pointer", textAlign: "left" }}>
-        <span style={{ color: T.inkLight, fontWeight: 600 }}>{ROW_LABEL}</span>
+        <span style={{ ...TYPE.button, color: T.inkLight }}>{ROW_LABEL}</span>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[4], color: T.ink, minWidth: 0 }}>
           <span>{`${short} · ${hour}`}</span>
           <ChevronRight size={16} color={T.inkGhost} aria-hidden="true" />
