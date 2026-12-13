@@ -12,6 +12,10 @@ import { G, NUM } from "../../typography";
 import { Btn } from "../../components/primitives";
 import { CategoryLucideIcon } from "../../components/CategoryLucideIcon.jsx";
 import { LocaleDatePicker } from "../../components/LocaleDatePicker.jsx";
+import { OrgDayHint } from "../timezone/newTransaction/OrgDayHint.jsx";
+import { settledSubtext } from "../timezone/newTransaction/newTransactionDay.js";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
+import { useUserToday } from "../../time/useUserToday.js";
 import { NovaTransacaoImpactPanel } from "../../components/NovaTransacaoImpactPanel.jsx";
 import { APP_UI_LOCALE } from "../../appLocale.js";
 import { detailLabelPtForTag } from "../../data/categoryLabels.js";
@@ -63,19 +67,16 @@ import {
   createTransactionPayloadFingerprint,
   formatTransactionsApiError,
   formatYmdToLocaleDisplay,
-  hasRetainedCreateIdempotencyKey,
   isCreateTransactionErrorMaybePersisted,
   clampNovaTxPrefsParcelas,
   initialNovaTransacaoDateYmd,
   isUuidString,
   normalizeStoredNovaTxPaymentMethod,
-  paidAtIsoForSettlement,
   readStoredNovaTransacaoPrefs,
   releaseCreateIdempotencyKey,
   resolveStoredNovaTxCategorySelection,
   serializeNovaTxFormStateToStoredPrefs,
   shouldApplyStoredNovaTxCategoryPrefs,
-  todayLocalYmd,
   transactionDateIsoFromYmd,
   updateTransactionForUi,
   writeStoredNovaTransacaoDate,
@@ -255,7 +256,10 @@ export const NovaTransacaoModal = ({
   const [recurrencePanelOpen, setRecurrencePanelOpen] = useState(false);
   const [recurrencePanelExiting, setRecurrencePanelExiting] = useState(false);
   const [cardId,    setCardId]    = useState("");
-  const [txDateYmd, setTxDateYmd]  = useState(() => todayLocalYmd());
+  // F-L1: dia sugerido = hoje do usuário (F-H3). Dinheiro (subtexto, aviso) lê o hoje da organização (F-H1), `null` até chegar.
+  const userToday = useUserToday();
+  const { today: orgToday } = useOrganizationToday();
+  const [txDateYmd, setTxDateYmd]  = useState(() => userToday);
   // Fase 0 (cash model): conta de liquidação + "já paguei?" (settlement) p/ métodos não-cartão.
   /* Contas da organização, SEMPRE com a org a que pertencem: trocar de org com o
      drawer montado não pode deixar a lista (nem a escolha) da org anterior valer.
@@ -489,38 +493,6 @@ export const NovaTransacaoModal = ({
   // contradiz a faixa logo abaixo ("este envio é um lançamento novo") e,
   // naquele ponto, já é falsa.
   const lastCreateErrorBaseMessageRef = useRef("");
-  // `paid_at` de "Já paguei" com data de hoje é o INSTANTE do lançamento (#265) —
-  // e a `Idempotency-Key` da criação é a impressão digital do payload. Recalcular
-  // o instante a cada clique mudaria o payload entre a tentativa que falhou de forma
-  // ambígua e o reenvio: chave nova, lançamento DUPLICADO no servidor. O instante é
-  // capturado na primeira tentativa e reaproveitado por todo reenvio deste
-  // lançamento; ele morre junto com as chaves retidas (`releaseFailedCreateKeys`:
-  // sucesso, reabrir, «Nova transação»).
-  //
-  // MAPA por data, não um slot: hoje → ontem → hoje depois de uma falha ambígua
-  // precisa voltar ao instante ORIGINAL de hoje (é ele que está na chave retida).
-  // E o instante só vale enquanto a chave da tentativa que o usou continua retida:
-  // erro definitivo (4xx), chave liberada pelo adapter ou TTL vencido → o próximo
-  // envio é intenção nova e leva a hora de agora.
-  const frozenPaidAtRef = useRef(new Map());
-  const paidAtForAttempt = (ymd) => {
-    const entry = frozenPaidAtRef.current.get(ymd);
-    if (entry && retainedKeySafe(entry.payload)) return entry.iso;
-    frozenPaidAtRef.current.delete(ymd);
-    return paidAtIsoForSettlement(ymd);
-  };
-  /** Congela o instante só quando uma tentativa de fato SAI — é a chave dela que o mantém vivo. */
-  const notePaidAtAttempt = (ymd, payload) => {
-    if (payload?.paid_at) frozenPaidAtRef.current.set(ymd, { iso: payload.paid_at, payload });
-  };
-  const retainedKeySafe = (payload) => {
-    try {
-      return hasRetainedCreateIdempotencyKey(payload);
-    } catch {
-      return false;
-    }
-  };
-
   /**
    * Solta no adapter todas as chaves das tentativas que este drawer abandonou.
    * Chamado sempre que o estado de falha é descartado — a partir daí, um
@@ -556,7 +528,6 @@ export const NovaTransacaoModal = ({
       releaseCreateIdempotencyKey(fingerprint);
     }
     failedCreateFingerprintsRef.current.clear();
-    frozenPaidAtRef.current.clear();
   };
   const [modalCardsRows, setModalityChoicealCardsRows] = useState([]);
   const [modalCardsLoading, setModalityChoicealCardsLoading] = useState(false);
@@ -1059,7 +1030,7 @@ export const NovaTransacaoModal = ({
       setCat(preConfig?.cat || "");
       setSettleAccountId("");
       setAccountTouched(false);
-      setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, preConfig));
+      setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, preConfig, userToday));
       return;
     }
 
@@ -1164,7 +1135,7 @@ export const NovaTransacaoModal = ({
       // linha sem conta) volta à padrão — nunca herda a da abertura anterior.
       setSettleAccountId(preConfig.accountId != null ? String(preConfig.accountId) : "");
       setAccountTouched(false);
-      setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, preConfig));
+      setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, preConfig, userToday));
       return;
     }
 
@@ -1214,7 +1185,7 @@ export const NovaTransacaoModal = ({
     }
     setSettleAccountId("");
     setAccountTouched(false);
-    setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, null));
+    setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, null, userToday));
   }, [open, novaRecorrencia, preConfig, organizationId]);
 
   /** Busca a lista de cartões (linhas do picker do drawer). Reusada pelo fetch inicial e pelo quick-add. */
@@ -1994,9 +1965,9 @@ export const NovaTransacaoModal = ({
             {/* The label is the question ("Já recebi?"); the switch is the answer. It used to flip to
                 "Ainda não recebi" when off, which read as the switch being ON for "not received". */}
             <div style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink }}>{copy.settledToggle}</div>
-            <div style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 1 }}>
+            <div data-spec="2.6.subtexto" style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 1 }}>
               {settled
-                ? (txDateYmd > todayLocalYmd() ? "Entra no saldo na data escolhida." : "Entra no saldo da conta agora.")
+                ? settledSubtext({ date: txDateYmd, orgToday })
                 : copy.pendingHint}
             </div>
           </div>
@@ -2235,7 +2206,6 @@ export const NovaTransacaoModal = ({
       // Preenchido logo antes do POST; o catch usa para lembrar QUAL payload
       // falhou. Fica fora do `try` porque um erro pode acontecer antes dele.
       let attemptedCreatePayload = null;
-      let attemptedPaidAtYmd = null;
       let createdRefund = null;
       try {
         if (method === "credito") {
@@ -2259,7 +2229,7 @@ export const NovaTransacaoModal = ({
           method === "credito" && selectedCardId && selectedCardId !== "novo"
             ? Number(selectedCardId)
             : null;
-        const dateIso = transactionDateIsoFromYmd(txDateYmd);
+        const dateIso = transactionDateIsoFromYmd(txDateYmd, userToday);
         if (isEditingExisting) {
           const effectiveTipoEdit = tipo === "despesa" && isRefund ? "estorno" : tipo;
           if (moveCurrencyUnknown) {
@@ -2319,7 +2289,8 @@ export const NovaTransacaoModal = ({
             cardId: Number.isFinite(cardIdNum) ? cardIdNum : null,
             refundOfTransactionId: isRefund ? refund.refundOfTransactionId : null,
             accountId: effectiveAccountId || null,
-            paidAt: method !== "credito" && settled ? paidAtForAttempt(txDateYmd) : null,
+            // F-L5: `paid_on` = o dia escolhido (dia civil), nunca um instante; o mesmo lançamento gera o mesmo payload (chave de idempotência estável).
+            paidOn: method !== "credito" && settled ? txDateYmd : null,
           });
           // Portão da confirmação inline. Pergunta ao ADAPTER se este reenvio
           // é garantidamente um replay. O modal já teve a própria conta (comparar fingerprints num `ref`),
@@ -2342,8 +2313,6 @@ export const NovaTransacaoModal = ({
             return;
           }
           attemptedCreatePayload = createPayload;
-          attemptedPaidAtYmd = txDateYmd;
-          notePaidAtAttempt(txDateYmd, createPayload);
           const created = await createTransactionForUi(createPayload);
           if (isRefund) createdRefund = created ?? null;
           // Sucesso: esta tentativa acabou e qualquer outra que tenha falhado
@@ -2370,11 +2339,6 @@ export const NovaTransacaoModal = ({
         // gravado) — não para travar o reenvio, que a chave já protege, mas
         // para o portão acima avisar caso os dados mudem antes dele.
         const ambiguous = !isEditingExisting && isCreateTransactionErrorMaybePersisted(err);
-        // Erro que prova que nada foi gravado (4xx), ou chave solta pelo adapter:
-        // o instante congelado não protege mais nada — o próximo envio usa a hora atual.
-        if (attemptedPaidAtYmd != null && (!ambiguous || createErrorReleasedIdempotencyKey(err))) {
-          frozenPaidAtRef.current.delete(attemptedPaidAtYmd);
-        }
         // A chave sobrevive ao erro? Se o adapter a liberou (mismatch, ou
         // in-flight órfão), o próximo envio é lançamento NOVO e a promessa de
         // "não duplica" deixaria de ser verdade — a mensagem específica desses
@@ -2506,7 +2470,7 @@ export const NovaTransacaoModal = ({
     setAccountTouched(false);
     setSavedMove(null);
     resetMoveState();
-    setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, null));
+    setTxDateYmd(initialNovaTransacaoDateYmd(organizationId, null, userToday));
     setReview(false); resetMobileStep(); setSuccess(false); setSuccessOverlay(false);
     setTxSubmitError(""); setTxSubmitting(false); setTxCreateFailed(false); setTxCreateErrorAmbiguous(false); setTxRetryConfirmPending(false); setDescError(false);
     retryConfirmedRef.current = false;
@@ -2975,10 +2939,11 @@ export const NovaTransacaoModal = ({
                     value={txDateYmd}
                     onChange={(v) => {
                       setTxDateYmd(v);
-                      writeStoredNovaTransacaoDate(organizationId, v);
+                      writeStoredNovaTransacaoDate(organizationId, v, userToday);
                     }}
                   />
                   <InstallmentDueNote preConfig={preConfig} />
+                  <OrgDayHint date={txDateYmd} settled={settled} method={method} />
                 </div>
 
                 {/* Método de pagamento */}
@@ -3988,10 +3953,11 @@ export const NovaTransacaoModal = ({
                       value={txDateYmd}
                       onChange={(v) => {
                         setTxDateYmd(v);
-                        writeStoredNovaTransacaoDate(organizationId, v);
+                        writeStoredNovaTransacaoDate(organizationId, v, userToday);
                       }}
                     />
                   <InstallmentDueNote preConfig={preConfig} />
+                  <OrgDayHint date={txDateYmd} settled={settled} method={method} />
                   </div>
                 </div>
                 <div>

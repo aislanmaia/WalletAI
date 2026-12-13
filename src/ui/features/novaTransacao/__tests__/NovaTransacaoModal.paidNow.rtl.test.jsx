@@ -1,25 +1,24 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * #265 — "Já paguei" promete "Entra no saldo da conta agora", mas `paid_at` saía
- * fixo ao meio-dia: lançado às 08:15, o pagamento só entrava no saldo à tarde.
- * Relógio fixo DE MANHÃ: com o meio-dia fixo este teste falha.
+ * T-4 (F-L1..F-L6): "Já paguei" manda `paid_on` = o DIA CIVIL escolhido, nunca um instante (`paid_at`); a data
+ * sugerida é o hoje do USUÁRIO; o subtexto e o aviso comparam com o hoje da ORGANIZAÇÃO (servidor).
+ * Relógio e fusos fixados pelo teste (instantes T22/T08 da SPEC): nada depende da máquina.
  *
- * Mock só no limite HTTP (`apiClient`): o modal, `buildCreateTransactionPayload`
- * e `createTransactionForUi` rodam de verdade.
- *
- * Sem `{ timeout }` por teste: vale o teto global de `vite.config.ts` (45 s).
- * Os `20000`/`30000` que havia aqui REBAIXAVAM esse teto e, sob a carga de um
- * gate, derrubavam o teste por tempo (mesmo motivo do NovaTransacaoModal.rtl).
+ * Mock só no limite HTTP (`apiClient`) e em `getOrganization`: o modal, `buildCreateTransactionPayload` e
+ * `createTransactionForUi` rodam de verdade. Sem `{ timeout }` por teste: vale o teto global de `vite.config.ts`.
  */
 
 vi.mock("../../../../api/client", async () => {
   const actual = await vi.importActual("../../../../api/client");
   return { ...actual, default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() } };
 });
+vi.mock("../../../../api/organizations", () => ({
+  getOrganization: vi.fn(), updateOrganizationTimezone: vi.fn(), confirmOrganizationTimezone: vi.fn(),
+}));
 
 const MOCK_CATEGORY_OPTIONS = [{ value: "cat-1", label: "Alimentação" }];
 const MOCK_CATEGORY_ROWS = [{ id: "cat-1", labelPt: "Alimentação", iconKey: null }];
@@ -45,18 +44,24 @@ vi.mock("../useNovaTransacaoPeriodSaldo.js", () => ({
 }));
 
 import apiClient from "../../../../api/client";
+import { getOrganization } from "../../../../api/organizations";
 import { noteIdempotencySupport, resetIdempotencySupportObservation } from "../../../../api/idempotency";
+import { ActiveOrganizationProvider } from "../../../time/ActiveOrganizationProvider.jsx";
+import { T08, T22 } from "../../../time/__tests__/instants.js";
 import { NovaTransacaoModal } from "../NovaTransacaoModal.jsx";
 
-const MORNING = new Date(2026, 10, 4, 8, 15, 42); // 04/11/2026 08:15:42, hora local
+const HINT_13_12 = "Para você já é 13/12. Na organização ainda é 12/12 (Brasília, 22:00): o valor entra no saldo quando chegar 13/12 lá.";
+const org = (over = {}) => ({ id: "org-1", name: "Casa", timezone: "America/Sao_Paulo", timezone_confirmed: true, today: "2026-12-12", ...over });
+const TOKYO_USER = { id: 1, timezone: "Asia/Tokyo" };
 
 beforeEach(() => {
   localStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(MORNING);
+  vi.setSystemTime(T22); // org SP: 12/12 22:00; user Tokyo: 13/12 10:00
+  vi.mocked(getOrganization).mockReset().mockResolvedValue(org());
   apiClient.get.mockImplementation((url) => {
     if (url === "/balances") {
-      return Promise.resolve({ data: { as_of: "2026-11-04T08:15:42", total: { amount: "0", currency: "BRL" }, consolidation: null,
+      return Promise.resolve({ data: { as_of: "2026-12-12T22:00:00", total: { amount: "0", currency: "BRL" }, consolidation: null,
         accounts: [{ account_id: "acc-a", name: "Conta A", include_in_total: true, balance: { amount: "0", currency: "BRL" } }] } });
     }
     return Promise.resolve({ data: [] });
@@ -75,52 +80,117 @@ const preConfig = (extra = {}) => ({
   tags: [], detailTagIds: [], detailTagDisplayById: {}, ...extra,
 });
 
+function Harness({ organizationId = "org-1", organization = org(), user = TOKYO_USER, ...props }) {
+  return (
+    <ActiveOrganizationProvider organizationId={organizationId} initialOrganization={organization} user={user}>
+      <NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId={organizationId} dataMode="live" preConfig={preConfig()} {...props} />
+    </ActiveOrganizationProvider>
+  );
+}
+
+const txPosts = () => apiClient.post.mock.calls.filter(([url]) => url === "/transactions");
+
 async function confirm(user) {
   await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
   await user.click(await screen.findByRole("button", { name: /Confirmar despesa/i }));
-  await waitFor(() => expect(apiClient.post.mock.calls.some(([url]) => url === "/transactions")).toBe(true));
-  return apiClient.post.mock.calls.find(([url]) => url === "/transactions")[1];
+  await waitFor(() => expect(txPosts().length).toBeGreaterThan(0));
+  return txPosts()[txPosts().length - 1][1];
 }
 
-describe("NovaTransacaoModal — 'Já paguei' com data de hoje (#265)", () => {
-  it("de manhã, paid_at é a hora de parede do lançamento, sem fuso — não o meio-dia", async () => {
+describe("NovaTransacaoModal — 'Já paguei' manda o dia civil (F-L5)", () => {
+  it("T22: a data sugerida é o hoje do usuário (13/12) e paid_on é esse dia, sem paid_at nem instante", async () => {
     const user = userEvent.setup();
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig()} />);
+    render(<Harness />);
     expect(await screen.findByRole("switch", { name: "Já paguei" })).toHaveAttribute("aria-checked", "true");
     const body = await confirm(user);
-    expect(body.paid_at).toBe("2026-11-04T08:15:42");
+    expect(body.paid_on).toBe("2026-12-13");
+    expect(body.paid_at).toBeUndefined();
+    expect(body.date).toBe("2026-12-13T12:00:00");
   });
 
-  it("à noite (22:30), paid_at continua no MESMO dia — sem fuso que o empurre para amanhã em UTC", async () => {
-    vi.setSystemTime(new Date(2026, 10, 4, 22, 30, 0));
+  it("data passada: paid_on é o dia escolhido", async () => {
     const user = userEvent.setup();
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig()} />);
+    render(<Harness preConfig={preConfig({ dateIso: "2026-12-01" })} />);
     const body = await confirm(user);
-    expect(body.paid_at).toBe("2026-11-04T22:30:00");
+    expect(body.paid_on).toBe("2026-12-01");
   });
 
-  it("data futura: a dica não promete 'agora'", async () => {
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig({ dateIso: "2026-11-10" })} />);
-    expect(await screen.findByText("Entra no saldo na data escolhida.")).toBeInTheDocument();
-    expect(screen.queryByText("Entra no saldo da conta agora.")).toBeNull();
-  });
-
-  it("data de hoje: a dica continua 'agora'", async () => {
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig()} />);
-    expect(await screen.findByText("Entra no saldo da conta agora.")).toBeInTheDocument();
-  });
-
-  it("data passada mantém a convenção do meio-dia", async () => {
+  it("data futura continua permitida (F-L2): paid_on é o dia futuro", async () => {
     const user = userEvent.setup();
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig({ dateIso: "2026-11-01" })} />);
+    render(<Harness preConfig={preConfig({ dateIso: "2026-12-20" })} />);
     const body = await confirm(user);
-    expect(body.paid_at).toBe("2026-11-01T12:00:00");
+    expect(body.paid_on).toBe("2026-12-20");
+  });
+
+  it("desligado: não manda paid_on", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(await screen.findByRole("switch", { name: "Já paguei" }));
+    const body = await confirm(user);
+    expect(body.paid_on).toBeUndefined();
   });
 });
 
-describe("NovaTransacaoModal — o instante do 'Já paguei' não quebra o reenvio protegido", () => {
-  it("erro de rede ambíguo, 6 s depois reenvia: mesmo paid_at, mesma Idempotency-Key, sem faixa de confirmação", async () => {
-    // Servidor que já provou suporte a Idempotency-Key: é o caso em que o reenvio vai direto.
+describe("NovaTransacaoModal — subtexto (F-L3) e aviso (F-L4, §2.6)", () => {
+  it("T22, data 13/12: subtexto com o dia da organização e o aviso, com os quatro valores", async () => {
+    render(<Harness />);
+    const subtext = await screen.findByText("Entra no saldo em 13/12 (dia da organização).");
+    expect(subtext).toHaveAttribute("data-spec", "2.6.subtexto");
+    const hint = await screen.findByTestId("org-day-hint");
+    expect(hint).toHaveTextContent(HINT_13_12);
+    expect(hint).toHaveAttribute("data-spec", "2.6.aviso");
+  });
+
+  it("T08: usuário e organização no mesmo dia: 'agora' e nenhum aviso", async () => {
+    vi.setSystemTime(T08);
+    render(<Harness organization={org()} user={{ id: 1, timezone: "America/Sao_Paulo" }} preConfig={preConfig({ dateIso: "2026-12-12" })} />);
+    expect(await screen.findByText("Entra no saldo da conta agora.")).toBeInTheDocument();
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+  });
+
+  it("data 20/12 (futura): subtexto com o dia, sem aviso (a data passa do hoje do usuário)", async () => {
+    render(<Harness preConfig={preConfig({ dateIso: "2026-12-20" })} />);
+    expect(await screen.findByText("Entra no saldo em 20/12 (dia da organização).")).toBeInTheDocument();
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+  });
+
+  it("desligado: sem aviso e o subtexto antigo de 'ainda não'", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(await screen.findByRole("switch", { name: "Já paguei" }));
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+    expect(screen.queryByText(/^Entra no saldo/)).toBeNull();
+  });
+
+  it("organização sem 'today' (ainda não chegou): subtexto neutro e nenhum aviso, nunca 'agora'", async () => {
+    vi.mocked(getOrganization).mockReturnValue(new Promise(() => {}));
+    render(<Harness organization={null} />);
+    expect(await screen.findByText("Entra no saldo no dia 13/12.")).toBeInTheDocument();
+    expect(screen.queryByText("Entra no saldo da conta agora.")).toBeNull();
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+  });
+
+  it("trocar a organização com a leitura da anterior ainda em voo: a resposta atrasada dela não vira aviso", async () => {
+    let lateOrg1;
+    let resolveOrg2;
+    vi.mocked(getOrganization).mockImplementation((id) => new Promise((resolve) => {
+      if (id === "org-1") lateOrg1 = resolve;
+      else resolveOrg2 = resolve;
+    }));
+    const { rerender } = render(<Harness organization={null} />);
+    expect(await screen.findByText("Entra no saldo no dia 13/12.")).toBeInTheDocument();
+    rerender(<Harness organizationId="org-2" organization={null} />);
+    await act(async () => { lateOrg1(org()); }); // org-1 diria "12/12": o aviso apareceria se a resposta entrasse
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+    expect(screen.getByText("Entra no saldo no dia 13/12.")).toBeInTheDocument();
+    await act(async () => { resolveOrg2(org({ id: "org-2", today: "2026-12-13" })); });
+    expect(await screen.findByText("Entra no saldo da conta agora.")).toBeInTheDocument();
+    expect(screen.queryByTestId("org-day-hint")).toBeNull();
+  });
+});
+
+describe("NovaTransacaoModal — o reenvio protegido não depende da hora (paid_on é estável)", () => {
+  it("erro de rede ambíguo, 6 s depois reenvia: mesmo paid_on, mesma Idempotency-Key, sem faixa de confirmação", async () => {
     noteIdempotencySupport();
     let failing = true;
     apiClient.post.mockImplementation((url, body) => {
@@ -129,45 +199,27 @@ describe("NovaTransacaoModal — o instante do 'Já paguei' não quebra o reenvi
       return Promise.resolve({ data: { id: 7, ...body }, headers: { "Idempotent-Replay": "false" } });
     });
     const user = userEvent.setup();
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig()} />);
+    render(<Harness />);
     await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
     await user.click(await screen.findByRole("button", { name: /Confirmar despesa/i }));
     const retry = await screen.findByRole("button", { name: "Tentar novamente" }, { timeout: 8000 });
-
-    const txPosts = () => apiClient.post.mock.calls.filter(([url]) => url === "/transactions");
     const failedCount = txPosts().length;
     const first = txPosts()[0];
 
-    vi.setSystemTime(new Date(MORNING.getTime() + 6000));
+    vi.setSystemTime(new Date(T22.getTime() + 6000));
     failing = false;
     await user.click(retry);
 
     await waitFor(() => expect(txPosts().length).toBe(failedCount + 1));
     expect(screen.queryByText(/Confira seu extrato antes de continuar/i)).toBeNull();
     const resend = txPosts()[failedCount];
-    expect(resend[1].paid_at).toBe(first[1].paid_at);
+    expect(resend[1].paid_on).toBe("2026-12-13");
+    expect(resend[1]).toEqual(first[1]);
     expect(resend[2].headers["Idempotency-Key"]).toBe(first[2].headers["Idempotency-Key"]);
     expect(await screen.findByText("Despesa registrada!")).toBeInTheDocument();
   });
 
-  it("o instante congelado morre com a sessão do drawer: reabrir e lançar de novo usa o instante novo", async () => {
-    const user = userEvent.setup();
-    const props = { onClose: vi.fn(), onTransactionSaved: vi.fn(), isMobile: false, organizationId: "org-1", dataMode: "live", preConfig: preConfig() };
-    const { rerender } = render(<NovaTransacaoModal open {...props} />);
-    const first = await confirm(user);
-    expect(await screen.findByText("Despesa registrada!")).toBeInTheDocument();
-
-    rerender(<NovaTransacaoModal open={false} {...props} />);
-    const later = new Date(MORNING.getTime() + 60_000);
-    vi.setSystemTime(later);
-    apiClient.post.mockClear();
-    rerender(<NovaTransacaoModal open {...props} preConfig={preConfig({ desc: "Padaria (tarde)" })} />);
-    const second = await confirm(user);
-    expect(second.paid_at).toBe("2026-11-04T08:16:42");
-    expect(second.paid_at).not.toBe(first.paid_at);
-  });
-
-  it("hoje → ontem → hoje depois de falha ambígua: o reenvio de hoje reaproveita o instante e a chave originais", async () => {
+  it("hoje → outro dia → hoje depois de falha ambígua: o reenvio de hoje reaproveita a chave original", async () => {
     noteIdempotencySupport();
     let failing = true;
     apiClient.post.mockImplementation((url, body) => {
@@ -175,16 +227,14 @@ describe("NovaTransacaoModal — o instante do 'Já paguei' não quebra o reenvi
       if (failing) return Promise.reject(Object.assign(new Error("Network Error"), { isAxiosError: true, code: "ERR_NETWORK", request: {} }));
       return Promise.resolve({ data: { id: 8, ...body }, headers: { "Idempotent-Replay": "false" } });
     });
-    const txPosts = () => apiClient.post.mock.calls.filter(([url]) => url === "/transactions");
     const user = userEvent.setup();
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig()} />);
+    render(<Harness preConfig={preConfig({ dateIso: "2026-12-10" })} />);
     await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
     await user.click(await screen.findByRole("button", { name: /Confirmar despesa/i }));
     await screen.findByRole("button", { name: "Tentar novamente" }, { timeout: 8000 });
     const first = txPosts()[0];
     const sentBefore = txPosts().length;
 
-    // Troca o dia pelo calendário do próprio campo (novembro/2026 já é o mês aberto).
     const setDate = async (day) => {
       await user.click(screen.getByRole("button", { name: /^Editar$/i }));
       await user.click(document.getElementById("nova-tx-date-desktop"));
@@ -193,79 +243,21 @@ describe("NovaTransacaoModal — o instante do 'Já paguei' não quebra o reenvi
       await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
     };
 
-    // Ontem: outro lançamento — não protegido, pede confirmação; a pessoa confirma
-    // e ESTE envio também falha de forma ambígua (a data de ontem tem a própria chave).
-    vi.setSystemTime(new Date(MORNING.getTime() + 3000));
-    await setDate(3);
+    await setDate(9);
     await user.click(await screen.findByRole("button", { name: "Tentar novamente" }));
     await user.click(await screen.findByRole("button", { name: "Registrar assim mesmo" }));
     await waitFor(() => expect(txPosts().length).toBeGreaterThan(sentBefore));
     await screen.findByRole("button", { name: "Tentar novamente" }, { timeout: 8000 });
-    expect(txPosts()[txPosts().length - 1][1].paid_at).toBe("2026-11-03T12:00:00");
-    const sentAfterYesterday = txPosts().length;
+    expect(txPosts()[txPosts().length - 1][1].paid_on).toBe("2026-12-09");
+    const sentAfterOther = txPosts().length;
 
-    // De volta a hoje, segundos depois: é o MESMO lançamento — vai direto, mesma chave.
-    vi.setSystemTime(new Date(MORNING.getTime() + 9000));
-    await setDate(4);
+    await setDate(10);
     failing = false;
     await user.click(await screen.findByRole("button", { name: "Tentar novamente" }));
-    await waitFor(() => expect(txPosts().length).toBe(sentAfterYesterday + 1));
+    await waitFor(() => expect(txPosts().length).toBe(sentAfterOther + 1));
     expect(screen.queryByText(/Confira seu extrato antes de continuar/i)).toBeNull();
-    const resend = txPosts()[sentAfterYesterday];
-    expect(resend[1].paid_at).toBe(first[1].paid_at);
+    const resend = txPosts()[sentAfterOther];
+    expect(resend[1]).toEqual(first[1]);
     expect(resend[2].headers["Idempotency-Key"]).toBe(first[2].headers["Idempotency-Key"]);
   });
-
-  it("erro definitivo (422) e novo envio depois: usa a hora atual, não a congelada", async () => {
-    let calls = 0;
-    apiClient.post.mockImplementation((url, body) => {
-      if (url !== "/transactions") return Promise.resolve({ data: {}, headers: {} });
-      calls += 1;
-      if (calls === 1) {
-        return Promise.reject(Object.assign(new Error("422"), { isAxiosError: true, response: { status: 422, data: { detail: "Valor inválido." } } }));
-      }
-      return Promise.resolve({ data: { id: 9, ...body }, headers: {} });
-    });
-    const txPosts = () => apiClient.post.mock.calls.filter(([url]) => url === "/transactions");
-    const user = userEvent.setup();
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig()} />);
-    await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
-    await user.click(await screen.findByRole("button", { name: /Confirmar despesa/i }));
-    await screen.findByRole("button", { name: "Tentar novamente" });
-    expect(txPosts()[0][1].paid_at).toBe("2026-11-04T08:15:42");
-
-    // Um minuto depois — ainda dentro do TTL da chave retida: é o 4xx (nada gravado)
-    // que solta o instante, não o vencimento da chave.
-    vi.setSystemTime(new Date(2026, 10, 4, 8, 16, 42));
-    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    await waitFor(() => expect(txPosts().length).toBe(2));
-    expect(txPosts()[1][1].paid_at).toBe("2026-11-04T08:16:42");
-  });
-
-  it("falha ambígua e a chave retida expira (11 min): o novo envio leva a hora atual", async () => {
-    noteIdempotencySupport();
-    let failing = true;
-    apiClient.post.mockImplementation((url, body) => {
-      if (url !== "/transactions") return Promise.resolve({ data: {}, headers: {} });
-      if (failing) return Promise.reject(Object.assign(new Error("Network Error"), { isAxiosError: true, code: "ERR_NETWORK", request: {} }));
-      return Promise.resolve({ data: { id: 10, ...body }, headers: { "Idempotent-Replay": "false" } });
-    });
-    const txPosts = () => apiClient.post.mock.calls.filter(([url]) => url === "/transactions");
-    const user = userEvent.setup();
-    render(<NovaTransacaoModal open onClose={vi.fn()} onTransactionSaved={vi.fn()} isMobile={false} organizationId="org-1" dataMode="live" preConfig={preConfig()} />);
-    await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
-    await user.click(await screen.findByRole("button", { name: /Confirmar despesa/i }));
-    await screen.findByRole("button", { name: "Tentar novamente" }, { timeout: 8000 });
-    const sentBefore = txPosts().length;
-
-    vi.setSystemTime(new Date(2026, 10, 4, 8, 27, 0));
-    failing = false;
-    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    // Chave vencida: o reenvio deixou de ser protegido, então a tela pede confirmação.
-    const confirmar = await screen.findByRole("button", { name: "Registrar assim mesmo" });
-    await user.click(confirmar);
-    await waitFor(() => expect(txPosts().length).toBe(sentBefore + 1));
-    expect(txPosts()[sentBefore][1].paid_at).toBe("2026-11-04T08:27:00");
-  });
 });
-

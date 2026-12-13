@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSpendingByDay } from "../../../api/analytics";
 import { previewTransactionImpact } from "../../../api/budgets";
 import { handleApiError } from "../../../api/client";
-import {
-  mapUiPaymentMethodToApi,
-  todayLocalYmd,
-} from "../../data/transactionsAdapter.js";
+import { mapUiPaymentMethodToApi } from "../../data/transactionsAdapter.js";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import {
   buildImpactLineChartData,
   getCategoryRunRateProjectionMeta,
@@ -46,6 +44,9 @@ export function useNovaTransacaoFinancialImpact({
     dataMode === "live" &&
     !novaRecorrencia &&
     !recorre;
+
+  // O: o ritmo do mês e a linha de referência contam a partir do hoje da ORGANIZAÇÃO; sem ele, sem projeção (nunca o dia do aparelho).
+  const { today: orgToday } = useOrganizationToday();
 
   const shouldFetchImpact = live && open && impactPanelOpen;
 
@@ -289,14 +290,15 @@ export function useNovaTransacaoFinancialImpact({
     const spentBefore = parseApiDecimal(preview.category.spent_before);
     const bounds = monthBoundsFromYmd(txDateYmd);
     if (spentAfter == null || !bounds) return null;
+    if (!orgToday) return null;
     return getCategoryRunRateProjectionMeta(
       txDateYmd,
-      todayLocalYmd(),
+      orgToday,
       bounds.dim,
       spentAfter,
       spentBefore,
     );
-  }, [preview, tipo, txDateYmd]);
+  }, [preview, tipo, txDateYmd, orgToday]);
 
   const categoryProjectedEom = categoryProjectionMeta?.projectedEom ?? null;
 
@@ -306,8 +308,8 @@ export function useNovaTransacaoFinancialImpact({
   }, [spending, txDateYmd, categoryProjectedEom]);
 
   const refLineDay = useMemo(
-    () => referenceDayInTxMonth(txDateYmd, todayLocalYmd()),
-    [txDateYmd],
+    () => referenceDayInTxMonth(txDateYmd, orgToday),
+    [txDateYmd, orgToday],
   );
 
   const chartSlice = useMemo(() => {
