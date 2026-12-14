@@ -5,7 +5,7 @@ import { SPACE, T, CONTROL_H, RADIUS } from "../../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { SectionError } from "../../cardHome/HubTile.jsx";
 import { ABSENT, fmtDate, fmtEstimatedRate, fmtMoney, fmtPercent, ordinal, productTypeLabel, remainingTotalText } from "../model/debtFormat.js";
-import { NO_RATE_FOUND, adoptionStopText, hasBalance, moneyWire, quickTotals, readMoney } from "./createModel.js";
+import { NO_RATE_FOUND, adoptionStopText, hasBalance, moneyWire, paymentKindOf, quickTotals, readMoney } from "./createModel.js";
 import { GraceRateLines } from "./GraceRateLines.jsx";
 import { InfoBox } from "./fields.jsx";
 
@@ -58,6 +58,7 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
   const name = state.name.trim();
   const who = state.counterparty.trim();
   const settle = state.settlementMode === "confirm" ? "confirmo cada pagamento" : "baixa sozinha";
+  const accountLine = paymentKindOf(state) === "payroll" ? `Descontada no salário · ${accountName ?? ABSENT}` : `${accountName ?? ABSENT} · ${settle}`;
   const calc = (value) => (loading ? CALCULATING : value);
 
   const remaining = data?.remaining ?? null;
@@ -111,7 +112,7 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
     ...(withBalance ? [{ key: "lent", label: lentLabel, value: calc(lent), strong: true }] : []),
     { key: "int", label: withBalance ? interestLabel : isMobile ? "Juros" : "Juros e quanto falta do emprestado", value: withBalance || !isMobile ? calc(interest) : ABSENT, strong: true },
     ...(divergentLast && isMobile ? [{ key: "last", label: `Última (${ordinal(remaining.count)})`, value: fmtMoney(offer.if_accepted.last_installment, currency) }] : []),
-    { key: "acct", label: "Sai de", value: `${accountName ?? ABSENT} · ${settle}`, onPress: () => onGoTo("account") },
+    { key: "acct", label: "Sai de", value: accountLine, onPress: () => onGoTo("account") },
     ...(candidate ? [{ key: "adopt", label: isMobile ? "Recorrência para em" : "Recorrência", value: isMobile ? fmtDate(candidate.stops_on) : adoptionStopText(candidate, state.nextDue), onPress: () => onGoTo("adoption") }] : []),
   ];
 
@@ -133,7 +134,7 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
           {divergentLast ? (
             <span style={{ ...TYPE.support, color: T.inkGhost }}>{`${remaining.count - 1} × ${fmtMoney(offer.if_accepted.installment, currency)} e a ${ordinal(remaining.count)} de ${fmtMoney(offer.if_accepted.last_installment, currency)}: os centavos que sobram do arredondamento caem na última, como no contrato.`}</span>
           ) : null}
-          <Row label="Sai de" value={`${accountName ?? ABSENT} · ${settle}`} onPress={() => onGoTo("account")} />
+          <Row label="Sai de" value={accountLine} onPress={() => onGoTo("account")} />
           {candidate ? <Row label="Recorrência" value={adoptionStopText(candidate, state.nextDue)} onPress={() => onGoTo("adoption")} /> : null}
         </>
       )}

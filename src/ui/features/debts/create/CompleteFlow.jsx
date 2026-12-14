@@ -19,11 +19,13 @@ import { CompletePreview } from "./CompletePreview.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
   COMPLETE_STEP_TITLES, COMPLETE_STEP_TITLES_MOBILE, addMonthsKeepingDay, completeCreateBody, completeInputsValid, completeName, completePreviewBody, completeSteps, createErrorText, dayOfMonth, firstPeriodWarning,
-  isRateOmitted, moneyWire, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
+  isRateOmitted, moneyWire, paymentKindOf, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
 } from "./createModel.js";
 import { notifyDebtChanged } from "../model/hooks/debtInvalidation.js";
 import { showDebtNotice } from "../shared/debtNotice.jsx";
 import { useSaveDebt } from "./useSaveDebt.js";
+import { useNewAccountModal } from "./useNewAccountModal.jsx";
+import { useDisbursementCandidates } from "../model/hooks/useDisbursementCandidates.js";
 import { warningLines } from "../model/debtMessages.js";
 
 const FLOW = "Cadastro completo";
@@ -34,12 +36,12 @@ const initialState = (today, debt = null) => ({
   rateText: "", ratePeriod: "month", rateBasis: "effective", amortization: null,
   originationDate: "", firstDue: "", numberText: "", paidBeforeText: "", remainingText: "", nextDue: "",
   contractPaymentText: "", paymentSource: null, feesText: "", cetText: "",
-  accountId: null, settlementMode: "auto", adoption: undefined,
-  disbursed: null, disbAccountId: null, disbDate: today, disbAmountText: "",
+  accountId: null, settlementMode: "auto", paymentKind: null, adoption: undefined,
+  disbursed: null, disbTransactionId: null, disbAccountId: null, disbDate: today, disbAmountText: "",
 });
 
 /** Trocar de modo limpa os campos do outro modo (R-CC1). */
-const CONTRACT_FIELDS = { principalText: "", originationDate: "", firstDue: "", numberText: "", paidBeforeText: "", disbursed: null, disbAmountText: "" };
+const CONTRACT_FIELDS = { principalText: "", originationDate: "", firstDue: "", numberText: "", paidBeforeText: "", disbursed: null, disbTransactionId: null, disbAmountText: "" };
 const BALANCE_FIELDS = { balanceText: "", remainingText: "", nextDue: "" };
 
 /**
@@ -75,6 +77,12 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   const all = useAdoptionCandidates({ organizationId, includeDismissed: true, enabled: !terms });
   const accounts = useAccountsForPayment({ organizationId, card: { id: "debt", currency } });
 
+  // “Cadastrar conta” sem sair do cadastro: a conta nova vira a escolhida do passo que a pediu (se for da moeda da dívida).
+  const newAccount = useNewAccountModal({
+    organizationId, reload: accounts.reload,
+    onCreated: (account, target) => { if (account.currency === currency) patch(target === "disbursement" ? { disbAccountId: account.id } : { accountId: account.id }); },
+  });
+
   const inputsValid = completeInputsValid(withCurrency, today);
   const previewWanted = inputsValid && ["installments", "fees", "adoption", "disbursement", "preview"].includes(stepKey);
   const previewBody = useMemo(() => (previewWanted ? completePreviewBody(withCurrency) : null), [previewWanted, withCurrency]);
@@ -91,6 +99,20 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
     setRange({ field, text: errorMessage(preview.error.cause ?? preview.error, { currency }).text });
     setStepKey(field === "rate" ? "rate" : "installments");
   }, [preview.status, preview.error, currency]);
+
+  // E32 só no passo do dinheiro: valor do contrato + data do contrato + moeda (nunca palavras).
+  const principal = readMoney(state.principalText, currency);
+  const disbursementCandidates = useDisbursementCandidates({
+    organizationId,
+    amount: principal.status === "ok" && principal.value > 0 ? moneyWire(principal.value, currency) : null,
+    date: state.originationDate || null,
+    currency,
+    enabled: !terms && stepKey === "disbursement",
+  });
+  useEffect(() => {
+    if (state.disbursed !== "linked" || disbursementCandidates.status !== "ready") return;
+    if (!(disbursementCandidates.data?.items ?? []).some((c) => c.id === state.disbTransactionId)) setState((s) => ({ ...s, disbursed: null, disbTransactionId: null }));
+  }, [state.disbursed, state.disbTransactionId, disbursementCandidates.status, disbursementCandidates.data]);
 
   const typedContract = readMoney(state.contractPaymentText, currency);
   const installment = typedContract.status === "ok" && typedContract.value > 0
@@ -216,7 +238,8 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
     body = (
       <FeesStep state={state} patch={patch} errors={errors} isMobile={isMobile} currency={currency}
         account={<AccountStep dataSpec="CC6-account" label="De onde sai a parcela" confirmLabel="Confirmo cada uma" accounts={accounts} accountId={state.accountId} onAccount={(id) => patch({ accountId: id })} settlementMode={state.settlementMode}
-          onSettlementMode={(m) => patch({ settlementMode: m })} isMobile={isMobile} error={errors.account} onCreateAccount={() => navigate("/accounts")} />} />
+          onSettlementMode={(m) => patch({ settlementMode: m })} isMobile={isMobile} error={errors.account} onCreateAccount={() => newAccount.open("payment")}
+          paymentKind={paymentKindOf(state)} onPaymentKind={(k) => patch({ paymentKind: k })} />} />
     );
   } else if (current === "adoption") {
     body = (
@@ -227,6 +250,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
     );
   } else if (current === "disbursement") {
     body = <DisbursementStep state={state} patch={patch} errors={errors} accounts={accounts} isMobile={isMobile} currency={currency} today={today}
+      candidates={disbursementCandidates} onCreateAccount={() => newAccount.open("disbursement")}
       debtLine={`${name} · ${fmtMoney(moneyWire(readMoney(state.principalText, currency).value ?? 0, currency), currency)} · contratado hoje`} />;
   } else {
     body = <CompletePreview preview={preview} state={withCurrency} name={name} currency={currency} isMobile={isMobile}
@@ -241,8 +265,9 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   return (
     <>
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={index + 1} total={steps.length} question={(isMobile ? COMPLETE_STEP_TITLES_MOBILE : COMPLETE_STEP_TITLES)[current]} onBack={back} onClose={close}
-        primary={primary} wide={isPreview} busy={pending} error={isPreview ? saveError : null}>
+        primary={primary} wide={isPreview} busy={pending || newAccount.isOpen} error={isPreview ? saveError : null}>
         {body}
+        {newAccount.modal}
       </CreateShell>
       {leaving ? (
         <ConfirmShell title="Sair sem cadastrar?" isMobile={isMobile} onClose={() => setLeaving(false)}>

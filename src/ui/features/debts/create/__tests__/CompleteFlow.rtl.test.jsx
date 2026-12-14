@@ -90,8 +90,8 @@ describe("B5 passos e prévia", () => {
     expect(header()).toMatch(/passo 7 de 8$/);
     next();
     expect(await screen.findByText("Escolha se o dinheiro caiu na conta.")).toBeTruthy();
-    radio(/^Não, foi direto/);
-    expect(screen.getByText(/Só a dívida nasce/)).toBeTruthy();
+    radio("Lanço depois");
+    expect(screen.getByRole("radio", { name: "Lanço depois" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("capacidades falhando: frase, Tentar de novo e sem Continuar", async () => {
@@ -288,7 +288,7 @@ describe("E4 leva Idempotency-Key e o corpo do contrato completo", () => {
     await screen.findByRole("heading", { name: "Mais alguma coisa?" });
     fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
     await screen.findByRole("heading", { name: "O dinheiro caiu na sua conta?" });
-    radio(/^Sim, caiu na conta/);
+    radio("Registrar agora");
     typeInto("Valor que caiu", "59.000,00");
     next();
     await finish();
