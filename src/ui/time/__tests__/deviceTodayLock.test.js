@@ -63,8 +63,10 @@ describe("the real tree", () => {
       "src/ui/features/consultant/PortfolioExpenseDistribution.jsx",
       "src/ui/features/export/ExportPanel.jsx",
       "src/ui/features/goals/ContributionModal.jsx",
+      "src/ui/features/novaTransacao/NovaTransacaoModal.jsx", // F-H3: data sugerida do lançamento
       "src/ui/features/onboarding/onboardingApi.js",
       "src/ui/features/onboarding/submitConversationalOnboarding.js",
+      "src/ui/features/timezone/newTransaction/OrgDayHint.jsx", // F-H3: dia do usuário comparado com o da organização
       "src/ui/pages/consultant/ConsultantClientsPage.jsx",
       "src/ui/pages/consultant/ConsultantInsightsPage.jsx",
       "src/ui/pages/consultant/ConsultantPainelPage.jsx",
