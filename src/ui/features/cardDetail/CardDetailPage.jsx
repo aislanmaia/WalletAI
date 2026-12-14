@@ -24,7 +24,7 @@ import { useCards } from "../cards/model/hooks/useCards.js";
 import { useDeleteTransactions } from "../cards/model/hooks/useDeleteTransactions.js";
 import { useInvoiceHistory } from "../cards/model/hooks/useInvoiceHistory.js";
 import { cardTitle } from "../cards/model/cardLabels.js";
-import { localToday } from "../cards/model/format.js";
+import { PendingToday, useBlockToday } from "../cardHub/useToday.js";
 import { focusInvoice } from "../cards/model/payable.js";
 import { isNoScheduledCycleChange } from "../../data/creditCardsAdapter.js";
 import { InvoicesTab } from "./InvoicesTab.jsx";
@@ -178,11 +178,17 @@ function CardExport({ card, params, onClose }) {
  * (`navigate({ to, search? })`). Carrega cartões (com os arquivados) e o histórico de faturas UMA vez para as três abas, monta o
  * `CardActionsHost` e o registro do "⋯" (`CardTabMenuContext`). Troca de aba só troca o filho: a moldura continua montada.
  */
-export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, onReconcileInvoice, onNewCardRefund, onRefund, registerRefundListener, ...props }) {
+export function CardDetailFrame(props) {
+  // F-H2: sem o hoje da organização, a moldura é o estado Carregando/Erro do bloco; nunca o dia do aparelho.
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <CardDetailFrameContent {...props} today={block.today} />;
+}
+
+function CardDetailFrameContent({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, onReconcileInvoice, onNewCardRefund, onRefund, registerRefundListener, today, ...props }) {
   const { navigate, cardPublicId } = props;
   // "Ver as N parcelas" (N34): o Extrato com a busca pela descrição da compra, em todas as faturas.
   const openInstallments = useCallback(({ transaction }) => navigate({ to: cardTabPath(cardPublicId, "ledger"), search: { fc_q: transaction.description } }), [navigate, cardPublicId]);
-  const today = localToday();
   const cards = useCards({ organizationId, includeArchived: true });
   const found = (cards.cards ?? []).find((c) => c.public_id === props.cardPublicId) ?? null;
   const history = useInvoiceHistory({ organizationId, card: found, months: 12, includeCategorySeries: true, today });

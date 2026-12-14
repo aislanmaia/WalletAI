@@ -20,6 +20,7 @@ import { CashFlowChart, IncomeCommitmentChart } from "../../features/consultant/
 import { ConsultantExportModal } from "../../features/consultant/ConsultantExportModal.jsx";
 import { useConsultantHealthIndex } from "../../features/consultant/useConsultantHealthIndex";
 import { useConsultantClients } from "../../features/consultant/useConsultantClients";
+import { useUserToday } from "../../time/useUserToday.js";
 import { useConsultantExpensesByCategory } from "../../features/consultant/useConsultantExpensesByCategory";
 import { useConsultantCashFlow } from "../../features/consultant/useConsultantCashFlow";
 import { useConsultantIncomeCommitment } from "../../features/consultant/useConsultantIncomeCommitment";
@@ -225,17 +226,21 @@ export function ConsultantInsightsPage() {
     commitment: commitmentSeries,
   };
 
+  // O dia do nome do arquivo é o hoje do consultor (F-H3), não o dia UTC do instante.
+  const userToday = useUserToday();
   const onExport = React.useCallback(async (format) => {
     setExporting(true);
     try {
       const summary = await getConsultantConsolidatedReport();
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = userToday;
       if (format === "pdf") {
         const [{ pdf }, { ConsultantReportDoc }] = await Promise.all([
           import("@react-pdf/renderer"),
           import("../../features/consultant/ConsultantReportPdf.jsx"),
         ]);
-        const generatedAt = new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
+        // "Gerado em" = o dia do usuário (F-H3), o mesmo do nome do arquivo; nunca o relógio/fuso do aparelho.
+        const [stampY, stampM, stampD] = stamp.split("-").map(Number);
+        const generatedAt = new Date(stampY, stampM - 1, stampD).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
         const blob = await pdf(<ConsultantReportDoc data={{ ...reportRef.current, summary, generatedAt }} />).toBlob();
         downloadBlob(blob, `fincla-consultor-consolidado-${stamp}.pdf`);
       } else {
@@ -249,7 +254,7 @@ export function ConsultantInsightsPage() {
     } finally {
       setExporting(false);
     }
-  }, []);
+  }, [userToday]);
 
   return (
     <div style={{ ...G, width: "100%", boxSizing: "border-box", padding: "clamp(18px, 3.5vw, 32px) clamp(16px, 3.5vw, 40px) 48px", display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>

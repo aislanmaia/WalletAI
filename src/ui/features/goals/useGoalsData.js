@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import {
   contributeToGoalForUi,
   createGoalForUi,
@@ -20,14 +21,21 @@ const EMPTY_STATE = {
 export function useGoalsData({
   organizationId,
   enabled = true,
+  /** Hoje da organização dona das metas (o consultor passa o do cliente, F-H4); omitido = o da organização ativa. */
+  today: todayProp = null,
 }) {
+  const { today: activeToday } = useOrganizationToday();
+  // O prazo ("curto/médio/longo") se deriva do hoje da organização; sem ele as metas não são lidas (nunca o relógio do aparelho).
+  const todayIso = todayProp ?? activeToday;
+  const todayRef = useRef(todayIso);
+  todayRef.current = todayIso;
   const [state, setState] = useState(EMPTY_STATE);
   // A organização viva agora: resposta atrasada de outra org não escreve aqui.
   const orgRef = useRef(organizationId);
   orgRef.current = organizationId;
 
   useEffect(() => {
-    if (!enabled || !organizationId) {
+    if (!enabled || !organizationId || !todayIso) {
       setState(EMPTY_STATE);
       return;
     }
@@ -45,7 +53,7 @@ export function useGoalsData({
           isLoading: false,
           isSaving: false,
           error: "",
-          goals: goals.map((goal, index) => mapGoalToUi(goal, index)),
+          goals: goals.map((goal) => mapGoalToUi(goal, todayIso)),
           hasLoaded: true,
         });
       })
@@ -61,7 +69,7 @@ export function useGoalsData({
     return () => {
       cancelled = true;
     };
-  }, [enabled, organizationId]);
+  }, [enabled, organizationId, todayIso]);
 
   const createGoal = useCallback(async (payload) => {
     setState((current) => ({
@@ -75,7 +83,7 @@ export function useGoalsData({
       setState((current) => ({
         ...current,
         isSaving: false,
-        goals: [...current.goals, mapGoalToUi(created, current.goals.length)],
+        goals: [...current.goals, mapGoalToUi(created, todayRef.current)],
         hasLoaded: true,
       }));
       return created;
@@ -103,8 +111,8 @@ export function useGoalsData({
       setState((current) => ({
         ...current,
         isSaving: false,
-        goals: current.goals.map((goal, index) => (
-          goal.id === goalId ? mapGoalToUi(updated, index) : goal
+        goals: current.goals.map((goal) => (
+          goal.id === goalId ? mapGoalToUi(updated, todayRef.current) : goal
         )),
       }));
       return updated;
@@ -149,7 +157,7 @@ export function useGoalsData({
           isSaving: false,
           // Releitura certa: um aviso de releitura que falhou antes deixa de valer.
           error: "",
-          goals: current.goals.map((goal, index) => (goal.id === goalId ? mapGoalToUi(fresh, index) : goal)),
+          goals: current.goals.map((goal) => (goal.id === goalId ? mapGoalToUi(fresh, todayRef.current) : goal)),
         }));
       }
     } catch {

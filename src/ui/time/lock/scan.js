@@ -11,10 +11,23 @@ export const PATTERNS = Object.freeze({
   "formatLocalIsoDate(new Date": /formatLocalIsoDate\(\s*new Date/g,
   "paid_at / paidAt": /paid_at|paidAt/g,
   // Dia ISO pelo aparelho por outro caminho: `en-CA` e `sv` formatam `YYYY-MM-DD`.
-  "ISO-locale date (en-CA / sv)": /(?:toLocaleDateString|DateTimeFormat)\(\s*["'](?:en-CA|sv(?:-SE)?)["']/g,
+  "ISO-locale date (en-CA / fr-CA / sv)": /(?:toLocaleDateString|DateTimeFormat)\(\s*["'](?:en-CA|fr-CA|en-SE|sv(?:-SE)?|lt(?:-LT)?)["']/g,
   // "Hoje" lido do relógio do aparelho por partes.
   "new Date().getFullYear/getMonth/getDate(": /new Date\(\)\.get(?:FullYear|Month|Date)\(/g,
-  "new Date() then .getFullYear() (local-day builder)": /new Date\(\);\s*\n[^\n]*\.getFullYear\(\)/g,
+  // A próxima instrução pode vir depois de linhas em branco ou de comentários de linha.
+  "new Date() then .getFullYear() (local-day builder)": /new Date\(\);(?:[ \t]*\n|[ \t]*\/\/[^\n]*\n)*[^\n]*\.getFullYear\(\)/g,
+  // `new Date()` como valor padrão de parâmetro (`f(x, now = new Date())`): o "hoje" do aparelho entra por omissão.
+  "new Date() as a default parameter": /\b[A-Za-z_$][\w$]*\s*=\s*new Date\(\)\s*[,)}]/g,
+  // O dia derivado do relógio do aparelho por outro caminho. Só conta quando o receptor É o relógio (`new Date()` /
+  // `new Date(Date.now())`): formatar uma data que o chamador entrega (um dia civil ou um instante da API) não é "hoje".
+  "clock-derived toLocaleDateString(": /new Date\(\s*(?:Date\.now\(\))?\s*\)\s*\.toLocaleDateString\(/g,
+  "clock-derived .getDay(": /new Date\(\s*(?:Date\.now\(\))?\s*\)\s*\.getDay\(/g,
+  "new Date(Date.now())": /new Date\(\s*Date\.now\(\)\s*\)/g,
+  ".toJSON().slice(": /\.toJSON\(\)\.slice\(/g,
+  // O hoje do USUÁRIO (F-H3) só serve a data sugerida, a marca "Hoje" do calendário e nomes de arquivo: nunca a tela de dinheiro.
+  // Cada uso fica numa lista FECHADA (`permanentExceptions.js`) com o motivo; um uso novo pede justificativa.
+  "useUserToday(": /\buseUserToday\(/g,
+  "userTodayYmd(": /\buserTodayYmd\(/g,
   "todayParts(": /\btodayParts\(/g,
 });
 

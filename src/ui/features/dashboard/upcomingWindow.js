@@ -1,15 +1,18 @@
-import { addLocalDays, toIsoLocalDate } from "./dashboardDateRange.js";
+import { addLocalDays, parseLocalYmd, toIsoLocalDate } from "./dashboardDateRange.js";
 
 /** Janela do card "Próximos 14 dias": de AMANHÃ até hoje + 14 dias, ambos inclusivos (data local); hoje já virou lançamento. */
 export const UPCOMING_WINDOW_DAYS = 14;
 
 /**
- * `{ today, from, end }` em YYYY-MM-DD, pelo calendário local — nunca `toISOString()`.
+ * `{ today, from, end }` em YYYY-MM-DD a partir do hoje da ORGANIZAÇÃO (`todayYmd`, F-H1) — nunca o relógio do aparelho
+ * nem `toISOString()`. `null` se `todayYmd` não for um dia.
  * `from` = amanhã: o card não depende de a API cortar o dia de hoje (a ocorrência de hoje
  * já virou lançamento). `end` = hoje + 14, inclusivo. Pede-se à API desde `today` porque ela
  * descarta tudo que é <= max(date_start, hoje) e pedir desde amanhã perderia o dia de amanhã.
  */
-export function upcomingWindow(now = new Date()) {
+export function upcomingWindow(todayYmd) {
+  const now = parseLocalYmd(todayYmd);
+  if (!now) return null;
   return {
     today: toIsoLocalDate(now),
     from: toIsoLocalDate(addLocalDays(now, 1)),

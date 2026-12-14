@@ -132,8 +132,8 @@ export function WhereItWentSection({ vm }) {
   const { fmtRowAbs, categoryData, labelRange, appliedRange: selectedRange, organizationId, apiDataEnabled, isMobile, onNewTx, refetch } = vm;
   const appliedRange = labelRange ?? selectedRange;
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const currentMonth = isCurrentCalendarMonth(appliedRange);
-  const { limits, loaded: limitsLoaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth, token: vm.transactionsRefreshToken });
+  const currentMonth = isCurrentCalendarMonth(appliedRange, vm.todayYmd);
+  const { limits, loaded: limitsLoaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth, today: vm.todayYmd, token: vm.transactionsRefreshToken });
   // Só sai do esqueleto com os limites na mão (ou quando não se aplicam): "de R$ 500,00" não entra depois.
   const baseStatus = vm.sections?.where ?? "ready";
   const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;

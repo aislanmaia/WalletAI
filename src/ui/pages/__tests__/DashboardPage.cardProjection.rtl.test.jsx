@@ -9,6 +9,7 @@ import { DashboardPage } from "../DashboardPage.jsx";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Projeção do saldo depois de pagar o cartão (decisão do Owner, 29/11): Saldo total − faturas não pagas, da mesma

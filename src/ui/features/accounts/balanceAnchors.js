@@ -114,11 +114,11 @@ export function anchorCovering(entry, anchorsByAccount) {
   // SÓ liquidado. O backend só soma `status='paid'`, então um pendente não é
   // "coberto pela âncora" — ele simplesmente não entra no saldo, por outro motivo.
   // Marcá-lo colocaria a mensagem "já está contemplado no acerto" ao lado do badge
-  // "A pagar", que diz o contrário. E pior: `PATCH /settle` grava `paid_at = agora`,
+  // "A pagar", que diz o contrário. E pior: `PATCH /settle` grava o dia do pagamento (hoje da organização),
   // então ao liquidá-lo o caixa cai DEPOIS da âncora e o saldo se move — logo após a
   // UI ter prometido que não se moveria.
   if (!entry?.settled) return null;
-  const cash = toYmd(entry.paidAt ?? entry.paid_at ?? entry.dateIsoForEdit ?? entry.date);
+  const cash = toYmd(entry.paidOn ?? entry.paid_on ?? entry.dateIsoForEdit ?? entry.date);
   if (!cash) return null;
   // As duas fronteiras NÃO são iguais, e confundi-las mente na direção oposta:
   //
@@ -149,7 +149,7 @@ export function entriesCoveredBy(
     if (entryAccount !== accountId) continue;
     // Pendente não é coberto por âncora nenhuma: o saldo só soma liquidado.
     if (entry.settled === false) continue;
-    const cash = toYmd(entry.paidAt ?? entry.paid_at ?? entry.dateIsoForEdit ?? entry.date);
+    const cash = toYmd(entry.paidOn ?? entry.paid_on ?? entry.dateIsoForEdit ?? entry.date);
     // Fronteira do acerto que está sendo criado: "antes" (opening) não engole o
     // movimento do próprio dia; "depois" (adjustment) engole.
     if (!cash) continue;

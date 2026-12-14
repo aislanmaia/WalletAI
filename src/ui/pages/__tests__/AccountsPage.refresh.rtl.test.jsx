@@ -19,6 +19,7 @@ vi.mock("../../../api/client", async () => {
 
 import apiClient from "../../../api/client";
 import { AccountsPage } from "../AccountsPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let balance;
 let balancesGate;

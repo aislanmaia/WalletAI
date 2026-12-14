@@ -24,6 +24,7 @@ vi.mock("../../features/goals/useGoalsData.js", () => ({
 
 import { LifeProjectsPage } from "../LifeProjectsPage.jsx";
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../money/currencyRegistry.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const REGISTRO = [
   { code: "BRL", name: "Real brasileiro", symbol: "R$", decimal_places: 2, is_active: true },

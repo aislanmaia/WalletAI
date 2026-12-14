@@ -126,6 +126,7 @@ const card = () => screen.getByTestId("dashboard-main-card");
 
 import { smallTouchTargets } from "../../../test/touchTargets.js";
 import { apiSeries } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /** Alvos de toque do celular (SPEC 13b 4.1): cada controle das seções da Visão Geral tem 44 px de altura. */
 describe("Visão Geral no celular — alvos de toque de 44 px", () => {

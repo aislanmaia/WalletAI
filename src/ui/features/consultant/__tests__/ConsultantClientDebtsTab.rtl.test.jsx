@@ -11,6 +11,7 @@ vi.mock("../../../../api/debts", async (orig) => ({ ...(await orig()), ...api })
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { ConsultantClientDebtsTab, installmentsOverIncome } from "../ConsultantClientDebtsTab.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-05";

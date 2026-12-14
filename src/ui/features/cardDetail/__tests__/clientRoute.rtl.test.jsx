@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BRUNO, CAMILA, CARD_ID, PERSONAL, createFakeServer, openApp, setWidth, viewing } from "../../clientView/__tests__/appClientViewHarness.jsx";
 import { viewedClientStore } from "../../clientView/viewedClientStore.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /** The card detail frame, in the real app, with a client chosen: every request names the CLIENT's organization. */
 let server;

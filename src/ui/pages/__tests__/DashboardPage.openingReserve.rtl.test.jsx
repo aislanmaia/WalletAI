@@ -20,6 +20,7 @@ import {
   dashboardApi,
   defaultSummary,
 } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Carregamento da Visão Geral: dado que ainda não chegou NUNCA aparece como "sem dados".

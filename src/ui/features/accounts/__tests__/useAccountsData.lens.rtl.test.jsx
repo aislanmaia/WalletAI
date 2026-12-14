@@ -38,6 +38,7 @@ vi.mock("../../../../api/balanceAdjustments", () => ({
 }));
 
 import { useAccountsData } from "../useAccountsData.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 function Sonda({ lente }) {
   const data = useAccountsData({ organizationId: "org-1", lente });

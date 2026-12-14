@@ -7,6 +7,7 @@ import { DebtCreatePage } from "../../../../pages/DebtCreatePage.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { fixtures, installCreateHttp, ok } from "./createHarness.js";
 import { DebtsPage } from "../../../../pages/DebtsPage.jsx";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => clearRequestMemory());

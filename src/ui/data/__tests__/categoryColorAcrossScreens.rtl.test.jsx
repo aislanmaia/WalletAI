@@ -21,6 +21,7 @@ import { TxRow } from "../../pages/TransacoesPage.jsx";
 import { buildCategoryComposition } from "../reportsAdapter.js";
 import { mapCategoryCatalogForUi } from "../tagsAdapter.js";
 import { mapApiTransactionToUi } from "../transactionsAdapter.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 

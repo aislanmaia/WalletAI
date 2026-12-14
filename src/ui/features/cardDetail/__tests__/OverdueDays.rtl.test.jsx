@@ -6,6 +6,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { ORG, PUB, cardWire, entry, futureWire, histRow, historyWire, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * BUG-03 (G6): `GET /invoices/{y}/{m}` e o histórico não trazem `days_overdue` (só `/overdue-invoices`). Dentro do cartão a
@@ -22,7 +23,7 @@ const HISTORY = historyWire([{ ...histRow(11, 315.76, "open"), invoice_id: 401, 
 
 describe("Vencida dentro do cartão (BUG-03)", () => {
   it("a tile e a linha do ciclo dizem há quantos dias, contados do vencimento até hoje (local, 03/12)", async () => {
-    vi.setSystemTime(new Date(2026, 11, 3, 23, 30, 0));
+    vi.setSystemTime(new Date(2026, 11, 4, 0, 30, 0)); // aparelho já em 04/12, organização ainda em 03/12 (T22)
     http = installHttp(routesFor({ cards: [CARD], invoice: NOV, history: HISTORY, current: null, future: futureWire({ by_invoice: [entry(2026, 12, "open")] }) }));
     render(<CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={vi.fn()} isMobile={false} organizationId={ORG}
       onReconcileInvoice={vi.fn()} onNewItem={vi.fn()} onNewCardRefund={vi.fn()} />);

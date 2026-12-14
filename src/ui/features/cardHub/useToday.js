@@ -1,34 +1,34 @@
-import { useEffect, useState } from "react";
+import { createElement } from "react";
 
-const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+import { T } from "../../tokens.js";
+import { TYPE } from "../../typography.js";
+import { Btn } from "../../components/primitives.jsx";
+import { useActiveOrganization } from "../../time/ActiveOrganizationProvider.jsx";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 
-function msUntilNextMidnight(now) {
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
-  return Math.max(1000, next.getTime() - now.getTime());
+/**
+ * O "hoje" de um bloco de dinheiro (SPEC-telas F-H1/F-H2, §3.6 linhas O): `OrganizationResponse.today`, lido pelo provedor.
+ * `todayProp` = um dia que o pai já decidiu (o do cliente do consultor, F-H4; ou o de um teste) e que vale como está.
+ * Enquanto o dia da organização não chegou, `today` é `null` e `state` diz "loading" ou "error": o bloco mostra
+ * `PendingToday`, NUNCA um dia calculado com o relógio do aparelho. `retry` relê a organização.
+ */
+export function useBlockToday(todayProp = null) {
+  const { today, status } = useOrganizationToday();
+  const { reload } = useActiveOrganization();
+  if (todayProp) return { today: todayProp, state: "ready", retry: reload };
+  if (today) return { today, state: "ready", retry: reload };
+  return { today: null, state: status === "error" ? "error" : "loading", retry: reload };
 }
 
-/** "Hoje" que acompanha a virada do dia e o retorno do foco à aba (aba aberta de um dia para o outro). */
-export function useToday() {
-  const [today, setToday] = useState(() => new Date());
-
-  useEffect(() => {
-    let timer;
-    const refresh = () => {
-      const now = new Date();
-      setToday((prev) => (dayKey(prev) === dayKey(now) ? prev : now));
-      clearTimeout(timer);
-      timer = setTimeout(refresh, msUntilNextMidnight(now));
-    };
-    timer = setTimeout(refresh, msUntilNextMidnight(new Date()));
-    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, []);
-
-  return today;
+/** O estado do bloco sem o dia da organização: Carregando, ou erro com "Tentar de novo" (relê a organização; SPEC-telas §5). */
+export function PendingToday({ state = "loading", onRetry = null }) {
+  if (state === "error") {
+    return createElement(
+      "div",
+      { role: "alert", style: { ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start", padding: 16 } },
+      createElement("span", null, "Não foi possível carregar a data da organização."),
+      createElement(Btn, { variant: "outGray", small: true, onClick: onRetry ?? undefined }, "Tentar de novo"),
+    );
+  }
+  return createElement("div", { role: "status", "aria-busy": "true", style: { ...TYPE.rowText, color: T.inkLight, padding: 16 } }, "Carregando…");
 }

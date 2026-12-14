@@ -15,6 +15,7 @@ import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
 import { MobileChromeContext } from "../../../../layouts/mobileChrome.js";
 import { useUrlChoice } from "../../../../routing/useUrlChoice.js";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-05";

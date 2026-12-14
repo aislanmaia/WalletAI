@@ -24,6 +24,7 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => {
 import { finclaRootSearchSchema } from "../../routing/finclaRootSearchSchema.js";
 import { useNavTo } from "../../routing/useNavTo.js";
 import { OrcamentosPage } from "../OrcamentosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 function Overview() {

@@ -13,6 +13,8 @@ import {
   dashboardApi,
   defaultSummary,
 } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Seletor de período na Visão Geral (#370): fica na linha da saudação, à direita, mostra os
@@ -38,7 +40,7 @@ afterAll(() => server.close());
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
   summaryRequests = [];
   server.events.on("request:start", ({ request }) => {
@@ -138,7 +140,7 @@ describe("seletor de período na Visão Geral", () => {
     fireEvent.click(screen.getByRole("button", { name: "Próximo período" }));
     await waitFor(() => expect(trigger()).toHaveTextContent("Abril"));
     first.unmount();
-    vi.setSystemTime(new Date(2026, 3, 16, 10, 0, 0));
+    vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 3, 16, 10, 0, 0)));
     summaryRequests = [];
     await renderDash();
     expect(trigger()).toHaveTextContent("Abril");

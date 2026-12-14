@@ -6,6 +6,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { ORG, PUB, cardWire, entry, futureWire, histRow, historyWire, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * BUG-02 (G6): cartão que fecha no dia 1. Em 03/12 dezembro já fechou e a ABERTA é a de janeiro, ainda sem compra:

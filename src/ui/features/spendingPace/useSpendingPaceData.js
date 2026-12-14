@@ -65,13 +65,15 @@ export function useSpendingPaceData({
   month,
   /** Sobe a cada transação criada/editada/excluída no app (#272). */
   refreshKey = 0,
+  /** Hoje da organização (AAAA-MM-DD): o mês "corrente" do ritmo. */
+  today,
 }) {
   const [fetchTick, setFetchTick] = useState(0);
   const refetch = useCallback(() => setFetchTick((n) => n + 1), []);
 
   const ctx = useMemo(
-    () => getSpendingPaceMonthContext(year, month),
-    [year, month],
+    () => getSpendingPaceMonthContext(year, month, today),
+    [year, month, today],
   );
 
   const loadedKeyRef = useRef(null);

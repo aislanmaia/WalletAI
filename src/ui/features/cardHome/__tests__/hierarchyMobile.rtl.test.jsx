@@ -10,6 +10,7 @@ import { CardHomePage } from "../CardHomePage.jsx";
 import { RecentPurchasesCard } from "../RecentPurchasesCard.jsx";
 import { UpcomingInstallmentsChart, upcomingNoteParts } from "../UpcomingInstallmentsChart.jsx";
 import { TODAY, massRoutes } from "./homeMass.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); window.innerWidth = 390; window.innerHeight = 844; });

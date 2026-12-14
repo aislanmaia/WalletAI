@@ -7,6 +7,7 @@ import { AccountFormModal } from "../AccountFormModal.jsx";
 import { AdjustBalanceModal } from "../AdjustBalanceModal.jsx";
 import { TransferModal } from "../TransferModal.jsx";
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../../money/currencyRegistry.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * #284: num campo em US$, "1,500" é mil e quinhentos — não 1,5. Em R$ nada muda:

@@ -6,6 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../../../pages/DashboardPage.jsx";
 import { FAKE_TODAY, apiTransaction, dashboardApi } from "../../../../test/fakeDashboardApi.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * As marcas do eixo X são decididas por `planXTicks`; o recharts não pode descartar nenhuma por
@@ -28,7 +29,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(2026, 3, 28, 10));
+  vi.setSystemTime(new Date(2026, 3, 29, 10)); // aparelho um dia à frente da organização (T22): hoje da organização = 28/04
   localStorage.clear();
 });
 afterEach(() => {

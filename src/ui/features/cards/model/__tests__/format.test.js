@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   ABSENT, toCents, currencyOf, fmtCents, fmtSignedCents, fmtPercent1, parseYmd, daysBetween, addDays, ddmm,
-  localToday, monthName, monthShort, shortMonthYear, addMonths, compareInvoice, daysInMonth, plural, capitalize,
+  monthName, monthShort, shortMonthYear, addMonths, compareInvoice, daysInMonth, plural, capitalize,
 } from "../format.js";
 
 describe("toCents", () => {
@@ -67,10 +67,6 @@ describe("local dates", () => {
     expect(shortMonthYear({ year: 2027, month: 7 })).toBe("jul/27");
     expect(daysInMonth(2027, 2)).toBe(28);
     expect(daysInMonth(2028, 2)).toBe(29);
-  });
-  it("localToday uses the local calendar, not UTC", () => {
-    expect(localToday(new Date(2026, 10, 27, 23, 59))).toBe("2026-11-27");
-    expect(localToday(new Date(2026, 0, 1, 0, 0))).toBe("2026-01-01");
   });
   it("invoice month arithmetic", () => {
     expect(addMonths({ year: 2026, month: 12 }, 1)).toEqual({ year: 2027, month: 1 });

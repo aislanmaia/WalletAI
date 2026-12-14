@@ -67,8 +67,6 @@ export function ddmm(v) {
   const p = parseYmd(v);
   return p ? `${pad(p.d)}/${pad(p.m)}` : ABSENT;
 }
-/** "Hoje" na data LOCAL (nunca a conversão para UTC). */
-export const localToday = (now = new Date()) => ymd(now.getFullYear(), now.getMonth() + 1, now.getDate());
 /** "DD/MM" de um instante (ISO com hora) na data local; texto só com data vale como está. */
 export function localDdmm(value) {
   if (!value) return ABSENT;

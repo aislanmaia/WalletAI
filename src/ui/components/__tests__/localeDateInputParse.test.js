@@ -57,16 +57,16 @@ describe("parseBrDateLooseOnCommit", () => {
 });
 
 describe("parseBrDateLooseOnCommit — 4 dígitos", () => {
-  const ANO = new Date().getFullYear();
+  const ANO = 2026;
 
   it("completa dia/mês com o ano corrente", () => {
-    const r = parseBrDateLooseOnCommit("1604", "2000-01-01", "2100-12-31");
+    const r = parseBrDateLooseOnCommit("1604", "2000-01-01", "2100-12-31", 2026);
     expect(r.status).toBe("ok");
     expect(r.ymd).toBe(`${ANO}-04-16`);
   });
 
   it("aceita a forma com barra", () => {
-    const r = parseBrDateLooseOnCommit("16/04", "2000-01-01", "2100-12-31");
+    const r = parseBrDateLooseOnCommit("16/04", "2000-01-01", "2100-12-31", 2026);
     expect(r.status).toBe("ok");
     expect(r.ymd).toBe(`${ANO}-04-16`);
   });
@@ -74,12 +74,12 @@ describe("parseBrDateLooseOnCommit — 4 dígitos", () => {
   it("dia que não existe no mês vira erro visível, não silêncio", () => {
     // 31/02 caía em `incomplete`, e `incomplete` faz o campo reverter sem
     // mensagem — o defeito que motivou esta expansão.
-    const r = parseBrDateLooseOnCommit("3102", "2000-01-01", "2100-12-31");
+    const r = parseBrDateLooseOnCommit("3102", "2000-01-01", "2100-12-31", 2026);
     expect(r.status).toBe("invalid_date");
   });
 
   it("mês inexistente também", () => {
-    expect(parseBrDateLooseOnCommit("1613", "2000-01-01", "2100-12-31").status).toBe(
+    expect(parseBrDateLooseOnCommit("1613", "2000-01-01", "2100-12-31", 2026).status).toBe(
       "invalid_date",
     );
   });

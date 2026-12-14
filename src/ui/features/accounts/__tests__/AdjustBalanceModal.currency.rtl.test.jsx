@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AdjustBalanceModal } from "../AdjustBalanceModal.jsx";
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../../money/currencyRegistry.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * #289 — "Ajustar saldo" numa conta em dólar mostrava o saldo com "R$" e o campo

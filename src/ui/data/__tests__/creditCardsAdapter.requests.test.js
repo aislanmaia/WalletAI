@@ -6,6 +6,10 @@ import {
   loadCreditCardDetailForUi,
 } from "../creditCardsAdapter.js";
 
+// O "hoje" é o da organização e chega como argumento: aqui, o dia do relógio fixado do teste.
+const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+
 /**
  * Quantas chamadas custa achar a fatura atual. As escolhas de QUAL fatura é a
  * atual estão em `creditCardsAdapter.characterization.test.js`; aqui o que se
@@ -37,7 +41,7 @@ async function detailFor(card, invoices, extra = {}) {
   api = installFakeCardsApi({ cards: [card], invoices: { [card.id]: invoices }, today: TODAY, ...extra });
   const { rawCards } = await listCreditCardsBasicForUi("org-1");
   api.calls.length = 0;
-  const ui = await loadCreditCardDetailForUi(rawCards[0], "org-1");
+  const ui = await loadCreditCardDetailForUi(rawCards[0], "org-1", todayYmd());
   return { ui, calls: api.calls };
 }
 
@@ -83,7 +87,7 @@ describe("custo da fatura atual", () => {
   it("erro de servidor na consulta NÃO vira \"sem fatura\": a carga falha em vez de mostrar R$ 0,00", async () => {
     api = installFakeCardsApi({ cards: [fakeCard()], invoices: { 1: [inv(2026, 10, "open")] }, failInvoiceWith: 500, today: TODAY });
     const { rawCards } = await listCreditCardsBasicForUi("org-1");
-    await expect(loadCreditCardDetailForUi(rawCards[0], "org-1")).rejects.toBeTruthy();
+    await expect(loadCreditCardDetailForUi(rawCards[0], "org-1", todayYmd())).rejects.toBeTruthy();
   });
 
   it("paga e a seguinte ainda vazia: confirma o mês seguinte (um 404) e mostra a paga", async () => {
@@ -173,7 +177,7 @@ describe("listas", () => {
       invoices: Object.fromEntries(cards.map((c) => [c.id, [inv(2026, 10, "open")]])),
       today: TODAY,
     });
-    await listCreditCardsForUi("org-1");
+    await listCreditCardsForUi("org-1", todayYmd());
     expect(api.calls).toHaveLength(1 + 3 * 3);
     expect(api.calls.filter((c) => c.status >= 400)).toEqual([]);
   });

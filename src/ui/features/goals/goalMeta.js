@@ -36,11 +36,11 @@ export function termMeta(id) {
 }
 
 /** Deriva o prazo a partir do deadline (ISO date) — usado quando o backend não traz `term`. */
-export function deriveTerm(deadline) {
-  if (!deadline) return null;
+export function deriveTerm(deadline, todayIso = null) {
+  if (!deadline || !todayIso) return null; // sem o hoje (da organização) o prazo não se deriva: nunca o relógio do aparelho
   const d = new Date(`${deadline}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  const now = new Date();
+  const now = new Date(`${todayIso}T00:00:00`);
+  if (Number.isNaN(d.getTime()) || Number.isNaN(now.getTime())) return null;
   const months = (d.getFullYear() - now.getFullYear()) * 12 + (d.getMonth() - now.getMonth());
   if (months <= 12) return "short";
   if (months <= 36) return "medium";
@@ -48,8 +48,8 @@ export function deriveTerm(deadline) {
 }
 
 /** Prazo efetivo: explícito do backend > derivado do deadline > "none". */
-export function effectiveTerm(goal) {
-  return goal?.term || deriveTerm(goal?.deadline) || "none";
+export function effectiveTerm(goal, todayIso = null) {
+  return goal?.term || deriveTerm(goal?.deadline, todayIso) || "none";
 }
 
 // Prioridade: número no backend (>=0). UI usa 3 níveis.

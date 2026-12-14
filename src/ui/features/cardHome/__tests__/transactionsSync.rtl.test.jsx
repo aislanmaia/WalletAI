@@ -11,6 +11,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { finclaRootSearchSchema } from "../../../routing/finclaRootSearchSchema.js";
 import { CardHomePage } from "../CardHomePage.jsx";
 import { TODAY, loja, massRoutes, principal, travel } from "./homeMass.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); });

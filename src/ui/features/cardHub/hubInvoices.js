@@ -94,7 +94,7 @@ export function historyStatus(raw, key, openKey) {
  * @param {Date} [args.now]
  * @param {{year:number, month:number}} [args.openRef]   mês da fatura aberta, quando já conhecido sem `/current`
  */
-export function buildInvoiceCards({ card, history, current, currentState, future, now = new Date(), openRef: knownOpenRef = null }) {
+export function buildInvoiceCards({ card, history, current, currentState, future, now, openRef: knownOpenRef = null }) {
   const currentRef = currentState === "ok" ? parseInvoiceKey(current?.month) : null;
   const openRef = currentRef
     ?? knownOpenRef
@@ -230,7 +230,7 @@ function formatDayMonth(ymd) {
 }
 
 /** Texto do vencimento relativo a hoje: "vence em 15 dias (10/11)" etc. */
-export function describeDue(dueDate, now = new Date()) {
+export function describeDue(dueDate, now) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dueDate ?? ""));
   if (!m) return null;
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());

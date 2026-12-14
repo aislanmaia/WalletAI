@@ -110,9 +110,11 @@ export function parseBrDateLooseResult(raw, minYmd, maxYmd) {
  * @param {string} raw
  * @param {string} minYmd
  * @param {string} maxYmd
+ * @param {number | null} [todayYear] o ano de "hoje" (da organização ou do usuário, conforme o campo) para o atalho
+ *   de 4 dígitos "ddmm"; sem ele o atalho não se aplica (fica `incomplete`): nunca o ano do relógio do aparelho.
  * @returns {{ status: 'ok'; ymd: string } | { status: Exclude<BrDateParseStatus, 'ok'>; ymd?: undefined }}
  */
-export function parseBrDateLooseOnCommit(raw, minYmd, maxYmd) {
+export function parseBrDateLooseOnCommit(raw, minYmd, maxYmd, todayYear = null) {
   const res = parseBrDateLooseResult(raw, minYmd, maxYmd);
   if (res.status !== "incomplete") return res;
 
@@ -139,10 +141,10 @@ export function parseBrDateLooseOnCommit(raw, minYmd, maxYmd) {
   // quase toda busca acontece dentro do ano em que se está — e sem ele a
   // entrada caía em `incomplete`, que faz o campo REVERTER em silêncio: quem
   // digitou 3102 via 31/02 sumir sem nenhuma explicação.
-  if (digits.length === 4) {
+  if (digits.length === 4 && todayYear) {
     const dd = parseInt(digits.slice(0, 2), 10);
     const mm = parseInt(digits.slice(2, 4), 10);
-    const yyyy = new Date().getFullYear();
+    const yyyy = todayYear;
     const expanded = `${String(dd).padStart(2, "0")}/${String(mm).padStart(2, "0")}/${yyyy}`;
     return parseBrDateLooseResult(expanded, minYmd, maxYmd);
   }

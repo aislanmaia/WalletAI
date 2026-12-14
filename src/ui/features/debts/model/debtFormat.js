@@ -152,16 +152,13 @@ const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "s
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 
-/** “Hoje” na data LOCAL de quem vê (nunca `toISOString`). */
-export const localToday = (now = new Date()) => ymd(now.getFullYear(), now.getMonth() + 1, now.getDate());
-
-/** Data civil local de um valor: `YYYY-MM-DD` vale como está; instante (`…Z`) vira a data local. */
+/** Data civil local de um valor: `YYYY-MM-DD` vale como está; instante (`…Z`) vira a data local do aparelho (formatação de um instante, não "hoje"). */
 export function localDateOf(value) {
   if (value == null || value === "") return null;
   const text = String(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
   const t = new Date(text);
-  return Number.isNaN(t.getTime()) ? null : localToday(t);
+  return Number.isNaN(t.getTime()) ? null : ymd(t.getFullYear(), t.getMonth() + 1, t.getDate());
 }
 
 const parts = (value) => {

@@ -3,7 +3,7 @@ import { T } from "../../tokens";
 import { G, NUM } from "../../typography";
 import { Btn } from "../../components/primitives";
 import { ModalShell } from "./ModalShell.jsx";
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { PendingToday, useBlockToday } from "../cardHub/useToday.js";
 import { formatMoney } from "./accountMeta.js";
 import { moneyInputPlaceholder, moneyInputStatus, parseMoneyInputFor, reformatMoneyInputOnBlur } from "../../money/moneyInput.js";
 
@@ -38,7 +38,16 @@ function cents(n) {
  * Ajuste de saldo (reconciliação). O usuário informa o SALDO DESEJADO; o app
  * calcula o delta (= desejado − atual). NÃO é receita/despesa — só desloca o saldo.
  */
-export function AdjustBalanceModal({
+export function AdjustBalanceModal(props) {
+  // F-H2 / R-T2: o dia padrão e o `max` do ajuste são o hoje da organização (o servidor recusa dia depois dele); sem o dia ainda,
+  // o bloco é Carregando/Erro: nunca o dia do aparelho.
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <AdjustBalanceContent {...props} today={block.today} />;
+}
+
+function AdjustBalanceContent({
+  today,
   account,
   onClose,
   onSubmit,
@@ -62,7 +71,7 @@ export function AdjustBalanceModal({
   const [balanceAtDate, setBalanceAtDate] = useState(null);
   const current = balanceAtDate ?? balanceToday;
   const [desired, setDesired] = useState("");
-  const [date, setDate] = useState(todayLocalYmd());
+  const [date, setDate] = useState(today);
   const [reason, setReason] = useState("");
   /** null = ainda não respondeu. SEM pré-seleção de propósito: os dois casos são
    *  frequentes em qualquer data e nada no dado os distingue (transação não guarda
@@ -225,7 +234,7 @@ export function AdjustBalanceModal({
             ? "Saldo atual"
             : includesSameDay === false
               ? `Saldo antes de ${String(date).split("-").reverse().join("/")}`
-              : date !== todayLocalYmd()
+              : date !== today
                 ? `Saldo em ${String(date).split("-").reverse().join("/")}`
                 : "Saldo atual"}
         </span>
@@ -263,7 +272,7 @@ export function AdjustBalanceModal({
           style={{ ...inputStyle, ...NUM }}
           type="date"
           value={date}
-          max={todayLocalYmd()}
+          max={today}
           onChange={(e) => setDate(e.target.value)}
         />
       </div>

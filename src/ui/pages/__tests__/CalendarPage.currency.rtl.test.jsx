@@ -20,6 +20,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { CalendarPage } from "../CalendarPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "66666666-6666-4666-8666-666666666666";
 const d = new Date();
@@ -30,7 +31,7 @@ let rows;
 let orgDelayMs;
 const tx = (id, value, currency, description) => ({
   id, type: "expense", description, value: { amount: value, currency },
-  date: `${today}T12:00:00`, paid_at: `${today}T12:00:00`, status: "paid", payment_method: "pix", tags: {},
+  date: `${today}T12:00:00`, paid_on: today, status: "paid", payment_method: "pix", tags: {},
 });
 
 const server = setupServer(

@@ -17,6 +17,7 @@ const navigate = vi.fn();
 let params = {};
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate, useParams: () => params }));
 import { StatementReconciliationPage } from "../StatementReconciliationPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "org";
 const ACCOUNT = contract.outside_draft.account_id;

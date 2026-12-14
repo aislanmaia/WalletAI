@@ -4,7 +4,6 @@ import {
   buildTransactionsQuery,
   buildTransactionsSummaryQuery,
   mapApiTransactionToUi,
-  paidAtIsoForSettlement,
 } from "../transactionsAdapter.js";
 
 const base = {
@@ -17,23 +16,23 @@ const base = {
   dateIso: "2026-06-20T12:00:00",
 };
 
-describe("buildCreateTransactionPayload — Fase 0 settlement (account_id / paid_at)", () => {
-  it("inclui account_id e paid_at quando fornecidos (já paguei)", () => {
-    const p = buildCreateTransactionPayload({ ...base, accountId: "acc-1", paidAt: "2026-06-20T12:00:00" });
+describe("buildCreateTransactionPayload — Fase 0 settlement (account_id / paid_on)", () => {
+  it("inclui account_id e paid_on quando fornecidos (já paguei)", () => {
+    const p = buildCreateTransactionPayload({ ...base, accountId: "acc-1", paidOn: "2026-06-20" });
     expect(p.account_id).toBe("acc-1");
-    expect(p.paid_at).toBe("2026-06-20T12:00:00");
+    expect(p.paid_on).toBe("2026-06-20");
   });
 
-  it("omite account_id e paid_at quando ausentes (usa default do backend)", () => {
+  it("omite account_id e paid_on quando ausentes (usa default do backend)", () => {
     const p = buildCreateTransactionPayload(base);
     expect(p).not.toHaveProperty("account_id");
-    expect(p).not.toHaveProperty("paid_at");
+    expect(p).not.toHaveProperty("paid_on");
   });
 
-  it("paidAt null => omitido (compromisso pendente), mas mantém account_id", () => {
-    const p = buildCreateTransactionPayload({ ...base, accountId: "acc-1", paidAt: null });
+  it("paidOn null => omitido (compromisso pendente), mas mantém account_id", () => {
+    const p = buildCreateTransactionPayload({ ...base, accountId: "acc-1", paidOn: null });
     expect(p.account_id).toBe("acc-1");
-    expect(p).not.toHaveProperty("paid_at");
+    expect(p).not.toHaveProperty("paid_on");
   });
 });
 
@@ -46,7 +45,7 @@ function apiTx(overrides = {}) {
     payment_method: "pix",
     date: "2026-06-20T12:00:00",
     status: "confirmed",
-    paid_at: null,
+    paid_on: null,
     tags: {},
     ...overrides,
   };
@@ -54,12 +53,12 @@ function apiTx(overrides = {}) {
 
 describe("mapApiTransactionToUi — eixo de liquidação", () => {
   it("status='paid' vira settled=true; 'confirmed' vira false", () => {
-    expect(mapApiTransactionToUi(apiTx({ status: "paid", paid_at: "2026-06-20T12:00:00" })).settled).toBe(true);
+    expect(mapApiTransactionToUi(apiTx({ status: "paid", paid_on: "2026-06-20" })).settled).toBe(true);
     expect(mapApiTransactionToUi(apiTx()).settled).toBe(false);
   });
 
   it("não achata mais 'paid' e 'confirmed' — era isso que escondia o compromisso pendente", () => {
-    const paga = mapApiTransactionToUi(apiTx({ status: "paid", paid_at: "2026-06-20T12:00:00" }));
+    const paga = mapApiTransactionToUi(apiTx({ status: "paid", paid_on: "2026-06-20" }));
     const aPagar = mapApiTransactionToUi(apiTx());
     // `status` continua igual nos dois (não quebrar quem lê `status === "pendente"`),
     // mas `settled` agora distingue — é o campo que a lista usa para o badge.
@@ -95,10 +94,9 @@ describe("mapApiTransactionToUi — eixo de liquidação", () => {
     expect(mapApiTransactionToUi(apiTx({ payment_method: "Cartão de Débito" })).settleable).toBe(true);
   });
 
-  it("expõe paid_at para a UI mostrar quando o dinheiro saiu", () => {
-    expect(mapApiTransactionToUi(apiTx({ status: "paid", paid_at: "2026-06-20T12:00:00" })).paidAt)
-      .toBe("2026-06-20T12:00:00");
-    expect(mapApiTransactionToUi(apiTx()).paidAt).toBeNull();
+  it("expõe o dia do pagamento (paidOn) para a UI mostrar quando o dinheiro saiu", () => {
+    expect(mapApiTransactionToUi(apiTx({ status: "paid", paid_on: "2026-06-20" })).paidOn).toBe("2026-06-20");
+    expect(mapApiTransactionToUi(apiTx()).paidOn).toBeNull();
   });
 });
 
@@ -120,19 +118,5 @@ describe("buildTransactionsQuery / buildTransactionsSummaryQuery — param settl
     expect(buildTransactionsSummaryQuery({ ...q, settlement: "a-pagar" }).settled).toBe(false);
     expect(buildTransactionsSummaryQuery({ ...q, settlement: "pagas" }).settled).toBe(true);
     expect(buildTransactionsSummaryQuery({ ...q, settlement: "todas" })).not.toHaveProperty("settled");
-  });
-});
-
-describe("paidAtIsoForSettlement (#265)", () => {
-  it("hoje de manhã: a hora de parede local, sem fuso", () => {
-    expect(paidAtIsoForSettlement("2026-11-04", new Date(2026, 10, 4, 8, 15, 42))).toBe("2026-11-04T08:15:42");
-  });
-
-  it("hoje à noite: continua no mesmo dia (sem fuso que vire o dia em UTC)", () => {
-    expect(paidAtIsoForSettlement("2026-11-04", new Date(2026, 10, 4, 22, 30, 0))).toBe("2026-11-04T22:30:00");
-  });
-
-  it("outra data: meio-dia daquele dia, como antes", () => {
-    expect(paidAtIsoForSettlement("2026-11-01", new Date(2026, 10, 4, 8, 15, 42))).toBe("2026-11-01T12:00:00");
   });
 });

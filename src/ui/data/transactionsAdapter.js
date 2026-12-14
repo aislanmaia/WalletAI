@@ -610,7 +610,8 @@ export function mapApiTransactionToUi(transaction) {
     // Cartão liquida quando a FATURA é paga, nunca por lançamento — a UI de liquidar
     // não se aplica a ele, e o badge "A pagar" mentiria sobre o que o usuário controla.
     settleable: !isCreditCardApiTransaction(transaction),
-    paidAt: transaction.paid_at ?? null,
+    // Dia do pagamento (dia civil "YYYY-MM-DD", nunca instante): `paid_on` da resposta, `null` se não pago.
+    paidOn: transaction.paid_on ?? null,
     // Conta de liquidação — a UI precisa dela para saber qual âncora de saldo se
     // aplica a este lançamento (S4).
     accountId: transaction.account_id ?? null,
@@ -636,8 +637,22 @@ export function mapApiTransactionToUi(transaction) {
   };
 }
 
-function resolveDateRange(period, customFrom, customTo) {
-  const today = new Date();
+/** Períodos que se contam a partir de hoje (os outros são "tudo" e as datas escolhidas). */
+const RELATIVE_PERIODS = new Set(["hoje", "semana", "mes", "mes-ant", "3m", "6m", "ano"]);
+
+/** `YYYY-MM-DD` → `Date` à meia-noite local (só aritmética de dia civil); `null` se não for um dia. */
+function civilDay(ymd) {
+  const m = typeof ymd === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd) : null;
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+/**
+ * O recorte de datas de um período da tela. `todayYmd` é o hoje da ORGANIZAÇÃO (F-H1): os períodos relativos se contam a
+ * partir dele, nunca do relógio do aparelho. Sem ele um período relativo não tem recorte (`{}`): quem chama espera o dia.
+ */
+function resolveDateRange(period, customFrom, customTo, todayYmd = null) {
+  const today = civilDay(todayYmd);
+  if (!today && RELATIVE_PERIODS.has(period)) return {};
 
   if (period === "hoje") {
     const current = formatLocalIsoDate(today);
@@ -806,6 +821,8 @@ export function buildTransactionsQuery({
   accountIds = null,
   creditCardIds = null,
   limit = 10,
+  /** Hoje da organização (`OrganizationResponse.today`): base dos períodos relativos. */
+  today = null,
 }) {
   const categoryFilter = resolveCategoryParams(filterCat);
   const paymentMethod = resolvePaymentMethodParam(filterMethod);
@@ -818,7 +835,7 @@ export function buildTransactionsQuery({
     ...(filterType === "estorno" ? { type: "refund" } : {}),
     ...categoryFilter,
     ...(paymentMethod ? { payment_method: paymentMethod } : {}),
-    ...resolveDateRange(period, customFrom, customTo),
+    ...resolveDateRange(period, customFrom, customTo, today),
     ...(valueMin != null ? { value_min: valueMin } : {}),
     ...(valueMax != null ? { value_max: valueMax } : {}),
     // A faixa de valor é lida NUMA moeda (#170). Sem isto, clicar na barra "de
@@ -908,6 +925,7 @@ export function buildTransactionsSummaryQuery({
   settlement = "todas",
   accountIds = null,
   creditCardIds = null,
+  today = null,
 }) {
   const categoryFilter = resolveCategoryParams(filterCat);
   const paymentMethod = resolvePaymentMethodParam(filterMethod);
@@ -920,7 +938,7 @@ export function buildTransactionsSummaryQuery({
     ...(filterType === "estorno" ? { type: "refund" } : {}),
     ...categoryFilter,
     ...(paymentMethod ? { payment_method: paymentMethod } : {}),
-    ...resolveDateRange(period, customFrom, customTo),
+    ...resolveDateRange(period, customFrom, customTo, today),
     ...(valueMin != null ? { value_min: valueMin } : {}),
     ...(valueMax != null ? { value_max: valueMax } : {}),
     // A faixa de valor é lida NUMA moeda (#170). Sem isto, clicar na barra "de
@@ -961,8 +979,8 @@ function creditCardFilterParam(creditCardIds) {
 }
 
 /** O intervalo `{date_start, date_end}` (YYYY-MM-DD) de um período da tela. */
-export function transactionsDateRangeFor(period, customFrom = "", customTo = "") {
-  return resolveDateRange(period, customFrom, customTo);
+export function transactionsDateRangeFor(period, customFrom = "", customTo = "", today = null) {
+  return resolveDateRange(period, customFrom, customTo, today);
 }
 
 /**
@@ -1238,25 +1256,18 @@ export function buildRefundLinkedTxFromUi(ui) {
   };
 }
 
-/** Data local do dia (YYYY-MM-DD). */
-export function todayLocalYmd(now = new Date()) {
-  const d = now;
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
 function novaTxDateStorageKey(organizationId) {
   return `fincla.v2.novaTxDate.${organizationId || "default"}`;
 }
 
 /**
  * Lê a última data escolhida no modal Nova transação (por organização).
- * Só vale no mesmo dia (fuso local) em que foi gravada; no dia seguinte o modal abre em hoje.
+ * Só vale no mesmo dia (hoje do usuário, `today`) em que foi gravada; no dia seguinte o modal abre em hoje.
  * Valores antigos (só a data, sem o dia da gravação) não têm como provar o dia e são ignorados.
+ * Sem `today` ainda, nada é lido (nunca o dia do aparelho).
  */
-export function readStoredNovaTransacaoDate(organizationId) {
+export function readStoredNovaTransacaoDate(organizationId, today) {
+  if (!today) return null;
   try {
     const key = novaTxDateStorageKey(organizationId);
     const raw = localStorage.getItem(key);
@@ -1274,7 +1285,7 @@ export function readStoredNovaTransacaoDate(organizationId) {
       o &&
       typeof o.date === "string" &&
       /^\d{4}-\d{2}-\d{2}$/.test(o.date) &&
-      o.savedOn === todayLocalYmd()
+      o.savedOn === today
     ) {
       return o.date;
     }
@@ -1282,13 +1293,13 @@ export function readStoredNovaTransacaoDate(organizationId) {
   return null;
 }
 
-/** Persiste a última data escolhida (YYYY-MM-DD) junto do dia local da gravação. */
-export function writeStoredNovaTransacaoDate(organizationId, ymd) {
-  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return;
+/** Persiste a última data escolhida (YYYY-MM-DD) junto do hoje do usuário da gravação (`today`). */
+export function writeStoredNovaTransacaoDate(organizationId, ymd, today) {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !today) return;
   try {
     localStorage.setItem(
       novaTxDateStorageKey(organizationId),
-      JSON.stringify({ date: ymd, savedOn: todayLocalYmd() }),
+      JSON.stringify({ date: ymd, savedOn: today }),
     );
   } catch (_) {}
 }
@@ -1479,14 +1490,14 @@ function pickDateIsoForEditTransaction(transaction) {
     const ymd = ymdFromAnyDateInput(value);
     if (ymd) return `${ymd}T12:00:00`;
   }
-  return `${todayLocalYmd()}T12:00:00`;
+  return null; // sem data na resposta: nada inventado (nem o dia do aparelho)
 }
 
-/** Data inicial do campo Data: preConfig, senão última salva, senão hoje. */
-export function initialNovaTransacaoDateYmd(organizationId, preConfig) {
+/** Data inicial do campo Data: preConfig, senão última salva, senão hoje do usuário (`today`; `null` até chegar). */
+export function initialNovaTransacaoDateYmd(organizationId, preConfig, today = null) {
   const fromPc = preConfig && ymdFromAnyDateInput(preConfig.dateIso ?? preConfig.transactionDate);
   if (fromPc) return fromPc;
-  return readStoredNovaTransacaoDate(organizationId) ?? todayLocalYmd();
+  return readStoredNovaTransacaoDate(organizationId, today) ?? today ?? null;
 }
 
 /** Formata `YYYY-MM-DD` para exibição conforme `locale` (BCP 47). */
@@ -1515,40 +1526,15 @@ export function formatYmdToBrDisplay(ymd) {
   return formatYmdToLocaleDisplay(ymd, "pt-BR");
 }
 
-/** Data local do dia, meio-dia (ISO sem timezone shift agressivo). */
-export function defaultTransactionDateIso() {
-  return `${todayLocalYmd()}T12:00:00`;
+/** Hoje do usuário (`today`), meio-dia (ISO sem timezone shift agressivo); `null` sem `today`. */
+export function defaultTransactionDateIso(today = null) {
+  return today ? `${today}T12:00:00` : null;
 }
 
-/** ISO `YYYY-MM-DDTHH:mm:ss` para API a partir de YYYY-MM-DD. */
-export function transactionDateIsoFromYmd(ymd) {
-  const y = ymd && /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : todayLocalYmd();
-  return `${y}T12:00:00`;
-}
-
-/**
- * `paid_at` do "Já paguei" (#265). O formulário promete "Entra no saldo da conta
- * agora", e o saldo conta só o que tem `paid_at ≤ agora`: com o meio-dia fixo de
- * `transactionDateIsoFromYmd`, um pagamento lançado de manhã só entrava no saldo
- * à tarde.
- *
- * Data de HOJE → a hora de PAREDE local, SEM fuso (`2026-11-04T22:30:00`). É a
- * convenção do backend (`BalanceService._cutoff`: "naive on purpose", `date` e
- * `paid_at` gravados com `datetime.now()` sem fuso): o valor fica como hora do
- * relógio, o DIA nunca muda — calendário, âncoras de saldo e o corte por data
- * (`combine(date, time.max)`) leem o dia certo — e, a oeste de UTC (todo o
- * Brasil), ele já é ≤ o "agora" do servidor, então entra no saldo na hora.
- * Mandar com fuso (`-03:00`) gravava `01:30Z` do dia SEGUINTE para um pagamento
- * das 22:30 e jogava o lançamento no dia errado.
- *
- * Outra data → meio-dia daquele dia, como sempre.
- */
-export function paidAtIsoForSettlement(ymd, now = new Date()) {
-  const y = ymd && /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : null;
-  const today = todayLocalYmd(now);
-  if (y && y !== today) return transactionDateIsoFromYmd(y);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${today}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+/** ISO `YYYY-MM-DDTHH:mm:ss` para API a partir de YYYY-MM-DD (ausente/inválido: `today` do usuário; `null` sem ele). */
+export function transactionDateIsoFromYmd(ymd, today = null) {
+  const y = ymd && /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : today;
+  return y ? `${y}T12:00:00` : null;
 }
 
 /**
@@ -1569,7 +1555,7 @@ export function buildCreateTransactionPayload({
   modality = null,
   refundOfTransactionId = null,
   accountId = null,
-  paidAt = null,
+  paidOn = null,
 }) {
   let type;
   if (tipo === "receita") type = "income";
@@ -1604,9 +1590,10 @@ export function buildCreateTransactionPayload({
     }
   }
   // Fase 0 (cash model): conta de liquidação + settlement opcional.
-  // Omitir account_id => backend usa a conta default; omitir paid_at => compromisso pendente.
+  // Omitir account_id => backend usa a conta default; omitir paid_on => compromisso pendente.
+  // `paid_on` = o dia civil escolhido ("YYYY-MM-DD"), nunca um instante (F-L5).
   if (accountId) payload.account_id = accountId;
-  if (paidAt) payload.paid_at = paidAt;
+  if (paidOn) payload.paid_on = paidOn;
   return payload;
 }
 
@@ -1978,10 +1965,8 @@ function stableStringify(value) {
  *
  * Com TTL curto porque a retenção também engole: às 09:00 um "Café R$ 7,00"
  * falha com 503 depois de gravar; às 15:00 a pessoa compra outro café e digita
- * exatamente os mesmos dados. A `date` vai como `T12:00:00`, mas o `paid_at` do
- * "Já paguei" com data de hoje leva a hora do lançamento (#265) — e o modal a
- * CONGELA por tentativa, justamente para o reenvio sair com o mesmo payload. Um
- * lançamento pendente (sem `paid_at`) continua idêntico byte a byte ao da manhã.
+ * exatamente os mesmos dados. A `date` vai como `T12:00:00` e o `paid_on` é o dia
+ * escolhido: o mesmo lançamento gera o mesmo payload a qualquer hora.
  * Sem expirar, a chave da manhã seria reusada
  * e o backend replayaria o registro antigo: a tela diz "Registrado!" e o
  * lançamento da tarde NUNCA existe. A janela do backend é de 24h; a nossa é de

@@ -107,6 +107,8 @@ import { ActiveOrganizationProvider } from "./time/ActiveOrganizationProvider.js
 import { onboardingWarningsText } from "./features/timezone/onboarding/onboardingWarningsText.js";
 import { TimezoneQuestion } from "./features/timezone/question/TimezoneQuestion.jsx";
 import { userTodayYmd } from "./time/useUserToday.js";
+import { initialOnboardingZone } from "./features/timezone/onboarding/onboardingTimezone.js";
+import { deviceTimezone } from "./time/timezoneCatalog.js";
 import { ClientViewContext } from "./features/clientView/clientViewContext.js";
 import { ClientViewBand, ClientViewPending, bandHeightVar, bandOverlap } from "./features/clientView/ClientViewBand.jsx";
 import { useClientViewState } from "./features/clientView/useClientViewState.js";
@@ -622,7 +624,10 @@ export default function App() {
           setRequestedDataMode("live");
           setCenarios([]);
           setCenarioId(null);
-          const recurringPreview = buildImmediateRecurringPreview(legacyData);
+          const recurringPreview = buildImmediateRecurringPreview(
+            legacyData,
+            userTodayYmd({ now: new Date(), userTimezone: initialOnboardingZone(data?.timezone ?? deviceTimezone()) }),
+          );
 
           setExtraRecs(recurringPreview ? [recurringPreview] : []);
 

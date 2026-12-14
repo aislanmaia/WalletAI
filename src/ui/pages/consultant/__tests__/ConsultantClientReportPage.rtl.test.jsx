@@ -28,6 +28,7 @@ vi.mock("../../../../api/analytics", () => ({
 
 vi.mock("../../../../api/debts", async (orig) => ({ ...(await orig()), listDebts: vi.fn() }));
 
+vi.mock("../../../data/creditCardsAdapter.js", async (orig) => ({ ...(await orig()), listCreditCardsForUi: vi.fn(async () => ({ cards: [] })) }));
 vi.mock("../../../data/goalsAdapter.js", () => ({
   listGoalsForUi: vi.fn(),
   mapGoalToUi: (g) => g,
@@ -40,10 +41,22 @@ import { getConsultantClients } from "../../../../api/consultant";
 import { getFinancialHealth } from "../../../../api/financialHealth";
 import { getByCategory } from "../../../../api/analytics";
 import { listGoalsForUi } from "../../../data/goalsAdapter.js";
+import { listCreditCardsForUi } from "../../../data/creditCardsAdapter.js";
 import { listDebts } from "../../../../api/debts";
 import debtFixtures from "../../../../api/__fixtures__/debt_family.example.json";
 import { ConsultantClientReportPage } from "../ConsultantClientReportPage.jsx";
 import { rangeForDashboardPreset } from "../../../features/dashboard/dashboardDateRange.js";
+
+// A organização ATIVA do consultor (a dele, não a do cliente) está em outro dia: o relatório tem de ler o dia do CLIENTE (F-H4).
+vi.mock("../../../../api/organizations", () => ({ getOrganization: vi.fn() }));
+import { getOrganization } from "../../../../api/organizations";
+import { ActiveOrganizationProvider } from "../../../time/ActiveOrganizationProvider.jsx";
+const CONSULTANT_ORG = { id: "consultor-org", name: "Consultoria", timezone: "America/Sao_Paulo", timezone_confirmed: true, today: "2026-12-12" };
+const renderPage = (activeOrg = CONSULTANT_ORG) => render(
+  <ActiveOrganizationProvider organizationId={activeOrg?.id ?? null} initialOrganization={activeOrg}>
+    <ConsultantClientReportPage />
+  </ActiveOrganizationProvider>,
+);
 
 const HEALTH = {
   reference_month: "2026-06-01",
@@ -66,10 +79,12 @@ function client(over = {}) {
     trend: over.trend ?? "up",
     last_active: over.last_active ?? "2026-06-28",
     patrimonio: over.patrimonio ?? "50000.00",
+    today: over.today ?? "2026-06-28",
   };
 }
 
 beforeEach(() => {
+  vi.mocked(getOrganization).mockResolvedValue(CONSULTANT_ORG);
   currentParams = { id: "a" };
   currentSearch = {};
   navigate.mockReset();
@@ -92,7 +107,7 @@ afterEach(() => {
 describe("ConsultantClientReportPage", () => {
   it("mostra o cabeçalho do cliente correspondente ao id da URL", async () => {
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client()] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
 
     await waitFor(() => expect(screen.getByText("Mariana Costa")).toBeInTheDocument());
     expect(screen.getByText("Período do relatório")).toBeInTheDocument();
@@ -107,7 +122,7 @@ describe("ConsultantClientReportPage", () => {
   it("?tab=debts abre o relatório direto na aba Dívidas", async () => {
     currentSearch = { tab: "debts" };
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
     const tab = await screen.findByRole("tab", { name: "Dívidas" });
     expect(tab).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Só leitura · quem edita é o cliente")).toBeInTheDocument();
@@ -115,7 +130,7 @@ describe("ConsultantClientReportPage", () => {
 
   it("aba Dívidas: aparece, só busca quando ativa e usa a renda do card Renda mensal", async () => {
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
     const tab = await screen.findByRole("tab", { name: "Dívidas" });
     await waitFor(() => expect(screen.getByText("3 de 5")).toBeInTheDocument());
     expect(listDebts).not.toHaveBeenCalled();
@@ -133,7 +148,7 @@ describe("ConsultantClientReportPage", () => {
 
   it("card Comprometimento do relatório NÃO leva ≥ mesmo com debt_pct_complete=false (o número é a renda comprometida da saúde)", async () => {
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), debt_pct_complete: false }] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
     await waitFor(() => expect(screen.getByText("64.0%")).toBeInTheDocument());
     expect(screen.queryByText(/≥/)).toBeNull();
     expect(screen.queryByTitle(/Alguma dívida ficou fora da conta/)).toBeNull();
@@ -141,13 +156,13 @@ describe("ConsultantClientReportPage", () => {
 
   it("mantém um período próprio no relatório e refaz os agregados ao trocá-lo", async () => {
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client()] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
 
     await waitFor(() => expect(screen.getByText("Mariana Costa")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Este mês/i }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Mês passado/ }));
 
-    const previous = rangeForDashboardPreset("mes_passado");
+    const previous = rangeForDashboardPreset("mes_passado", new Date(2026, 5, 28)); // o dia do CLIENTE (28/06), não o do consultor (12/12)
     await waitFor(() => expect(getByCategory).toHaveBeenLastCalledWith("a", {
       dateStart: previous.start,
       dateEnd: previous.end,
@@ -158,14 +173,14 @@ describe("ConsultantClientReportPage", () => {
   it("não busca a saúde quando o id não é cliente do consultor", async () => {
     currentParams = { id: "zzz" };
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client()] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
     await waitFor(() => expect(screen.getByText("Cliente não encontrado")).toBeInTheDocument());
     expect(getFinancialHealth).not.toHaveBeenCalled();
   });
 
   it("volta para a carteira ao clicar em voltar", async () => {
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client()] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
     await waitFor(() => expect(screen.getByText("Mariana Costa")).toBeInTheDocument());
 
     screen.getByRole("button", { name: "Clientes" }).click();
@@ -175,15 +190,55 @@ describe("ConsultantClientReportPage", () => {
   it("mostra 'não encontrado' quando o id não é cliente do consultor", async () => {
     currentParams = { id: "zzz" };
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client()] });
-    render(<ConsultantClientReportPage />);
+    renderPage();
 
     await waitFor(() => expect(screen.getByText("Cliente não encontrado")).toBeInTheDocument());
   });
 
   it("mostra erro quando a carga da carteira falha", async () => {
     vi.mocked(getConsultantClients).mockRejectedValue(new Error("boom"));
-    render(<ConsultantClientReportPage />);
+    renderPage();
 
     await waitFor(() => expect(screen.getByText("Não foi possível carregar")).toBeInTheDocument());
+  });
+
+  it("o período 'Este mês' vem do dia do CLIENTE (junho), não do da organização ativa do consultor (dezembro)", async () => {
+    vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client()] });
+    renderPage();
+    const june = rangeForDashboardPreset("este_mes", new Date(2026, 5, 28));
+    await waitFor(() => expect(getByCategory).toHaveBeenCalledWith("a", { dateStart: june.start, dateEnd: june.end, transactionType: "expense" }));
+    expect(vi.mocked(getByCategory).mock.calls.every(([, args]) => args.dateStart.startsWith("2026-06"))).toBe(true);
+  });
+
+  it("consultor sem organização ativa: o relatório do cliente ainda abre, com o dia do cliente", async () => {
+    vi.mocked(getOrganization).mockRejectedValue(new Error("sem organização"));
+    vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client()] });
+    renderPage(null);
+    await waitFor(() => expect(screen.getByText("Mariana Costa")).toBeInTheDocument());
+    await waitFor(() => expect(getByCategory).toHaveBeenCalled());
+    expect(screen.queryByText(/Carregando/)).toBeNull();
+  });
+
+  it("cliente sem `today` (contrato antigo): nada é pedido e o seletor fica carregando, nunca o dia do consultor", async () => {
+    const { today: _omit, ...withoutToday } = client();
+    vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [withoutToday] });
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Mariana Costa")).toBeInTheDocument());
+    expect(getByCategory).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(/Carregando/);
+  });
+
+  it("aba Cartões: as faturas atuais são lidas com o dia do CLIENTE (09/12), não com o do aparelho (10/12) nem o da organização do consultor (12/12)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T01:00:00Z")); // aparelho (UTC) em 10/12
+    try {
+      currentSearch = { tab: "cards" };
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client({ today: "2026-12-09" })] });
+      renderPage(); // organização ativa do consultor: today 2026-12-12
+      await waitFor(() => expect(listCreditCardsForUi).toHaveBeenCalled());
+      expect(vi.mocked(listCreditCardsForUi).mock.calls.every(([org, today]) => org === "a" && today === "2026-12-09")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

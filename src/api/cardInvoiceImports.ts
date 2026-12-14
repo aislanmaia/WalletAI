@@ -128,7 +128,7 @@ export interface InvoiceFinclaTransaction {
   installment: InstallmentPosition | null;
   invoice_id: number | null;
   status: string;
-  paid_at: string | null;
+  paid_on: string | null;
   category_name: string | null;
   tag_names: string[];
   /** `amount`: valor ≠ do banco; `date`: dia da compra ≠ do banco. */

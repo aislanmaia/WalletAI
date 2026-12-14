@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCard, fakeInvoice, fakeItem, installFakeCardsApi } from "../../../test/fakeCardsApi.js";
 import { listCreditCardsForUi } from "../creditCardsAdapter.js";
 
+// O "hoje" é o da organização e chega como argumento: aqui, o dia do relógio fixado do teste.
+const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+
 /**
  * Caracterização do caso que a primeira bateria não cobria: a fatura atual REAL
  * existe, mas nem o histórico (que só vai até o mês corrente) nem os compromissos
@@ -26,7 +30,7 @@ async function load(card, invoices, hiddenFromFuture, day) {
   today = day;
   vi.setSystemTime(today);
   api = installFakeCardsApi({ cards: [card], invoices: { [card.id]: invoices }, hiddenFromFuture, today });
-  return (await listCreditCardsForUi("org-1")).cards[0];
+  return (await listCreditCardsForUi("org-1", todayYmd())).cards[0];
 }
 
 const inv = (year, month, status, total, extra = {}) =>

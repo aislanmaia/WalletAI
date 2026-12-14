@@ -42,6 +42,7 @@ import {
 import { APP_UI_LOCALE } from "../appLocale.js";
 import { ConfirmDialog } from "../features/accounts/ConfirmDialog.jsx";
 import { useClientView } from "../features/clientView/clientViewContext.js";
+import { PendingToday, useBlockToday } from "../features/cardHub/useToday.js";
 
 /** Ausência de dinheiro na tela: um travessão, nunca um zero. */
 const SEM_NUMERO = "—";
@@ -93,10 +94,10 @@ const MONTH_NAMES_PT = [
   "dezembro",
 ];
 
-function MiniCalendar({ recorrencias = [], selectedDay, onSelectDay }) {
-  const hoje = new Date();
-  const ano = hoje.getFullYear();
-  const mes = hoje.getMonth();
+function MiniCalendar({ recorrencias = [], selectedDay, onSelectDay, today }) {
+  // O mês mostrado é o de hoje da organização (F-H1), nunca o do relógio do aparelho.
+  const ano = Number(today.slice(0, 4));
+  const mes = Number(today.slice(5, 7)) - 1;
   const daysInMonth = new Date(ano, mes + 1, 0).getDate();
   const firstDow = new Date(ano, mes, 1).getDay();
   const diasVenc = new Set(recorrencias.filter((r) => r.ativa).map((r) => r.dia));
@@ -124,7 +125,7 @@ function MiniCalendar({ recorrencias = [], selectedDay, onSelectDay }) {
         ))}
         {Array.from({ length: daysInMonth }, (_, i) => {
           const day = i + 1;
-          const isHoje = day === hoje.getDate() && mes === hoje.getMonth() && ano === hoje.getFullYear();
+          const isHoje = day === Number(today.slice(8, 10));
           const isVenc = diasVenc.has(day);
           const isSel = selectedDay === day;
           return (
@@ -410,23 +411,30 @@ function RecRow({ r, isExp, onToggle, onTogglePause, onExcluir, onNav, onEditar,
   );
 }
 
-function daysUntil(dateIso) {
-  if (!dateIso) return null;
-  const today = new Date();
-  const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const target = new Date(`${dateIso}T00:00:00`);
-  if (Number.isNaN(target.getTime())) return null;
-  return Math.ceil((target.getTime() - base.getTime()) / 86400000);
+/** Dias entre o hoje da organização (`today`, dia civil) e `dateIso`; contado em UTC (aritmética de dias civis, sem fuso do aparelho). */
+function daysUntil(dateIso, today) {
+  if (!dateIso || !today) return null;
+  const target = Date.parse(`${String(dateIso).slice(0, 10)}T00:00:00Z`);
+  const base = Date.parse(`${today}T00:00:00Z`);
+  if (Number.isNaN(target) || Number.isNaN(base)) return null;
+  return Math.round((target - base) / 86400000);
 }
 
 export function RecorrenciasPage(props) {
   if (props.dataMode === "empty" && (props.extraRecs ?? []).length === 0) {
     return <RecurringEmptyState isMobile={props.isMobile} onNew={(tipo) => props.onNovaRec?.(tipo)} />;
   }
-  return <RecorrenciasPageBody {...props} />;
+  return <RecorrenciasPageGate {...props} />;
 }
 
-function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMobile = false, dataMode = "live", extraRecs = [], organizationId = null, recurringRefreshToken = 0 }) {
+function RecorrenciasPageGate(props) {
+  // F-H2: os vencimentos contam a partir de hoje da organização; sem o dia ainda, Carregando/Erro (nunca o relógio do aparelho).
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <RecorrenciasPageBody {...props} today={block.today} />;
+}
+
+function RecorrenciasPageBody({ today, onNav, cenarios = [], onNovaRec, onEditar, isMobile = false, dataMode = "live", extraRecs = [], organizationId = null, recurringRefreshToken = 0 }) {
   const [list, setList] = useState(() => resolveLocalData({
     dataMode,
     mockData: RECORRENCIAS,
@@ -527,8 +535,8 @@ function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMob
     : resumoLocal;
   const moedaLocal = resumoLocal.moeda;
   const semSaldoFixo = saldoFixo === null || saldoFixo === undefined;
-  const upcomingSummary = buildUpcomingRecurringSummary(filteredList);
-  const upcomingNext7 = upcomingSummary.items.sort((a, b) => (daysUntil(a.nextOccurrenceIso) || 0) - (daysUntil(b.nextOccurrenceIso) || 0));
+  const upcomingSummary = buildUpcomingRecurringSummary(filteredList, today);
+  const upcomingNext7 = upcomingSummary.items.sort((a, b) => (daysUntil(a.nextOccurrenceIso, today) || 0) - (daysUntil(b.nextOccurrenceIso, today) || 0));
   const next7Amount = upcomingSummary.total;
   const next7Moeda = upcomingSummary.moeda;
 
@@ -538,7 +546,7 @@ function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMob
     if (calendarDay !== null) {
       return all.filter((r) => r.dia === calendarDay).map((r) => ({
         dia: r.dia,
-        mes: MONTH_NAMES_PT[new Date().getMonth()].slice(0, 3).toUpperCase(),
+        mes: MONTH_NAMES_PT[Number(today.slice(5, 7)) - 1].slice(0, 3).toUpperCase(),
         desc: r.desc,
         tipo: r.tipo,
         metodo: r.metodo,
@@ -547,8 +555,8 @@ function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMob
       }));
     }
     const sorted = [...all].sort((a, b) => {
-      const da = daysUntil(a.nextOccurrenceIso);
-      const db = daysUntil(b.nextOccurrenceIso);
+      const da = daysUntil(a.nextOccurrenceIso, today);
+      const db = daysUntil(b.nextOccurrenceIso, today);
       return (da ?? 999) - (db ?? 999);
     });
     return sorted.slice(0, 6).map((r) => {
@@ -563,7 +571,7 @@ function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMob
         moeda: r.moeda,
       };
     });
-  }, [baseList, calendarDay]);
+  }, [baseList, calendarDay, today]);
 
   // ── Derive "Fluxo fixo mensal" chart from real data ──
   const fluxoMensal = useMemo(() => {
@@ -697,7 +705,7 @@ function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMob
           <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.ink, marginBottom: 12 }}>
             {calendarDay !== null ? `Vencimentos do dia ${calendarDay}` : "Próximos vencimentos"}
           </div>
-          <MiniCalendar recorrencias={baseList} selectedDay={calendarDay} onSelectDay={setCalendarDay} />
+          <MiniCalendar recorrencias={baseList} selectedDay={calendarDay} onSelectDay={setCalendarDay} today={today} />
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
             {proximosVencimentos.length === 0 && (
               <div style={{ ...G, fontSize: 11, color: T.inkMid, textAlign: "center", padding: "12px 0" }}>

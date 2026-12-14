@@ -64,6 +64,7 @@ vi.mock("../../../api/transactions", async (importOriginal) => ({
 }));
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /* jsdom não tem IntersectionObserver. Este guarda os observadores vivos e deixa
    o teste "rolar até o fim": dispara a entrada da sentinela em quem observa. */

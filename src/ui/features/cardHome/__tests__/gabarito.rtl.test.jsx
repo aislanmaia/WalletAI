@@ -7,6 +7,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardHomePage } from "../CardHomePage.jsx";
 import { TODAY, massRoutes, principal } from "./homeMass.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); });

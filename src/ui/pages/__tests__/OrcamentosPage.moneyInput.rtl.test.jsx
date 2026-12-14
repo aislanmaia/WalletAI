@@ -24,6 +24,7 @@ vi.mock("../../../api/organizations", () => ({
 import { OrcamentosPage } from "../OrcamentosPage.jsx";
 import { getOrganization } from "../../../api/organizations";
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../money/currencyRegistry.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   setCurrencyRegistry([

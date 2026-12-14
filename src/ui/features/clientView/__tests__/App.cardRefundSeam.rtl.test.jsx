@@ -7,6 +7,7 @@ import { createFakeServer, openApp, setWidth } from "./appClientViewHarness.jsx"
 import { viewedClientStore } from "../viewedClientStore.js";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { PUB, TODAY_DATE, ledgerRoutes } from "../../cardTransactions/__tests__/ledgerFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * "Lançar estorno" do painel da compra no App REAL (BUG-08): a tela de Cartões real (CardDetailPage → CardActionsHost → PurchasePanel)

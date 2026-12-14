@@ -13,10 +13,10 @@ describe("calendarModel", () => {
 
   it("agrupa eventos por dia; parcelas de cartão por due_date; ignora fora do mês", () => {
     const txs = [
-      { type: "income", description: "Salário", value: 5000, status: "paid", paid_at: "2026-06-05T10:00", date: "2026-06-05T10:00" },
+      { type: "income", description: "Salário", value: 5000, status: "paid", paid_on: "2026-06-05", date: "2026-06-05T10:00" },
       { type: "expense", description: "Aluguel", value: 1800, status: "confirmed", date: "2026-06-10T00:00" },
       { type: "expense", description: "Cartão", value: 2340, installment_info: [{ installment_number: 1, total_installments: 1, due_date: "2026-06-12", amount: 2340 }] },
-      { type: "expense", description: "Fora do mês", value: 100, status: "paid", paid_at: "2026-07-01T00:00", date: "2026-07-01" },
+      { type: "expense", description: "Fora do mês", value: 100, status: "paid", paid_on: "2026-07-01", date: "2026-07-01" },
     ];
     const byDay = buildCalendarEvents(txs, 2026, 6);
     expect(Object.keys(byDay).sort()).toEqual(["2026-06-05", "2026-06-10", "2026-06-12"]);
@@ -28,8 +28,8 @@ describe("calendarModel", () => {
   it("monthSummary separa realizado (recebido/gasto) de previsto (a pagar)", () => {
     const byDay = buildCalendarEvents(
       [
-        { type: "income", description: "S", value: 5000, status: "paid", paid_at: "2026-06-05" },
-        { type: "expense", description: "M", value: 420, status: "paid", paid_at: "2026-06-15" },
+        { type: "income", description: "S", value: 5000, status: "paid", paid_on: "2026-06-05" },
+        { type: "expense", description: "M", value: 420, status: "paid", paid_on: "2026-06-15" },
         { type: "expense", description: "A", value: 1800, status: "confirmed", date: "2026-06-10" },
       ],
       2026,
@@ -54,8 +54,8 @@ describe("calendarModel", () => {
   it("monthTotals soma entradas/saídas/saldo + contagens", () => {
     const byDay = buildCalendarEvents(
       [
-        { type: "income", description: "S", value: 5000, paid_at: "2026-06-05", payment_method: "pix" },
-        { type: "expense", description: "M", value: 420, paid_at: "2026-06-15", payment_method: "credit" },
+        { type: "income", description: "S", value: 5000, paid_on: "2026-06-05", payment_method: "pix" },
+        { type: "expense", description: "M", value: 420, paid_on: "2026-06-15", payment_method: "credit" },
       ],
       2026,
       6,
@@ -83,7 +83,7 @@ describe("calendarModel", () => {
 
   it("ajustes de saldo viram eventos kind='adjustment' no saldo, fora dos KPIs de entradas/saídas", () => {
     const byDay = buildCalendarEvents(
-      [{ type: "income", description: "S", value: 1000, paid_at: "2026-06-05", payment_method: "pix" }],
+      [{ type: "income", description: "S", value: 1000, status: "paid", paid_on: "2026-06-05", payment_method: "pix" }],
       2026,
       6,
       [

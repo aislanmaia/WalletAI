@@ -48,9 +48,10 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
 }));
 
 import { RitmoPage } from "../RitmoPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { orgDayBehindDevice } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
-const today = new Date();
-const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+const ymd = orgDayBehindDevice(); // o 'hoje' da organização (o mock a põe um dia atrás do aparelho)
 const txPage = (value) => ({
   data: [{ id: 1, type: "expense", value, amount: -value, date: `${ymd}T12:00:00`, payment_method: "pix", tags: {} }],
   pagination: { has_next: false },

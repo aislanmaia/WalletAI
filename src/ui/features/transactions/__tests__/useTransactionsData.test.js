@@ -17,6 +17,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { useTransactionsData } from "../useTransactionsData.js";
 import { filtersToLegacyParams } from "../filters/filtersToLegacyParams.js";
 import { deleteTransaction, listTransactions, getTransactionsSummary } from "../../../../api/transactions";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 vi.mock("../../../../api/transactions", () => ({
   listTransactions: vi.fn(),

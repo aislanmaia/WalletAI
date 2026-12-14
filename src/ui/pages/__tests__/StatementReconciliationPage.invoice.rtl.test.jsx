@@ -19,6 +19,7 @@ let params = {};
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate, useParams: () => params }));
 import { StatementReconciliationPage } from "../StatementReconciliationPage.jsx";
 import { StatementImportUndoPage } from "../StatementImportUndoPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "org";
 const ACCOUNT = contract.invoice_draft.account_id;

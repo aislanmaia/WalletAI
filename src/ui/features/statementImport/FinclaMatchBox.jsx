@@ -129,7 +129,7 @@ function MatchRows({ entry, match, highlight }) {
     if (match.account_name) rows.push(["Conta", <Hl key="c" on={highlight && has(match, "account")}>{match.account_name}</Hl>]);
     rows.push(["Categoria", match.category_name ?? "Sem categoria"]);
     if (match.tag_names?.length) rows.push(["Etiquetas", match.tag_names.join(", ")]);
-    rows.push(["Situação", match.paid_at ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(match.paid_at))}` : "Em aberto"]);
+    rows.push(["Situação", match.paid_on ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(match.paid_on))}` : "Em aberto"]);
   }
   if (compact) {
     // Compacta (fincla-api#517): data, descrição e valor numa linha; o resto na segunda.

@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { Calendar } from "lucide-react";
 import { T } from "../tokens";
 import { G, NUM } from "../typography";
-import { formatYmdToLocaleDisplay, todayLocalYmd } from "../data/transactionsAdapter.js";
+import { formatYmdToLocaleDisplay } from "../data/transactionsAdapter.js";
+import { useOrganizationToday } from "../time/useOrganizationToday.js";
 import { APP_UI_LOCALE } from "../appLocale.js";
 import {
   BR_DATE_INPUT_MASK_PLACEHOLDER,
@@ -102,6 +103,7 @@ function RangeDateInput({
   const previa = hovered && hoverValue ? ymdToDraft(hoverValue, locale) : null;
   const [error, setError] = useState(null);
   const errId = useId();
+  const { today: rangeInputToday } = useOrganizationToday();
 
   useEffect(() => {
     setDraft(ymdToDraft(value, locale));
@@ -123,7 +125,8 @@ function RangeDateInput({
 
   const commitDraft = (raw, { blur = false } = {}) => {
     const parse = blur ? parseBrDateLooseOnCommit : parseBrDateLooseResult;
-    const res = parse(raw, min, max);
+    // O atalho "ddmm" usa o ano de hoje da organização (F-H1); sem o dia ainda, não se aplica.
+    const res = parse(raw, min, max, rangeInputToday ? Number(rangeInputToday.slice(0, 4)) : null);
     if (res.status === "ok") {
       onChange(res.ymd);
       setDraft(ymdToDraft(res.ymd, locale));
@@ -360,15 +363,24 @@ export function LocaleDateRangePicker({
   }, []);
   const touch = touchProp ?? coarsePointer;
 
+  const { today: orgToday } = useOrganizationToday();
   const { from: displayFrom, to: displayTo } = useMemo(
-    () => resolvePeriodDisplayBounds(period, customFrom, customTo),
-    [period, customFrom, customTo],
+    () => resolvePeriodDisplayBounds(period, customFrom, customTo, orgToday),
+    [period, customFrom, customTo, orgToday],
   );
 
-  const anchorYmd = displayFrom || displayTo || todayLocalYmd();
-  const anchor = parseLocalYmd(anchorYmd) || new Date();
-  const [cursorYear, setCursorYear] = useState(() => anchor.getFullYear());
-  const [cursorMonth, setCursorMonth] = useState(() => anchor.getMonth());
+  // Sem período escolhido o calendário abre no mês de hoje da organização (F-H1). Sem o dia ainda (F-H2) o mês fica
+  // indefinido e o calendário não abre: nunca o mês do relógio do aparelho.
+  const anchorYmd = displayFrom || displayTo || orgToday;
+  const anchor = anchorYmd ? parseLocalYmd(anchorYmd) : null;
+  const [cursorYear, setCursorYear] = useState(() => anchor?.getFullYear() ?? null);
+  const [cursorMonth, setCursorMonth] = useState(() => anchor?.getMonth() ?? null);
+  useEffect(() => {
+    if (cursorYear == null && anchor) {
+      setCursorYear(anchor.getFullYear());
+      setCursorMonth(anchor.getMonth());
+    }
+  }, [cursorYear, anchor]);
 
   useEffect(() => {
     const src = displayFrom || displayTo;
@@ -778,7 +790,7 @@ export function LocaleDateRangePicker({
           </div>
         </>
 
-      {calendarOpen && (
+      {calendarOpen && cursorYear != null && (
         <RangeCalendarGrid
           cursorYear={cursorYear}
           cursorMonth={cursorMonth}

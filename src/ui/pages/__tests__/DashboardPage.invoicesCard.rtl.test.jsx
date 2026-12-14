@@ -11,6 +11,7 @@ import { createCreditCardForUi } from "../../data/creditCardsAdapter.js";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * O card "Faturas dos cartões" está SEMPRE na Visão Geral (ticket 15): sem cartão, sem fatura a pagar, erro e falha

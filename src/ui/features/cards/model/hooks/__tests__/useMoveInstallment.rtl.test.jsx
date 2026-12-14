@@ -82,11 +82,11 @@ describe("useMoveInstallment (BE-6)", () => {
     expect(http.count(/move-invoice$/)).toBe(2);
   });
   const seed = async () => {
-    const s = renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 }));
+    const s = renderHook(() => useCardInvoice({ today: "2026-12-01", organizationId: "o1", card: principal, year: 2026, month: 10 }));
     await waitFor(() => expect(s.result.current.status).toBe("ready"));
     s.unmount();
   };
-  const revisit = () => renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 })).result.current.status;
+  const revisit = () => renderHook(() => useCardInvoice({ today: "2026-12-01", organizationId: "o1", card: principal, year: 2026, month: 10 })).result.current.status;
   const routes = [{ method: "GET", match: /\/invoices\/2026\/10$/, reply: () => ok(invoiceWire({ month: "2026-10" })) }, { method: "PATCH", match: /move-invoice$/, reply: () => movedOk }];
   it("mover esquece a memória: revisitar não mostra o número de antes", async () => {
     const { result } = setup(routes);

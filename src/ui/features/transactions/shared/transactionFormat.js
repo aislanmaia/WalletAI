@@ -2,9 +2,10 @@ import { T } from "../../../tokens";
 import { categoryColorForCategory } from "../../../data/categoryLabels.js";
 
 /** `shortDateLabel` com identidade estável — ver `cacheDeRotuloDeData`. */
-export function rotuloDeData(raw) {
-  const hoje = new Date();
-  const chave = `${raw}|${hoje.getFullYear()}-${hoje.getMonth()}-${hoje.getDate()}`;
+/** `todayIso` = o hoje da ORGANIZAÇÃO ("YYYY-MM-DD"); sem ele nada é rotulado "hoje/ontem" (nunca o relógio do aparelho). */
+export function rotuloDeData(raw, todayIso = null) {
+  const hoje = todayIso ? new Date(Number(todayIso.slice(0, 4)), Number(todayIso.slice(5, 7)) - 1, Number(todayIso.slice(8, 10))) : null;
+  const chave = `${raw}|${todayIso ?? ""}`;
   let v = cacheDeRotuloDeData.get(chave);
   if (v === undefined) {
     v = shortDateLabel(raw, hoje);
@@ -36,24 +37,26 @@ const WEEKDAYS_SHORT = ["dom","seg","ter","qua","qui","sex","sáb"];
    dia com a aba aberta tem de reescrever os rótulos. */
 const cacheDeRotuloDeData = new Map();
 
-export function shortDateLabel(raw, today = new Date()) {
+/** `today`: o dia de hoje da organização como `Date` local à meia-noite, ou `null` (sem "hoje/ontem" e sem ano para datas sem ano). */
+export function shortDateLabel(raw, today = null) {
   if (!raw) return { top: "—", sub: "" };
   const parts = String(raw).split("/");
   if (parts.length < 2) return { top: String(raw).slice(0, 6), sub: "" };
   const day = Number(parts[0]);
   const month = Number(parts[1]) - 1;
-  const year = parts.length === 3 ? Number(parts[2]) : today.getFullYear();
+  const year = parts.length === 3 ? Number(parts[2]) : today?.getFullYear();
   if (!Number.isFinite(day) || !Number.isFinite(month) || month < 0 || month > 11) {
     return { top: String(raw).slice(0, 6), sub: "" };
   }
+  if (!Number.isFinite(year)) return { top: `${String(day).padStart(2, "0")} ${MONTHS_SHORT[month]}`, sub: "" };
   const d = new Date(year, month, day);
   const sameDay = (a, b) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterday = today ? new Date(today) : null;
+  yesterday?.setDate(yesterday.getDate() - 1);
   const top = `${String(day).padStart(2, "0")} ${MONTHS_SHORT[month]}`;
-  if (sameDay(d, today)) return { top, sub: "hoje" };
-  if (sameDay(d, yesterday)) return { top, sub: "ontem" };
+  if (today && sameDay(d, today)) return { top, sub: "hoje" };
+  if (yesterday && sameDay(d, yesterday)) return { top, sub: "ontem" };
   return { top, sub: WEEKDAYS_SHORT[d.getDay()] || "" };
 }
 export const catBg = (label, systemKey = null, color = null) => `${catColor(label, systemKey, color)}18`;

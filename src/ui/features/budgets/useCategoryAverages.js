@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getOverviewAlerts } from "../../../api/overviewAlerts";
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import { averagesFromAlerts } from "./budgetAverageSuggestion.js";
 
 const EMPTY = { orgId: null, ready: false, averages: new Map() };
@@ -12,18 +12,20 @@ const EMPTY = { orgId: null, ready: false, averages: new Map() };
  */
 export function useCategoryAverages({ organizationId, enabled = true }) {
   const [state, setState] = useState(EMPTY);
+  // O hoje da organização (F-H1). Sem ele a leitura não sai e `ready` fica falso (Carregando): nunca o dia do aparelho (F-H2).
+  const { today } = useOrganizationToday();
   useEffect(() => {
-    if (!enabled || !organizationId) {
+    if (!enabled || !organizationId || !today) {
       setState(EMPTY);
       return undefined;
     }
     let cancelled = false;
-    getOverviewAlerts(organizationId, todayLocalYmd()).then(
+    getOverviewAlerts(organizationId, today).then(
       (res) => !cancelled && setState({ orgId: organizationId, ready: true, averages: averagesFromAlerts(res) }),
       () => !cancelled && setState({ orgId: organizationId, ready: true, averages: new Map() }),
     );
     return () => { cancelled = true; };
-  }, [enabled, organizationId]);
+  }, [enabled, organizationId, today]);
   const current = state.orgId === organizationId ? state : EMPTY;
   return { ready: !enabled || current.ready, averages: current.averages };
 }

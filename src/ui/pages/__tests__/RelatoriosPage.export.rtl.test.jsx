@@ -48,6 +48,7 @@ vi.mock("recharts", () => {
 });
 
 import { RelatoriosPage } from "../RelatoriosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 globalThis.ResizeObserver = class {
   observe() {}

@@ -7,6 +7,7 @@ import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FAKE_TODAY, apiCategory, dashboardApi } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Grade da Visão Geral por largura da ÁREA DE CONTEÚDO (medida no elemento), com a API dublada por MSW.

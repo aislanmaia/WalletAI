@@ -38,6 +38,7 @@ import { shouldUseRealData as shouldUseRealDataForMode } from "../dataMode.js";
 import { DebtPaidSplitCard } from "../features/debts/paidSplit/DebtPaidSplitCard.jsx";
 import { ExportPanel } from "../features/export/ExportPanel.jsx";
 import { reportsExportScope } from "../features/export/reportsExport.js";
+import { useOrganizationToday } from "../time/useOrganizationToday.js";
 import { useExportSummary } from "../features/export/useExportSummary.js";
 
 /**
@@ -465,6 +466,7 @@ export function RelatoriosPage({
   /** Sobe a cada transação salva no app (#272): os relatórios são feitos delas. */
   transactionsRefreshToken = 0,
 }) {
+  const { today: orgToday } = useOrganizationToday(); // o recorte da exportação e das dívidas conta do hoje da organização
   const [periodo,     setPeriodo]     = useState("6m");
   const [relTab,      setRelTab]      = useState("resumo");
   const [selectedCat, setSelectedCat] = useState(null);
@@ -506,15 +508,18 @@ export function RelatoriosPage({
      o formato escolhido e o foco. Vale também para a tela sem cotação (BUG-01 dos smokes): os gráficos
      somem, mas a exportação continua, com "indisponível" e o Resultado de cada moeda. */
   const exportUnavailableHint = "Disponível com os dados da sua organização";
-  const openExport = () => setExportScope(reportsExportScope(periodo));
+  const openExport = () => {
+    const scope = reportsExportScope(periodo, orgToday);
+    if (scope) setExportScope(scope);
+  };
   // "Dívidas no período": o MESMO recorte dos gráficos (do 1º dia do mês mais antigo ao último do mês atual).
   const debtsPeriod = useMemo(() => {
-    const scope = reportsExportScope(periodo);
-    return { start: scope.dateStart, end: scope.dateEnd };
-  }, [periodo]);
+    const scope = reportsExportScope(periodo, orgToday);
+    return scope ? { start: scope.dateStart, end: scope.dateEnd } : { start: null, end: null };
+  }, [periodo, orgToday]);
   const debtPaidSplit = (
     <DebtPaidSplitCard organizationId={organizationId} start={debtsPeriod.start} end={debtsPeriod.end}
-      enabled={shouldUseRealData && !!organizationId} narrow={isMobile} />
+      enabled={shouldUseRealData && !!organizationId && Boolean(debtsPeriod.start)} narrow={isMobile} />
   );
   const choosePeriod = (p) => { setPeriodo(p); setScoreDetail(null); };
   const exportPanel = exportScope && exportParams ? (

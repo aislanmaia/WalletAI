@@ -16,7 +16,7 @@ const positive = (row, currency) => Number(row.amount) > 0 && (!currency || row.
  * - `breakdown.projected_by_invoice` (estimativa de recorrências ainda não cobradas) vira `bar.projected`; nunca soma ao `amount` confirmado.
  * - Só é clicável a fatura que o seletor conhece (`selectableKeys`): uma barra antiga demais não vira recorte.
  */
-export function buildOutflows({ mode, summary, ladder, selectedKeys, selectableKeys, selectedWeek = null, currency, now = new Date() }) {
+export function buildOutflows({ mode, summary, ladder, selectedKeys, selectableKeys, selectedWeek = null, currency, now = null }) {
   // Com uma semana marcada o resumo já vem recortado nela: as outras barras vêm da consulta sem o recorte de semana (`ladder`).
   const breakdown = (ladder ?? summary)?.breakdown;
   if (mode === "weeks") {
@@ -35,7 +35,7 @@ export function buildOutflows({ mode, summary, ladder, selectedKeys, selectableK
     const before = projectedByKey.get(key);
     projectedByKey.set(key, { year: row.year, month: row.month, amount: (before?.amount ?? 0) + Number(row.amount), count: (before?.count ?? 0) + Number(row.count ?? 0), approximate: Boolean(before?.approximate || row.approximate) });
   });
-  const labelOf = (year, month) => year === now.getFullYear() ? MONTHS[month - 1] : `${MONTHS[month - 1]}/${String(year).slice(2)}`;
+  const labelOf = (year, month) => now && year === now.getFullYear() ? MONTHS[month - 1] : `${MONTHS[month - 1]}/${String(year).slice(2)}`;
   const confirmed = (breakdown?.by_invoice ?? []).filter((row) => positive(row, currency)).map((row) => {
     const key = invoiceKey(row.year, row.month);
     return { key, year: row.year, month: row.month, label: labelOf(row.year, row.month), title: `Fatura de ${MONTHS[row.month - 1]} ${row.year}`, amount: Number(row.amount), projected: projectedByKey.get(key) ?? null, selected: chosen.size === 0 || chosen.has(key), clickable: selectableKeys ? selectableKeys.has(key) : true };

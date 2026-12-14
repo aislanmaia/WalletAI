@@ -13,7 +13,7 @@ import {
   monthLabel,
   monthTotals,
   dayLongLabel,
-  todayParts,
+  partsOfYmd,
   pad2,
   ymd,
   WEEKDAYS,
@@ -37,6 +37,7 @@ import { shouldUseRealData } from "../dataMode.js";
 import { FC, editTransactionSearch } from "../routing/searchContract.js";
 import { baseMoneyFormatters, useBaseCurrencyMoney } from "../money/useBaseCurrencyMoney.js";
 import { formatMoney } from "../money/formatMoney.js";
+import { PendingToday, useBlockToday } from "../features/cardHub/useToday.js";
 
 /**
  * Os formatadores na moeda BASE da organização (#315), para os totais do mês e do
@@ -84,8 +85,8 @@ function evColors(e) {
   return base;
 }
 
-function mockByDay() {
-  const { year, month } = todayParts();
+function mockByDay(todayYmd) {
+  const { year, month } = partsOfYmd(todayYmd);
   const d = (day) => `${year}-${pad2(month)}-${pad2(day)}`;
   const exp = (id, desc, value, cat, pm) => ({ id, kind: "expense", type: "expense", desc, value, paid: true, paymentMethod: pm, category: cat });
   return {
@@ -131,12 +132,19 @@ function groupByCategory(events) {
 }
 
 /** Calendário Financeiro v2 — workspace, estado no URL (deep-linkável). */
-export function CalendarPage({ organizationId = null, dataMode = "live", isMobile = false, onNewTransaction, transactionsRefreshToken = 0 }) {
+export function CalendarPage(props) {
+  // F-H2: o mês aberto, o dia marcado e o "Hoje" são os da organização; sem o dia ainda, Carregando/Erro (nunca o relógio do aparelho).
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <CalendarPageContent {...props} todayYmd={block.today} />;
+}
+
+function CalendarPageContent({ organizationId = null, dataMode = "live", isMobile = false, onNewTransaction, transactionsRefreshToken = 0, todayYmd }) {
   const live = shouldUseRealData(organizationId, dataMode);
   const money = useBaseCurrencyMoney(organizationId, { live });
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
-  const today = useMemo(() => todayParts(), []);
+  const today = useMemo(() => partsOfYmd(todayYmd), [todayYmd]);
   const isWide = useIsWide(1024);
 
   // Estado derivado do URL (fonte de verdade).
@@ -237,7 +245,7 @@ export function CalendarPage({ organizationId = null, dataMode = "live", isMobil
     // o calendário nunca soube que uma transação nova tinha sido criada em outra tela.
     transactionsRefreshToken,
   });
-  const mock = useMemo(() => (dataMode === "mock" ? mockByDay() : {}), [dataMode]);
+  const mock = useMemo(() => (dataMode === "mock" ? mockByDay(todayYmd) : {}), [dataMode, todayYmd]);
   const rawByDay = live ? liveData.byDay : mock;
 
   const payMethods = useMemo(() => {

@@ -8,6 +8,7 @@ import { installHttp, ok } from "../../model/hooks/__tests__/debtHttpDouble.js";
 import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 import { cardOverdueWarnings } from "../listModel.js";
 import { DebtsListPage } from "../DebtsListPage.jsx";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); window.localStorage.clear(); });

@@ -22,6 +22,7 @@ import { G, NUM } from "../typography";
 import { useBaseCurrencyMoney } from "../money/useBaseCurrencyMoney.js";
 import { Breadcrumb, Btn, Card, PageTitle } from "../components/primitives";
 import { M_MONO } from "../features/moodV4";
+import { PendingToday, useBlockToday } from "../features/cardHub/useToday.js";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
 import {
   shiftYearMonth,
@@ -30,9 +31,9 @@ import {
 
 const MAX_MONTHS_BACK = 24;
 
-function monthNavBounds(now = new Date()) {
-  const y = now.getFullYear();
-  const m = now.getMonth() + 1;
+function monthNavBounds(todayYmd) {
+  const y = Number(todayYmd.slice(0, 4));
+  const m = Number(todayYmd.slice(5, 7));
   return {
     currentYear: y,
     currentMonth: m,
@@ -40,7 +41,15 @@ function monthNavBounds(now = new Date()) {
   };
 }
 
-export function RitmoPageLive({
+export function RitmoPageLive(props) {
+  // O mês corrente do ritmo é o do hoje da ORGANIZAÇÃO; sem o dia ainda, Carregando/Erro (nunca o relógio do aparelho).
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <RitmoPageLiveContent {...props} today={block.today} />;
+}
+
+function RitmoPageLiveContent({
+  today,
   onNav,
   isMobile = false,
   organizationId,
@@ -50,7 +59,7 @@ export function RitmoPageLive({
 }) {
   // O ritmo é agregado pela API na moeda base da organização (#310).
   const { fmtAbs, fmtK } = useBaseCurrencyMoney(organizationId, { live: Boolean(organizationId) });
-  const bounds = useMemo(() => monthNavBounds(), []);
+  const bounds = useMemo(() => monthNavBounds(today), [today]);
   const [year, setYear] = useState(bounds.currentYear);
   const [month, setMonth] = useState(bounds.currentMonth);
 
@@ -60,6 +69,7 @@ export function RitmoPageLive({
     year,
     month,
     refreshKey: transactionsRefreshToken,
+    today,
   });
 
   const canGoNext =
@@ -121,7 +131,7 @@ export function RitmoPageLive({
   const showBudgetChart = !pastLight && hasBudget;
   const showFullKpis = showBudgetChart;
   const dowMax = Math.max(...dowData.map((d) => d.val), 1);
-  const todayWd = new Date().getDay();
+  const todayWd = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10))).getDay(); // dia da semana do hoje da ORGANIZAÇÃO
   const highlightDowToday =
     !pastLight && !isClosed && year === bounds.currentYear && month === bounds.currentMonth;
 

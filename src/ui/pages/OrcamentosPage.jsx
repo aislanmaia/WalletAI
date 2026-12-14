@@ -20,6 +20,7 @@ import { BudgetFillCard } from "../components/charts/BudgetFillCard.jsx";
 import { useBudgetsData } from "../features/budgets/useBudgetsData.js";
 import { BudgetHistoryChart } from "../features/budgets/BudgetHistoryChart.jsx";
 import { shouldUseRealData as shouldUseRealDataForMode } from "../dataMode.js";
+import { useOrganizationToday } from "../time/useOrganizationToday.js";
 import { formatMoney, formatMoneyAbs } from "../money/formatMoney.js";
 import { MOEDA_PADRAO, currencyInfo } from "../money/currencyRegistry.js";
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
@@ -200,8 +201,10 @@ export function OrcamentosPage({
   }, [shouldUseRealData, categoryAverages.ready, categoryAverages.averages, orgBase.currency, addSelId, addTouched, addLimStr]);
 
   const MONTHS_FULL = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-  const currentMonth = new Date().getMonth();
-  const currentYear = new Date().getFullYear();
+  // O mês do orçamento é o de hoje da ORGANIZAÇÃO (F-H1); sem o dia ainda, "—" (nunca o mês do relógio do aparelho, F-H2).
+  const { today: orgToday } = useOrganizationToday();
+  const currentMonth = orgToday ? Number(orgToday.slice(5, 7)) - 1 : null;
+  const currentYear = orgToday ? Number(orgToday.slice(0, 4)) : null;
   const displayMonth = shouldUseRealData ? currentMonth : month;
   const cats = shouldUseRealData ? (budgetsData.data?.cats || []) : mockCats;
   /**
@@ -467,7 +470,7 @@ export function OrcamentosPage({
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <div style={{ display:"flex", alignItems:"center", border:`1px solid ${T.border}`, borderRadius:10, overflow:"hidden" }}>
             <button disabled={shouldUseRealData} onClick={() => setMonth(m => (m+11)%12)} style={{ ...G, background:T.surface, border:"none", padding:"7px 12px", cursor:shouldUseRealData?"default":"pointer", color:T.inkMid, fontSize:14, fontWeight:600, opacity:shouldUseRealData?0.45:1 }} onMouseEnter={e => { if (!shouldUseRealData) e.currentTarget.style.background=T.grayLight; }} onMouseLeave={e => e.currentTarget.style.background=T.surface}>‹</button>
-            <div style={{ ...G, padding:"7px 14px", fontSize:isMobile?12:13, fontWeight:700, color:T.ink, borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}`, whiteSpace:"nowrap" }}>{isMobile?MONTHS_FULL[displayMonth].slice(0,3)+`/${String(currentYear).slice(-2)}`:MONTHS_FULL[displayMonth]+` ${currentYear}`}</div>
+            <div style={{ ...G, padding:"7px 14px", fontSize:isMobile?12:13, fontWeight:700, color:T.ink, borderLeft:`1px solid ${T.border}`, borderRight:`1px solid ${T.border}`, whiteSpace:"nowrap" }}>{displayMonth == null || currentYear == null ? "—" : isMobile?MONTHS_FULL[displayMonth].slice(0,3)+`/${String(currentYear).slice(-2)}`:MONTHS_FULL[displayMonth]+` ${currentYear}`}</div>
             <button disabled={shouldUseRealData} onClick={() => setMonth(m => (m+1)%12)} style={{ ...G, background:T.surface, border:"none", padding:"7px 12px", cursor:shouldUseRealData?"default":"pointer", color:T.inkMid, fontSize:14, fontWeight:600, opacity:shouldUseRealData?0.45:1 }} onMouseEnter={e => { if (!shouldUseRealData) e.currentTarget.style.background=T.grayLight; }} onMouseLeave={e => e.currentTarget.style.background=T.surface}>›</button>
           </div>
           <button type="button" onClick={() => { resetEditForm(); setShowEdit(false); setShowAdd(true); }} style={{ ...G, display:"flex", alignItems:"center", gap:6, background:T.ink, border:"none", borderRadius:9, padding:"8px 14px", fontSize:12, fontWeight:700, color:"#fff", cursor:"pointer" }}>

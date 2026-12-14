@@ -18,7 +18,7 @@ import { formatMoney, formatMoneySigned } from "../../money/formatMoney.js";
 
 /** Com sinal (−/+), e zero sem sinal: "R$ 0,00". */
 const signed = (value, currency) => (value === 0 ? formatMoney(0, currency) : formatMoneySigned(value, currency));
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { PendingToday, useBlockToday } from "../cardHub/useToday.js";
 import { CheckTarget, DELETE_BG, DELETE_CARD_BG, MONTH_NAMES, bankDateLabel, dayMonthLabel } from "./StatementEntryCard.jsx";
 import { invoiceLabel, invoiceUnavailable, invoiceUnavailableText, isPaidNow } from "./InvoicePaymentStep.jsx";
 import { ConferidoBadge, CurrentEntryFrame, EntryQueueHeader, EntrySlot, ROW_CLICKABLE, TRANSACTION_NOUN, openOnRowClick } from "./entryQueue.jsx";
@@ -308,11 +308,13 @@ function HintNote({ item, entry, busy, onPairHint }) {
   );
 }
 
-function ChangeDateForm({ item, periodEnd, busy, onApply, onCancel }) {
+export function ChangeDateForm({ item, periodEnd, busy, onApply, onCancel }) {
   const [day, setDay] = useState(item.new_date ?? item.day);
-  const today = todayLocalYmd();
-  const valid = Boolean(day) && day <= today && day !== item.day;
+  const block = useBlockToday(); // a data nova não passa do hoje da organização (o servidor recusa dia depois dele)
+  const today = block.today;
+  const valid = Boolean(day) && Boolean(today) && day <= today && day !== item.day;
   const touchTarget = useTouchTarget();
+  if (!today) return <PendingToday state={block.state} onRetry={block.retry} />;
   return (
     <div data-testid="change-date-form" style={{ ...G, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 12 }}>
       <label htmlFor={`new-date-${item.transaction_id}`} style={{ color: T.inkMid }}>Nova data</label>

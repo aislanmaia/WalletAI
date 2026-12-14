@@ -32,6 +32,7 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
 }));
 
 import { OrcamentosPage } from "../OrcamentosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const budgetsBody = (spent) => ({
   budgets: [{

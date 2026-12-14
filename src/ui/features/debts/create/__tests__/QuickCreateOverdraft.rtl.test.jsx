@@ -6,6 +6,7 @@ import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { QuickCreateFlow } from "../QuickCreateFlow.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { CREATED, installCreateHttp, fail, ok, fixtures } from "./createHarness.js";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => clearRequestMemory());
