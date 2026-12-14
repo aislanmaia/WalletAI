@@ -22,7 +22,7 @@ import {
   CONFIRM_BLOCKED_NOTE, ConfirmAnswerButton, SKIP_BG, SkipBadge, StatementEntryCard, bankDateLabel, useDescriptionDraft,
 } from "./StatementEntryCard.jsx";
 import { unconfirmedSuggestions } from "./reconciliationSteps.js";
-import { FinclaMatchBox, dayOf, matchTitle, paidWord } from "./FinclaMatchBox.jsx";
+import { FinclaMatchBox, dayOf, debtRegisteredText, isDebtMovementEntry, matchTitle, paidWord } from "./FinclaMatchBox.jsx";
 import {
   ConferidoBadge, CurrentEntryFrame, EntryQueueHeader, EntrySlot, InlineFields, ROW_CLICKABLE, answerTone, isAnswered, openOnRowClick, useCompact,
   useStableCallback,
@@ -192,6 +192,10 @@ function outcomeText(entry) {
 export function StatusBadge({ entry }) {
   if (entry.answer === "pair" && !entry.confirmed) {
     return <Badge color={T.blue} bg={T.blueLight}><Sparkles size={11} aria-hidden="true" style={{ marginRight: 4, verticalAlign: "-1px" }} />Sugerido · falta confirmar</Badge>;
+  }
+  if (entry.answer === "pair" && isDebtMovementEntry(entry)) {
+    // K7: pareado com uma movimentação de dívida — o texto diz quem registrou, no lugar do genérico.
+    return <span data-spec="K7-STMT-DEBT" style={{ display: "inline-flex" }}><Badge color={T.blue} bg={T.blueLight}><Link2 size={11} aria-hidden="true" style={{ marginRight: 4, verticalAlign: "-1px" }} />{debtRegisteredText(entry)}</Badge></span>;
   }
   if (entry.answer === "pair") return <Badge color={T.blue} bg={T.blueLight}><Link2 size={11} aria-hidden="true" style={{ marginRight: 4, verticalAlign: "-1px" }} />Sim, já está no Fincla</Badge>;
   if (entry.answer === "create") return <Badge color={T.green} bg={T.greenLight}><Plus size={11} aria-hidden="true" style={{ marginRight: 4, verticalAlign: "-1px" }} />Adicionar agora</Badge>;
