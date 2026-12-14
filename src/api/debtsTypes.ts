@@ -528,6 +528,43 @@ export interface DisbursementCandidatesQuery {
   currency: string;
 }
 
+/** K4 E34 `as`: o que a transação vira na dívida. */
+export type DebtLinkRole = 'disbursement' | 'installment' | 'prepayment' | 'settlement';
+
+/** K4 E33: uma dívida para onde a transação pode ir, com o papel sugerido (só data e valor). */
+export interface DebtLinkOption {
+  debt_id: string;
+  debt_name: string;
+  suggested_as: DebtLinkRole;
+  /** Só em `installment`: a parcela em aberto que bate (`installment_number` de `installments_total`). */
+  installment_seq: number | null;
+  installment_number: number | null;
+  installments_total: number | null;
+}
+
+/** K4 E33 `GET /v1/transactions/{id}/debt-link-options`. Lista vazia vem com `reason`. */
+export interface DebtLinkOptionsResponse {
+  items: DebtLinkOption[];
+  reason: string | null;
+}
+
+/** K4 E34 `POST /v1/debts/{id}/link-transaction`. `installment_seq` é obrigatório com `as: "installment"`. */
+export interface LinkTransactionBody {
+  transaction_id: number;
+  as: DebtLinkRole;
+  installment_seq?: number;
+}
+
+export interface LinkTransactionResponse {
+  debt: DebtDetail;
+  event_id: string;
+  transaction_id: number;
+  as: DebtLinkRole;
+  /** `null` em `installment`. */
+  movement_id: string | null;
+  undo: Undo;
+}
+
 export interface DebtPreviewResponse {
   calculation: Calculation;
   mode: CalculationMode | null;
