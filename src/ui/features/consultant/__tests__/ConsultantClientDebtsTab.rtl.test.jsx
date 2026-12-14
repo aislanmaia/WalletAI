@@ -15,6 +15,7 @@ vi.mock("../../../../api/debts", async (orig) => ({ ...(await orig()), ...api })
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../../debts/shared/debtNotice.jsx";
+import { hold } from "../../debts/model/hooks/__tests__/debtHttpDouble.js";
 import { ACCOUNT, CREATED, installCreateHttp, ok } from "../../debts/create/__tests__/createHarness.js";
 import { ConsultantClientDebtsTab, installmentsOverIncome } from "../ConsultantClientDebtsTab.jsx";
 
@@ -176,32 +177,46 @@ describe("aba Dívidas do consultor: detalhe com escrita", () => {
     await openDetail();
     fireEvent.click(screen.getByRole("tab", { name: "Simular" }));
     fireEvent.change(await screen.findByLabelText("Valor extra"), { target: { value: "10.000,00" } });
-    expect(await screen.findByText("Você economiza R$ 7.276,18 em juros e termina 9 meses antes", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("Economia de R$ 7.276,18 em juros e termina 9 meses antes", { exact: false })).toBeTruthy();
     expect(screen.getByRole("button", { name: /aplicar esta amortização/i })).toBeTruthy();
   });
 
-  // Caso a caso do que mudou do `readOnly` para a escrita (briefing K8, item 4): o consultor lê pela cliente e o texto do piloto
-  // fica como está, em segunda pessoa. Nada do que o relatório mostrava no lugar disso sobrou.
-  it("texto em segunda pessoa do piloto, no celular: Resumo e Termos", async () => {
+  // O tratamento do texto é da consultora (terceira pessoa), separado das ações: o relatório ganha as ações, não a segunda pessoa.
+  it("nenhum texto em segunda pessoa no detalhe (celular), em nenhuma aba, e com as ações presentes", async () => {
     await openDetail(true);
-    expect(screen.getByText(/^Você pagou 25% das parcelas/)).toBeTruthy();
-    expect(screen.queryByText(/^Já pagou 25% das parcelas/)).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Termos" }));
-    await screen.findByText("Histórico");
-    fireEvent.click(screen.getByRole("tab", { name: "Resumo" }));
+    expect(screen.getByText(/^Já pagou 25% das parcelas/)).toBeTruthy();
+    expect(screen.queryByText(/^Você pagou 25% das parcelas/)).toBeNull();
     expect(screen.getByRole("button", { name: /mais ações/i })).toBeTruthy();
+    const SECOND = /\b(você|voce|seu|sua|seus|suas|vocês)\b/i;
+    for (const tab of ["Resumo", "Parcelas", "Simular", "Termos"]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      await waitFor(() => expect(screen.getByRole("tab", { name: tab }).getAttribute("aria-selected")).toBe("true"));
+      if (tab === "Simular") {
+        fireEvent.change(await screen.findByLabelText("Valor extra"), { target: { value: "10.000,00" } });
+        await screen.findByText(/Economia de R\$ 7\.276,18 em juros/);
+        expect(screen.getByRole("button", { name: /aplicar esta amortização/i })).toBeTruthy();
+      }
+      if (tab === "Termos") await screen.findByText("Histórico");
+      expect(document.body.textContent).not.toMatch(SECOND);
+    }
   });
 
-  it("quitada: o detalhe diz 'Juros que você deixou de pagar' e 'você pagou'", async () => {
+  it("quitada: o detalhe e o histórico falam sem 'você' e as ações do app seguem no ⋯", async () => {
     const settled = clone(family.detail_calculated);
     settled.status = "settled";
     settled.settled_on = "2026-12-05";
     settled.settlement = { settled_on: "2026-12-05", paid: { amount: "50010.00", currency: "BRL" }, principal: { amount: "49403.17", currency: "BRL" }, cost: { amount: "607.00", currency: "BRL" }, interest_forgone: { amount: "17434.68", currency: "BRL" }, account: { name: "Conta corrente" } };
     api.getDebt.mockResolvedValue(settled);
+    const ev = clone(family.events);
+    ev.items.push({ ...clone(ev.items[0]), id: "ev-settled", type: "SETTLED", sequence: 99, effective_date: "2026-12-05", amount: { amount: "50010.00", currency: "BRL" }, payload: {}, reversed: false, reversed_by_event_id: null });
+    api.listDebtEvents.mockResolvedValue(ev);
     await openDetail(true);
-    expect(document.body.textContent).toContain("Juros que você deixou de pagar");
-    expect(document.body.textContent).toContain("você pagou");
-    expect(document.body.textContent).not.toContain("Juros que deixou de pagar");
+    expect(document.body.textContent).toContain("Juros que deixou de pagar");
+    expect(document.body.textContent).not.toMatch(/\b(você|seu|sua)\b/i);
+    fireEvent.click(screen.getByRole("tab", { name: "Termos" }));
+    expect(await screen.findByText("Dívida quitada · pago R$ 50.010,00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /mais ações/i }));
+    expect(screen.getByRole("menuitem", { name: "Desfazer quitação" })).toBeTruthy();
   });
 
   it("sem readOnly nem embedded (piloto) a frase continua em segunda pessoa no celular", async () => {
@@ -486,6 +501,15 @@ describe("K8: autoria no histórico", () => {
   });
 });
 
+describe("K8: autoria no cabeçalho", () => {
+  it("o detalhe diz 'Cadastrada por {nome} (consultora) · data', como o histórico", async () => {
+    mount();
+    fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(document.querySelector('[data-spec="D4"]').textContent).toMatch(/^Cadastrada por .* \(consultora\) · \d{2}\/\d{2}\/\d{4}$/);
+  });
+});
+
 describe("K8: isolamento entre clientes", () => {
   it("a resposta atrasada de outro cliente não entra na aba, nem o detalhe nem o cadastro aberto de antes", async () => {
     let releaseOld;
@@ -511,8 +535,66 @@ describe("K8: isolamento entre clientes", () => {
     const { rerender } = render(tab(ORG));
     fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
     await screen.findByRole("heading", { name: "Financiamento do carro" });
+    const oldId = api.getDebt.mock.calls[0][1];
     rerender(tab("org-outro"));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Financiamento do carro" })).toBeNull());
     expect(await screen.findByRole("button", { name: "+ Cadastrar dívida" })).toBeTruthy();
+    // nenhum pedido do detalhe do cliente anterior com a organização do novo (a chave do detalhe leva a organização)
+    expect(api.getDebt.mock.calls.filter((c) => c[0] === "org-outro" && c[1] === oldId)).toEqual([]);
+  });
+
+  it("o aviso com Desfazer do cliente anterior sai quando o relatório troca de cliente", async () => {
+    http = installClientHttp();
+    api.previewPrepayment.mockResolvedValue(clone(actions.prepayment_preview));
+    api.registerPrepayment.mockResolvedValue({ ...clone(actions.prepayment_response), account_created: null });
+    const tab = (org) => <ConsultantClientDebtsTab organizationId={org} clientName="Camila Andrade" currency="BRL" monthlyIncome={9809} today={TODAY} onOpenCards={vi.fn()} />;
+    const { rerender } = render(tab(ORG));
+    fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("button", { name: /mais ações/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pagamento extra" }));
+    fireEvent.change(await screen.findByLabelText("Valor"), { target: { value: "10.000,00" } });
+    await screen.findByText("R$ 7.276,18");
+    fireEvent.click(screen.getByRole("radio", { name: /Termina antes, mesma parcela/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento extra" }));
+    expect(await screen.findByText("Pagamento extra de R$ 10.000,00 registrado.")).toBeTruthy();
+    rerender(tab("org-outro"));
+    await waitFor(() => expect(screen.queryByText("Pagamento extra de R$ 10.000,00 registrado.")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+  });
+
+  it("resposta atrasada do cadastro de outro cliente: não abre a dívida dele aqui e não deixa o aviso dele", async () => {
+    const gate = hold();
+    http = installClientHttp();
+    http.uninstall();
+    http = installCreateHttp({
+      accounts: [ACCOUNT_CLIENT],
+      over: [
+        { method: "POST", match: /^\/debts$/, reply: gate.reply },
+        { method: "GET", match: /^\/organizations\/org-cliente$/, reply: () => ok({ id: ORG, base_currency: "BRL" }) },
+      ],
+    });
+    const tab = (org) => <ConsultantClientDebtsTab organizationId={org} clientName="Camila Andrade" currency="BRL" monthlyIncome={9809} today={TODAY} onOpenCards={vi.fn()} />;
+    const { rerender } = render(tab(ORG));
+    fireEvent.click(await screen.findByRole("button", { name: "+ Cadastrar dívida" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Cadastro rápido/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Empréstimo/ })); next();
+    typeInto("Com quem · banco, financeira ou pessoa", "Financeira Exemplo"); next();
+    next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    typeInto("Valor da parcela", "612,40"); typeInto("Quantas faltam", "13"); typeInto("Próximo vencimento", "05/01/2027");
+    next();
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta do cliente/ })); next();
+    await screen.findByRole("heading", { name: "Confere?" });
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(postedDebt()).toBeTruthy());
+    rerender(tab("org-outro"));
+    expect(await screen.findByRole("button", { name: "+ Cadastrar dívida" })).toBeTruthy();
+    gate.release({ status: 201, data: CREATED("debt-novo") });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(api.getDebt.mock.calls.filter((c) => c[1] === "debt-novo")).toEqual([]);
+    expect(screen.queryByRole("heading", { name: "Financiamento do carro" })).toBeNull();
+    expect(screen.queryByText("Empréstimo pessoal cadastrado")).toBeNull();
+    expect(screen.getByRole("button", { name: "+ Cadastrar dívida" })).toBeTruthy();
   });
 });

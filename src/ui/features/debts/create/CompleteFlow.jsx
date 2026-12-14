@@ -79,7 +79,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
 
   // “Cadastrar conta” sem sair do cadastro: a conta nova vira a escolhida do passo que a pediu (se for da moeda da dívida).
   const newAccount = useNewAccountModal({
-    organizationId, reload: accounts.reload,
+    organizationId, reload: accounts.reload, currency,
     onCreated: (account, target) => { if (account.currency === currency) patch(target === "disbursement" ? { disbAccountId: account.id } : { accountId: account.id }); },
   });
 

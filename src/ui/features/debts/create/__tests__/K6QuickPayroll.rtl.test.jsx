@@ -182,3 +182,15 @@ describe("K6 bloco 3: Cadastrar conta sem sair do fluxo (passo da conta)", () =>
     expect(screen.queryByRole("radio", { name: /Conta do salário/ })).toBeNull();
   });
 });
+
+describe("Cadastrar conta abre na moeda da dívida", () => {
+  it("organização em dólar: o formulário da conta nova já vem com US$ marcado; em real, com R$", async () => {
+    http = installCreateHttp({ accounts: [], over: [{ method: "GET", match: /^\/organizations\/org-1$/, reply: () => ok({ id: "org-1", base_currency: "USD" }) }] });
+    mount();
+    await toAccountStep(/^Empréstimo/);
+    fireEvent.click(await screen.findByRole("button", { name: /Criar conta|Cadastrar outra conta/ }));
+    const pressed = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true" && /^(R\$|US\$|BRL|USD)/.test(b.textContent)).map((b) => b.textContent);
+    expect(pressed.length).toBe(1);
+    expect(pressed[0]).toMatch(/USD|US\$/);
+  });
+});

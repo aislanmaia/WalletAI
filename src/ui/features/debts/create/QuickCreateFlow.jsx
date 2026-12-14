@@ -87,7 +87,7 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   const accounts = useAccountsForPayment({ organizationId, card: { id: "debt", currency } });
   const accountName = accounts.options.find((a) => a.id === state.accountId)?.name ?? null;
   // “Cadastrar conta” sem sair do cadastro: a conta nova vira a escolhida (se for da moeda da dívida); o resto do digitado não muda.
-  const newAccount = useNewAccountModal({ organizationId, reload: accounts.reload, onCreated: (account) => { if (account.currency === currency) patch({ accountId: account.id }); } });
+  const newAccount = useNewAccountModal({ organizationId, reload: accounts.reload, currency, onCreated: (account) => { if (account.currency === currency) patch({ accountId: account.id }); } });
 
   const previewBody = useMemo(() => (current === "review" ? quickPreviewBody({ ...withCurrency, useImpliedRate: false }) : null), [current, withCurrency]);
   const preview = useKeyedResource({

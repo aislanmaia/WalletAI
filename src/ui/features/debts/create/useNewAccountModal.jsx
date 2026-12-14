@@ -11,7 +11,7 @@ import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
  * Nada do que foi digitado no cadastro muda: o estado dele fica em quem usa o hook.
  * `open(alvo)` abre; `isOpen` serve para travar Esc e o véu do cadastro enquanto a janela de conta está aberta.
  */
-export function useNewAccountModal({ organizationId, reload, onCreated }) {
+export function useNewAccountModal({ organizationId, reload, onCreated, currency = null }) {
   const [target, setTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -34,6 +34,6 @@ export function useNewAccountModal({ organizationId, reload, onCreated }) {
     }
   };
 
-  const modal = target ? <AccountFormModal onClose={close} onSubmit={submit} isSaving={saving} error={error} /> : null;
+  const modal = target ? <AccountFormModal onClose={close} onSubmit={submit} isSaving={saving} error={error} initialCurrency={currency} /> : null;
   return { open, modal, isOpen: Boolean(target) };
 }

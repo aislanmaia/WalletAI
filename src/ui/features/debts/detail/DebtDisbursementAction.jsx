@@ -7,9 +7,8 @@ import { TYPE } from "../../../typography";
 import { SectionError } from "../../cardHome/HubTile.jsx";
 import { ActionShell } from "../actions/actionsCommon.jsx";
 import { useDebtNotices } from "../actions/useDebtNotices.js";
-import { DISBURSEMENT_COPY } from "../create/CompleteSteps.jsx";
+import { CandidateLabel, DISBURSEMENT_COPY } from "../create/CompleteSteps.jsx";
 import { OptionList } from "../create/fields.jsx";
-import { ABSENT, fmtDayMonth, fmtMoney } from "../model/debtFormat.js";
 import { useDisbursementCandidates } from "../model/hooks/useDisbursementCandidates.js";
 import { useLinkTransaction } from "../model/hooks/useLinkTransaction.js";
 
@@ -25,10 +24,6 @@ const TX = "tx:";
  */
 export const canRegisterDisbursement = (debt) =>
   Boolean(debt) && debt.status === "active" && Boolean(debt.original_principal?.amount) && Boolean(debt.terms?.start_date) && debt.has_disbursement === false;
-
-function CandidateLabel({ item, currency }) {
-  return `${item.description} · ${[fmtDayMonth(item.date), fmtMoney(item.amount, currency), item.account?.name ?? ABSENT].join(" · ")}`;
-}
 
 function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
   const notices = useDebtNotices({ organizationId, isMobile });
@@ -53,7 +48,7 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
       {candidates.status === "error" ? <SectionError message={DISBURSEMENT_COPY.searchError} onRetry={candidates.retry} /> : null}
       <OptionList ariaLabel={DISBURSE_ACTION} value={null} onChange={choose} disabled={writer.pending}
         options={[
-          ...items.map((item) => ({ key: `${TX}${item.id}`, label: <CandidateLabel item={item} currency={debt.currency} />, hint: DISBURSEMENT_COPY.helper })),
+          ...items.map((item) => ({ key: `${TX}${item.id}`, label: <CandidateLabel item={item} currency={debt.currency} isMobile={isMobile} />, hint: DISBURSEMENT_COPY.helper })),
           { key: NONE, label: DISBURSE_NOT_YET },
         ]} />
       {writer.error?.text ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{writer.error.text}</div> : null}

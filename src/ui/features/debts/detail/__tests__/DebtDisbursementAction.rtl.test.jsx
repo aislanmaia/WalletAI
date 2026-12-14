@@ -64,6 +64,15 @@ describe("quando a ação aparece (K7-DETAIL-DISBURSE)", () => {
 });
 
 describe("a folha", () => {
+  it("celular: cada entrada em duas linhas (descrição; depois data · valor · conta), como no cadastro", async () => {
+    draw(debt(), { isMobile: true });
+    const dialog = await open();
+    const first = candidatesFx.items[0];
+    const row = await within(dialog).findByRole("radio", { name: new RegExp(first.description) });
+    const lines = [...row.querySelectorAll("span[style*='display: block']")].map((n) => n.textContent);
+    expect(lines[0]).toBe(first.description);
+    expect(lines[1]).toBe(`30/11 · R$ 97.375,10 · ${first.account.name}`);
+  });
   it("pede o E32 com o valor financiado, a data do contrato e a moeda; escolher a linha manda E34 disbursement com chave", async () => {
     draw();
     const dialog = await open();

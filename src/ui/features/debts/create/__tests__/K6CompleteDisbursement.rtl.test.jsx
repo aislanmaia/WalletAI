@@ -296,3 +296,20 @@ describe("K6 completo: salário e conta nova", () => {
     expect(body.disbursement).toEqual({ account_id: "acc-new", amount: "59000.00", occurred_on: TODAY });
   });
 });
+
+describe("E4 recusou o vínculo da entrada", () => {
+  it("DEBT_LINK_REFUSED no cadastro mostra o motivo do K7, não o texto genérico", async () => {
+    http = install({
+      disbursement: LIST,
+      over: [{ method: "POST", match: /^\/debts$/, reply: () => ({ status: 422, data: { detail: { error: "DEBT_LINK_REFUSED", params: { reason: "already_linked" } } } }) }],
+    });
+    mount();
+    await toDisbursement();
+    fireEvent.click(await screen.findByRole("radio", { name: /Empréstimo Banco Exemplo/ }));
+    next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    expect(await screen.findByText("Não deu para vincular: esta transação já está ligada a uma dívida.")).toBeTruthy();
+  });
+});

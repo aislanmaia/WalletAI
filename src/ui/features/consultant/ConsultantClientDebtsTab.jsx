@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { newUndoKey, replayUndo, unarchiveDebt } from "../../../api/debts";
 import { Btn, Card } from "../../components/primitives.jsx";
@@ -18,7 +18,7 @@ import { errorMessage } from "../debts/model/debtMessages.js";
 import { notifyDebtChanged, useRefetchOnDebtChange } from "../debts/model/hooks/debtInvalidation.js";
 import { useDebts } from "../debts/model/hooks/useDebts.js";
 import { CreateMenuButton, MobileCreateMenuButton } from "../debts/list/CreateMenu.jsx";
-import { showDebtNotice } from "../debts/shared/debtNotice.jsx";
+import { clearDebtNotice, showDebtNotice } from "../debts/shared/debtNotice.jsx";
 import { DebtPaidSplitCard } from "../debts/paidSplit/DebtPaidSplitCard.jsx";
 import { ClosedDebtsPanel } from "../debts/list/ClosedDebtsPanel.jsx";
 import { CardOverdueWarnings } from "../debts/list/CardOverdueWarnings.jsx";
@@ -251,9 +251,17 @@ function MobileList({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onRet
  * `period` `{start, end}` é o período do relatório: só o card "Dívidas no período" (juros × abatimento do que o cliente pagou) o usa.
  */
 export function ConsultantClientDebtsTab({ organizationId, clientName = "", currency = null, monthlyIncome = null, narrow = false, today = localToday(), onOpenCards, period = null }) {
-  const [openId, setOpenId] = useState(null);
-  const [create, setCreate] = useState(null); // null | "quick" | "complete" | { terms: debtId }
-  const [drawer, setDrawer] = useState(false);
+  // O estado da aba pertence a UM cliente (`org`): numa renderização com outro `organizationId` ele já vale como vazio, sem esperar um
+  // efeito (senão a tela do novo cliente pediria o detalhe do cliente anterior por um instante).
+  const EMPTY_UI = { openId: null, create: null, drawer: false }; // create: null | "quick" | "complete" | { terms: debtId }
+  const [ui, setUi] = useState({ org: organizationId, ...EMPTY_UI });
+  const { openId, create, drawer } = ui.org === organizationId ? ui : EMPTY_UI;
+  const patchUi = useCallback((changes) => setUi((u) => ({ ...(u.org === organizationId ? u : EMPTY_UI), org: organizationId, ...changes })), [organizationId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setOpenId = useCallback((openId) => patchUi({ openId }), [patchUi]);
+  const setCreate = useCallback((create) => patchUi({ create }), [patchUi]);
+  const setDrawer = useCallback((drawer) => patchUi({ drawer }), [patchUi]);
+  const orgNow = useRef(organizationId);
+  orgNow.current = organizationId;
   const list = useDebts({ organizationId });
   const data = list.status === "ready" ? list.data : null;
   const closedCount = (data?.closed_counts?.settled ?? 0) + (data?.closed_counts?.archived ?? 0);
@@ -261,22 +269,23 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
   useRefetchOnDebtChange({ organizationId, reload: list.reload });
   useRefetchOnDebtChange({ organizationId, reload: closed.reload, enabled: closedCount > 0 });
 
-  // Outro cliente no relatório: nada do estado do anterior (detalhe aberto, cadastro, gaveta) atravessa.
-  const [seenOrg, setSeenOrg] = useState(organizationId);
+  // Outro cliente no relatório: o aviso com Desfazer do anterior sai (o Desfazer dele é da organização antiga).
+  const seenOrg = useRef(organizationId);
   useEffect(() => {
-    if (seenOrg === organizationId) return;
-    setSeenOrg(organizationId);
-    setOpenId(null); setCreate(null); setDrawer(false);
-  }, [organizationId, seenOrg]);
+    if (seenOrg.current !== organizationId) clearDebtNotice();
+    seenOrg.current = organizationId;
+  }, [organizationId]);
 
   // Os caminhos que o piloto abriria por rota viram estado da aba (a consultora nunca sai do relatório).
   const goIn = useCallback((to, search) => {
+    // Resposta atrasada de uma gravação de OUTRO cliente (o relatório já trocou): não abre o id dele aqui, e o aviso dele sai.
+    if (orgNow.current !== organizationId) { clearDebtNotice(); return; }
     if (to === "/debts/new/complete") { setCreate(search?.debt ? { terms: String(search.debt) } : "complete"); return; }
     if (to === "/debts/new/quick") { setCreate("quick"); return; }
     const detail = /^\/debts\/([^/?]+)$/.exec(String(to));
     if (detail) { setCreate(null); setOpenId(detail[1]); notifyDebtChanged(organizationId); return; }
     if (to === "/debts") { setCreate(null); setOpenId(null); notifyDebtChanged(organizationId); }
-  }, [organizationId]);
+  }, [organizationId, setCreate, setOpenId]);
 
   const unarchive = async (item) => {
     try {
@@ -305,7 +314,7 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
   if (openId) {
     return (
       <>
-        <DebtDetailScreen embedded key={openId} organizationId={organizationId} debtId={openId} isMobile={narrow} today={today} onNavigate={goIn} onBack={() => { setOpenId(null); notifyDebtChanged(organizationId); }} backLabel="Dívidas" />
+        <DebtDetailScreen embedded audience="consultant" key={`${organizationId}:${openId}`} organizationId={organizationId} debtId={openId} isMobile={narrow} today={today} onNavigate={goIn} onBack={() => { setOpenId(null); notifyDebtChanged(organizationId); }} backLabel="Dívidas" />
         {flow}
       </>
     );
@@ -330,7 +339,7 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
 
   let body;
   if (list.status === "error") {
-    body = <ListError onRetry={list.reload} />;
+    body = <ListError thirdPerson onRetry={list.reload} />;
   } else if (!data) {
     body = (
       <>

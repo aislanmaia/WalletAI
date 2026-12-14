@@ -31,7 +31,7 @@ function Row({ label: text, value, strong = false, first = false }) {
  * Bloco de números do cheque especial (no lugar de “Total a pagar / Se quitar hoje”): o saldo de hoje, a taxa mensal e a
  * próxima cobrança. Declarado (sem taxa): o saldo que se sabe e o botão “Informe a taxa” (E10). Ausência é “—”.
  */
-export function OverdraftAmountBlock({ debt, isMobile = false, onAction, readOnly = false }) {
+export function OverdraftAmountBlock({ debt, isMobile = false, onAction, readOnly = false, thirdPerson = false }) {
   const cur = debt.currency;
   const closed = isClosedOverdraft(debt);
   // Fechado (quitado/arquivado): o bloco `revolving` é ignorado, a regra é pelo status.
@@ -55,7 +55,7 @@ export function OverdraftAmountBlock({ debt, isMobile = false, onAction, readOnl
           ) : closed ? (
             <span data-spec="OD-closed" style={{ ...TYPE.support, color: T.inkLight }}>{CLOSED_NOTE[debt.status === "archived" ? "archived" : "settled"]}</span>
           ) : !declaredDebt ? null : (
-            <span data-spec="OD-declared" style={{ ...TYPE.support, color: T.inkLight }}>{outsideBR ? null : readOnly ? DECLARED_NOTE_READ_ONLY : DECLARED_NOTE}</span>
+            <span data-spec="OD-declared" style={{ ...TYPE.support, color: T.inkLight }}>{outsideBR ? null : thirdPerson ? DECLARED_NOTE_READ_ONLY : DECLARED_NOTE}</span>
           )}
         </div>
         <div data-spec="OD-rate" style={{ display: "flex", flexDirection: "column", gap: SPACE[6], ...(isMobile ? { borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[10] } : { padding: `0 ${SPACE[24]}px`, borderLeft: `1px solid ${T.grayLight}` }) }}>
@@ -123,7 +123,7 @@ export function RevolvingPayoffField({ organizationId, debt, isMobile = false })
  * Aba Resumo do cheque especial: “sem pagar nada” em 3, 6 e 12 meses (legenda data · valor), o plano “pagando X por mês”,
  * o aviso do limite legal (só com `rate_above_legal_cap`) e a nota de escopo. Declarado: só o que se sabe, sem juros.
  */
-export function OverdraftSummary({ organizationId, debt, isMobile = false, readOnly = false }) {
+export function OverdraftSummary({ organizationId, debt, isMobile = false, thirdPerson = false }) {
   const cur = debt.currency;
   if (isClosedOverdraft(debt)) {
     return (
@@ -139,7 +139,7 @@ export function OverdraftSummary({ organizationId, debt, isMobile = false, readO
     return (
       <Card data-spec="OD-summary-declared" style={{ padding: cardPad(isMobile), borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: SPACE[8] }}>
         <h3 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: 0, color: T.ink }}>Sem a taxa, sem os juros</h3>
-        <span style={{ ...TYPE.support, color: T.inkLight }}>{readOnly ? "O cálculo de juros, de quanto a dívida cresce sem pagar e do plano de pagamento precisa da taxa mensal." : "Com os juros ao mês, o Fincla mostra quanto a dívida cresce sem pagar e em quanto tempo ela acaba pagando um valor por mês."}</span>
+        <span style={{ ...TYPE.support, color: T.inkLight }}>{thirdPerson ? "O cálculo de juros, de quanto a dívida cresce sem pagar e do plano de pagamento precisa da taxa mensal." : "Com os juros ao mês, o Fincla mostra quanto a dívida cresce sem pagar e em quanto tempo ela acaba pagando um valor por mês."}</span>
       </Card>
     );
   }

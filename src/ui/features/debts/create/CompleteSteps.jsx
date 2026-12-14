@@ -222,7 +222,7 @@ export function disbursementChoice(state) {
 }
 
 /** Linha da candidata: computador numa linha só; celular em duas (descrição, depois “data · valor · conta”). */
-function CandidateLabel({ item, currency, isMobile }) {
+export function CandidateLabel({ item, currency, isMobile }) {
   const meta = [fmtDayMonth(item.date), fmtMoney(item.amount, currency), item.account?.name ?? ABSENT];
   if (isMobile) {
     return (
