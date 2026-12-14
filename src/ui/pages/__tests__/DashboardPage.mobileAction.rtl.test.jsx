@@ -10,6 +10,7 @@ import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSum
 
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Celular: a ação do estado fica logo abaixo da linha do aviso que ela resolve (BUG-02, decisão 11).
@@ -31,7 +32,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
 });
 afterEach(() => {

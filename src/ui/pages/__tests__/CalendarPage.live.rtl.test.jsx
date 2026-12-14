@@ -34,10 +34,10 @@ import * as transactionsApi from "../../../api/transactions";
 import * as balanceAdjustmentsApi from "../../../api/balanceAdjustments";
 import { CalendarPage } from "../CalendarPage.jsx";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { orgDayBehindDevice } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 function todayYmd() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return orgDayBehindDevice(); // o 'hoje' da organização (o mock a põe um dia atrás do aparelho)
 }
 
 // Mesmo Intl.NumberFormat da página — evita divergência de espaço estreito

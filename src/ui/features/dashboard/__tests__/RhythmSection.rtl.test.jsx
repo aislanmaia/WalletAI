@@ -24,7 +24,7 @@ afterAll(() => server.close());
 const original = { ...RHYTHM_TONE_LIMITS };
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(new Date(FAKE_TODAY.getTime() + 86400000)); // aparelho um dia à frente da organização (T22)
   localStorage.clear();
 });
 afterEach(() => {
@@ -46,7 +46,7 @@ function serve(spent, { projection, refunds = 0 } = {}) {
   server.resetHandlers(...api.handlers);
 }
 async function renderDash(spent, { income = DEFAULT_INCOME, today, projection, refunds = 0 } = {}) {
-  if (today) vi.setSystemTime(today);
+  if (today) vi.setSystemTime(new Date(today.getTime() + 86400000)); // aparelho um dia à frente da organização (T22)
   serve(spent, { projection, refunds });
   const view = render(
     <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} declaredMonthlyIncome={income} />,

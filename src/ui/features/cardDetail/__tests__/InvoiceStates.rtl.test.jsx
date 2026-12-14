@@ -9,7 +9,7 @@ import { ORG, PUB, TODAY_DATE, cardWire, invoiceWire, money, routesFor } from ".
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
-beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });
+beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(TODAY_DATE.getTime() + 86400000)); /* aparelho um dia à frente da organização (T22) */ });
 afterEach(() => { cleanup(); http?.uninstall(); vi.useRealTimers(); });
 const text = (el) => el.textContent.replace(/ /g, " ");
 const frame = (props = {}) => <CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={vi.fn()} organizationId={ORG} onReconcileInvoice={vi.fn()} {...props} />;

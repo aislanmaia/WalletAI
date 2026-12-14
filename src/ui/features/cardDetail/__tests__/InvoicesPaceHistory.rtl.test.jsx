@@ -12,7 +12,7 @@ vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../.
 // request (include_commitments=true), exactly as the App mounts the screen. The double answers `installments_amount`
 // ONLY when the request asks for it, like the real API.
 let http;
-beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });
+beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(TODAY_DATE.getTime() + 86400000)); /* aparelho um dia à frente da organização (T22) */ });
 afterEach(() => { cleanup(); http?.uninstall(); vi.useRealTimers(); });
 
 const history = (octInstallments) => {

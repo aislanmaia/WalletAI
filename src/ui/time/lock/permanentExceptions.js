@@ -7,7 +7,8 @@ export const PERMANENT_EXCEPTIONS = Object.freeze({
   "src/ui/features/consultant/PortfolioExpenseDistribution.jsx": { ".toISOString().slice(0, 10)": 2 },
   "src/ui/features/accounts/AdjustBalanceModal.jsx": { ".toISOString().slice(0, 10)": 1 },
   "src/ui/features/cardTransactions/ledgerHistory.js": { ".toISOString().slice(0, 10)": 1 },
-  // Instante, não dia: "último uso há N dias" e "pontuação calculada há N horas" medem tempo decorrido desde um instante.
+  // Não é dinheiro nem dia da organização: `aiApps/catalog.js` compara DIAS CIVIS do aparelho ("Hoje 14:32" / "Ontem 21:05" do último uso
+  // de um app de IA, no fuso de quem olha); `HealthScoreControl.jsx` mede tempo decorrido desde um instante ("há N horas").
   "src/ui/features/aiApps/catalog.js": { "new Date() as a default parameter": 1 },
   "src/ui/features/consultant/HealthScoreControl.jsx": { "new Date() as a default parameter": 2 },
 });

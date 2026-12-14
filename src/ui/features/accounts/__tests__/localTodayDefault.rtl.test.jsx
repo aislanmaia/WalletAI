@@ -21,7 +21,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-11-11T02:30:00Z")); // 2026-11-10 23:30 in Brasília
+  vi.setSystemTime(new Date("2026-11-12T02:30:00Z")); // 2026-11-11 23:30 in Brasília (aparelho em 12/11 UTC); a organização (mock) está um dia atrás do aparelho: 10/11
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -59,6 +59,7 @@ describe("account modals default to the local day", () => {
         onQuote={vi.fn()}
       />,
     );
-    expect(dateInput(container).value).toBe("2026-11-10");
+    // A Transferência parte do hoje do USUÁRIO (F-H3: o fuso padrão é São Paulo, 11/11 23:30), não do da organização do mock (10/11).
+    expect(dateInput(container).value).toBe("2026-11-11");
   });
 });
