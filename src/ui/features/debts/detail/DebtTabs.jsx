@@ -7,6 +7,7 @@ import { MONEY_SIZES, TYPE } from "../../../typography";
 import { ABSENT, fmtDate, fmtMoney, fmtDayMonth, fmtMonthYear, fmtPercent, fmtRate, isCalculationUnavailable, ordinal } from "../model/debtFormat.js";
 import { installmentStatusLabel, installmentStatusTone, paidBeforeGroupText } from "../model/installmentStatus.js";
 import { warningText } from "../model/debtMessages.js";
+import { GraceRateLines } from "../create/GraceRateLines.jsx";
 import { ConfirmPendingBanner } from "../shared/ConfirmPendingBanner.jsx";
 import { DebtBalanceChart } from "../shared/DebtBalanceChart.jsx";
 import {
@@ -461,6 +462,7 @@ export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransa
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1fr) minmax(0, 1fr)", gap: isMobile ? SPACE[12] : SPACE[14], alignItems: "start" }}>
       <Card style={cardStyle(isMobile, { gap: isMobile ? SPACE[10] : SPACE[12] })}>
         <h3 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: 0, color: T.ink }}>Termos</h3>
+        <GraceRateLines source={debt} currency={debt.currency} isMobile={isMobile} />
         {sentence ? <span data-spec="D50" style={{ ...(isMobile ? TYPE.rowText : TYPE.lead), lineHeight: TYPE.rowText.lineHeight, color: isMobile ? T.ink : T.inkLight }}>{sentence}</span> : null}
         <div data-spec="D51" style={{ display: "flex", flexDirection: "column" }}>
           {fields.map((f, idx) => (

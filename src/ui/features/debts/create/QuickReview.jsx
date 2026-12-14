@@ -6,6 +6,7 @@ import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { SectionError } from "../../cardHome/HubTile.jsx";
 import { ABSENT, fmtDate, fmtEstimatedRate, fmtMoney, fmtPercent, ordinal, productTypeLabel, remainingTotalText } from "../model/debtFormat.js";
 import { NO_RATE_FOUND, adoptionStopText, hasBalance, moneyWire, quickTotals, readMoney } from "./createModel.js";
+import { GraceRateLines } from "./GraceRateLines.jsx";
 import { InfoBox } from "./fields.jsx";
 
 const CALCULATING = "Calculando…";
@@ -123,6 +124,7 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
       {isMobile ? <div style={mobilePanelStyle}>{topRows}</div> : topRows}
       {acceptedBand}
       {offerBox}
+      {data ? <GraceRateLines source={data} currency={currency} isMobile={isMobile} /> : null}
       {isMobile ? <div style={mobilePanelStyle}>{bottomRows}</div> : (
         <>
           <Row label="Total a pagar" value={calc(totalNow)} strong />
