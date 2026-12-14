@@ -210,12 +210,14 @@ export const DISBURSEMENT_COPY = Object.freeze({
 const CANDIDATE_PREFIX = "tx:";
 const NOW = "now";
 const LATER = "later";
+const VENDOR = "vendor";
 
 /** O valor do `OptionList` do passo: a entrada escolhida, “registrar agora” ou “lanço depois”. */
 export function disbursementChoice(state) {
   if (state.disbursed === "linked" && state.disbTransactionId) return `${CANDIDATE_PREFIX}${state.disbTransactionId}`;
   if (state.disbursed === "yes") return NOW;
-  if (state.disbursed === "no") return LATER;
+  if (state.disbursed === "no") return VENDOR;
+  if (state.disbursed === "later") return LATER;
   return null;
 }
 
@@ -247,12 +249,14 @@ export function DisbursementStep({ state, patch, errors, accounts, isMobile, cur
   const accountOptions = accounts.options ?? [];
   const choose = (key) => {
     if (key === NOW) patch({ disbursed: "yes", disbTransactionId: null });
-    else if (key === LATER) patch({ disbursed: "no", disbTransactionId: null });
+    else if (key === VENDOR) patch({ disbursed: "no", disbTransactionId: null });
+    else if (key === LATER) patch({ disbursed: "later", disbTransactionId: null });
     else patch({ disbursed: "linked", disbTransactionId: String(key).slice(CANDIDATE_PREFIX.length) });
   };
   const options = [
     ...items.map((item) => ({ key: `${CANDIDATE_PREFIX}${item.id}`, label: <CandidateLabel item={item} currency={currency} isMobile={isMobile} />, hint: DISBURSEMENT_COPY.helper })),
     { key: NOW, dataSpec: "K6-REGISTER-NOW", label: items.length ? DISBURSEMENT_COPY.notAny : DISBURSEMENT_COPY.now },
+    { key: VENDOR, label: "Não, foi direto para o vendedor", hint: "carro ou imóvel: o banco pagou a loja" },
     { key: LATER, dataSpec: "K6-LATER", label: DISBURSEMENT_COPY.later },
   ];
   return (
@@ -262,6 +266,7 @@ export function DisbursementStep({ state, patch, errors, accounts, isMobile, cur
       {candidates?.status === "error" ? <div data-spec="K6-CANDIDATES"><SectionError message={DISBURSEMENT_COPY.searchError} onRetry={candidates.retry} /></div> : null}
       <OptionList dataSpec={items.length ? "K6-CANDIDATES" : undefined} ariaLabel="O dinheiro caiu na conta?" value={disbursementChoice(state)} onChange={choose} options={options} />
       {errors.disbursed ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{errors.disbursed}</span> : null}
+      {state.disbursed === "no" ? <InfoBox>Só a dívida nasce; nenhuma conta muda. Se você deu entrada com dinheiro seu, lance à parte como um gasto comum.</InfoBox> : null}
       {state.disbursed === "yes" ? (
         <>
           <Field label="Conta" error={errors.disbAccount}>

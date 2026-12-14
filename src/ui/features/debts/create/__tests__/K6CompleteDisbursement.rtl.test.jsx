@@ -118,6 +118,29 @@ describe("K6 bloco 4: lista “É esta?”", () => {
     expect(spec("K6-CANDIDATES")).toBeNull();
   });
 
+  it("as quatro opções do passo: entrada, registrar agora, direto para o vendedor (com o apoio) e lanço depois", async () => {
+    http = install({ disbursement: LIST });
+    mount();
+    await toDisbursement();
+    await screen.findByRole("radio", { name: /Empréstimo Banco Exemplo/ });
+    for (const name of ["Não é nenhuma destas, registrar agora", /^Não, foi direto para o vendedor/, "Lanço depois"]) expect(screen.getByRole("radio", { name })).toBeTruthy();
+    expect(screen.getByText("carro ou imóvel: o banco pagou a loja")).toBeTruthy();
+    radio(/^Não, foi direto/);
+    expect(screen.getByText("Só a dívida nasce; nenhuma conta muda. Se você deu entrada com dinheiro seu, lance à parte como um gasto comum.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Lanço depois" }).getAttribute("aria-checked")).toBe("false");
+    next();
+    expect(await postedBody()).not.toHaveProperty("disbursement");
+  });
+
+  it("sem candidatas as opções são Registrar agora, vendedor e Lanço depois", async () => {
+    http = install({ disbursement: EMPTY });
+    mount();
+    await toDisbursement();
+    await screen.findByRole("radio", { name: "Registrar agora" });
+    expect(screen.getByRole("radio", { name: /^Não, foi direto para o vendedor/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Lanço depois" })).toBeTruthy();
+  });
+
   it("“Lanço depois” segue sem disbursement", async () => {
     http = install({ disbursement: LIST });
     mount();

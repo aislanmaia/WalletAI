@@ -90,8 +90,8 @@ describe("B5 passos e prévia", () => {
     expect(header()).toMatch(/passo 7 de 8$/);
     next();
     expect(await screen.findByText("Escolha se o dinheiro caiu na conta.")).toBeTruthy();
-    radio("Lanço depois");
-    expect(screen.getByRole("radio", { name: "Lanço depois" }).getAttribute("aria-checked")).toBe("true");
+    radio(/^Não, foi direto/);
+    expect(screen.getByText(/Só a dívida nasce/)).toBeTruthy();
   });
 
   it("capacidades falhando: frase, Tentar de novo e sem Continuar", async () => {
