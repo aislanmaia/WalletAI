@@ -491,7 +491,7 @@ export interface DebtCreateBody {
   // Ambos
   adopt_series_id?: string | null;
   /** Dinheiro do empréstimo: lançado agora (`account_id`, `amount`, `occurred_on`) ou já lançado (`transaction_id`, K4: sem conta, data nem valor). */
-  disbursement?: { account_id: string; amount: string; occurred_on: string } | { transaction_id: string } | null;
+  disbursement?: { account_id: string; amount: string; occurred_on: string } | { transaction_id: number } | null;
 }
 
 export type PaymentKind = 'account' | 'payroll';
@@ -511,7 +511,8 @@ export interface DebtRates {
 
 /** K4 E32 `GET /v1/debts/disbursement-candidates`. */
 export interface DisbursementCandidate {
-  id: string;
+  /** Id da transação no backend: inteiro (E32 `DisbursementCandidateItem.id: int`). */
+  id: number;
   description: string;
   date: string;
   amount: Money;

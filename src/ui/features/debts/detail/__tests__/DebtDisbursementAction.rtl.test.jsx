@@ -72,7 +72,7 @@ describe("a folha", () => {
     await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(first.description) }));
     await waitFor(() => expect(linkMock).toHaveBeenCalledTimes(1));
     const [org, debtId, body, options] = linkMock.mock.calls[0];
-    expect([org, debtId, body]).toEqual(["org-1", family.detail_calculated.id, { transaction_id: Number(first.id), as: "disbursement" }]);
+    expect([org, debtId, body]).toEqual(["org-1", family.detail_calculated.id, { transaction_id: first.id, as: "disbursement" }]);
     expect(options.idempotencyKey).toMatch(/^[A-Za-z0-9._:-]{8,255}$/);
     expect(await screen.findByText(`Vinculado a ${family.detail_calculated.name}.`)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();

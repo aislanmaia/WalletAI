@@ -20,7 +20,7 @@ export function useLinkTransaction({ organizationId, notices, onChanged }) {
   changedRef.current = onChanged;
 
   const link = useCallback(async ({ debtId, debtName, transactionId, as, installmentSeq = null }) => {
-    const body = { transaction_id: Number(transactionId), as };
+    const body = { transaction_id: transactionId, as };
     if (installmentSeq != null) body.installment_seq = installmentSeq;
     const signature = JSON.stringify([organizationId, debtId, body]);
     if (keyRef.current.signature !== signature) keyRef.current = { signature, key: newIdempotencyKey() };

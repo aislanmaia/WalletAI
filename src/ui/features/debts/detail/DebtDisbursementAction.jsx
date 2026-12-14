@@ -42,7 +42,9 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
       onClose();
       return;
     }
-    const r = await writer.link({ debtId: debt.id, debtName: debt.name, transactionId: String(key).slice(TX.length), as: "disbursement" });
+    const picked = items.find((item) => `${TX}${item.id}` === key);
+    if (!picked) return;
+    const r = await writer.link({ debtId: debt.id, debtName: debt.name, transactionId: picked.id, as: "disbursement" });
     if (r.ok) onClose();
   };
   return (

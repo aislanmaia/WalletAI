@@ -248,10 +248,12 @@ export function DisbursementStep({ state, patch, errors, accounts, isMobile, cur
   const showAnchor = state.disbursed === "yes" && anchor && state.disbDate && anchor > state.disbDate;
   const accountOptions = accounts.options ?? [];
   const choose = (key) => {
+    // O id da transação é um inteiro do BE: guardo o do item (nunca o texto da chave), senão `===` com o item nunca bate.
+    const picked = items.find((item) => `${CANDIDATE_PREFIX}${item.id}` === key);
     if (key === NOW) patch({ disbursed: "yes", disbTransactionId: null });
     else if (key === VENDOR) patch({ disbursed: "no", disbTransactionId: null });
     else if (key === LATER) patch({ disbursed: "later", disbTransactionId: null });
-    else patch({ disbursed: "linked", disbTransactionId: String(key).slice(CANDIDATE_PREFIX.length) });
+    else if (picked) patch({ disbursed: "linked", disbTransactionId: picked.id });
   };
   const options = [
     ...items.map((item) => ({ key: `${CANDIDATE_PREFIX}${item.id}`, label: <CandidateLabel item={item} currency={currency} isMobile={isMobile} />, hint: DISBURSEMENT_COPY.helper })),

@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "id": "tx-income-1",
+      "id": 101,
       "description": "Empréstimo Banco Exemplo",
       "date": "2026-11-30",
       "amount": {

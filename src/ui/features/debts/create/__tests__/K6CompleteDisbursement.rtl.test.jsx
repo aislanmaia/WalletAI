@@ -16,8 +16,8 @@ afterEach(() => { cleanup(); clearDebtNotice(); http?.uninstall(); http = null; 
 
 const TODAY = "2026-12-05";
 const HELPER = "Sai da renda e passa a ser o dinheiro do empréstimo. O saldo da conta não muda.";
-const ITEM = { id: "tx-income-1", description: "Empréstimo Banco Exemplo", date: "2026-11-30", amount: { amount: "59000.00", currency: "BRL" }, account: { id: "acc1", name: "Conta principal" } };
-const ITEM_2 = { id: "tx-income-2", description: "Pix recebido", date: "2026-12-01", amount: { amount: "58000.00", currency: "BRL" }, account: { id: "acc2", name: "Poupança" } };
+const ITEM = { id: 101, description: "Empréstimo Banco Exemplo", date: "2026-11-30", amount: { amount: "59000.00", currency: "BRL" }, account: { id: "acc1", name: "Conta principal" } };
+const ITEM_2 = { id: 102, description: "Pix recebido", date: "2026-12-01", amount: { amount: "58000.00", currency: "BRL" }, account: { id: "acc2", name: "Poupança" } };
 const LIST = { items: [ITEM, ITEM_2], account_anchors: { acc1: "2026-12-02" } };
 const EMPTY = { items: [], account_anchors: {} };
 
@@ -102,9 +102,14 @@ describe("K6 bloco 4: lista “É esta?”", () => {
     mount();
     await toDisbursement();
     fireEvent.click(await screen.findByRole("radio", { name: /Empréstimo Banco Exemplo/ }));
+    // O id do BE é inteiro: a escolha precisa ficar marcada (a comparação com o item não pode limpá-la) e Continuar seguir.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByRole("radio", { name: /Empréstimo Banco Exemplo/ }).getAttribute("aria-checked")).toBe("true");
     next();
+    expect(screen.queryByText("Escolha se o dinheiro caiu na conta.")).toBeNull();
     const body = await postedBody();
-    expect(body.disbursement).toEqual({ transaction_id: "tx-income-1" });
+    expect(body.disbursement).toEqual({ transaction_id: 101 });
+    expect(typeof body.disbursement.transaction_id).toBe("number");
   });
 
   it("sem candidatas: não há lista e as opções se chamam “Registrar agora” e “Lanço depois”", async () => {
