@@ -487,7 +487,7 @@ const DetailPanel = ({
   const installmentBadge = debtBadgeLabel(debtLink);
   let debtLinkField = null;
   if (installmentBadge) {
-    debtLinkField = <DebtBadge label={installmentBadge} debtId={debtLink.debt_id} onOpenDebt={onOpenDebt} />;
+    debtLinkField = <DebtBadge label={installmentBadge} debtId={debtLink.debt_id} onOpenDebt={onOpenDebt} spec={debtLink.role === "payroll_offset" ? "K7-PAYROLL-BADGE" : undefined} />;
   } else if (debtLink?.role === "movement_cost" && debtLink.debt_name && onOpenDebt && debtLink.debt_id) {
     debtLinkField = (
       <button type="button" onClick={() => onOpenDebt(debtLink.debt_id)}

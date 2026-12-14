@@ -309,3 +309,17 @@ describe("troca de organização com resposta atrasada do E33", () => {
     expect(within(dialog).getByText("Dívida da B")).toBeTruthy();
   });
 });
+
+describe("K7-PAYROLL-BADGE no detalhe", () => {
+  it("a parte descontada mostra o selo na linha e no painel, e a ação de vincular não aparece (já tem vínculo)", async () => {
+    transactionsList = [tx(103, "Salário · parte descontada para Consignado INSS", 1873.47, {
+      debtLink: { debt_id: "debt-inss", debt_name: "Consignado INSS", role: "payroll_offset", installment_number: 13, installments_total: 48 },
+    })];
+    const { container } = renderPage();
+    await openRow(container, "103");
+    const region = await screen.findByRole("region", { name: /Detalhes de/ });
+    await waitFor(() => expect(container.querySelectorAll('[data-spec="K7-PAYROLL-BADGE"]').length).toBe(2));
+    expect(within(region).getByRole("button", { name: "Ver Desconto em folha · Consignado INSS" })).toBeTruthy();
+    expect(optionsMock).not.toHaveBeenCalled();
+  });
+});

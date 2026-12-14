@@ -19,6 +19,8 @@ const ymdOf = (value) => {
 export function debtBadgeLabel(link) {
   if (!link || link.role === "movement_cost") return null;
   const name = link.debt_name;
+  // K7: a parte descontada do desconto em folha (receita ligada à parcela): “Desconto em folha · {dívida}”.
+  if (link.role === "payroll_offset") return name ? `Desconto em folha · ${name}` : null;
   const n = link.installment_number;
   if (!name || n == null) return null;
   return link.installments_total != null ? `${name} · ${n}/${link.installments_total}` : `${name} · ${n}ª`;
