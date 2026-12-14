@@ -150,6 +150,14 @@ describe("<PasswordResetPage> regras da senha visíveis antes do envio (#491)", 
     expect(rules()['Um caractere especial: ! @ # $ % ^ & * ( ) , . ? " : { } | < >']).toBe(false);
   });
 
+  it("conta caracteres como a API: emoji vale 1, dígito de outro alfabeto é número", async () => {
+    await form();
+    type("Senha", "Ab1!😀😀");
+    expect(rules()["Pelo menos 8 caracteres"]).toBe(false);
+    type("Senha", "Abcdefg٣!");
+    expect(rules()["Um número"]).toBe(true);
+  });
+
   it.each([
     ["Ab1!", "A senha deve ter pelo menos 8 caracteres."],
     ["abcdefg1!", "A senha deve ter pelo menos uma letra maiúscula."],
