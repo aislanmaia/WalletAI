@@ -5,11 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import family from "../../../../api/__fixtures__/debt_family.example.json";
 import sim from "../../../../api/__fixtures__/debt_simulation.example.json";
+import actions from "../../../../api/__fixtures__/debt_actions.example.json";
 
-const api = vi.hoisted(() => ({ listDebts: vi.fn(), getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), simulatePayoff: vi.fn() }));
+const api = vi.hoisted(() => ({
+  listDebts: vi.fn(), getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), simulatePayoff: vi.fn(),
+  previewPrepayment: vi.fn(), registerPrepayment: vi.fn(), replayUndo: vi.fn(),
+}));
 vi.mock("../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
+import { clearDebtNotice } from "../../debts/shared/debtNotice.jsx";
+import { ACCOUNT, CREATED, installCreateHttp, ok } from "../../debts/create/__tests__/createHarness.js";
 import { ConsultantClientDebtsTab, installmentsOverIncome } from "../ConsultantClientDebtsTab.jsx";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -23,6 +29,7 @@ const mount = (props = {}) => {
   render(<ConsultantClientDebtsTab organizationId={ORG} clientName="Camila Andrade" currency="BRL" monthlyIncome={9809} today={TODAY} onOpenCards={onOpenCards} {...props} />);
   return { onOpenCards };
 };
+let http = null;
 const READ_ONLY_BADGE = "Só leitura · quem edita é o cliente";
 
 beforeEach(() => {
@@ -33,7 +40,7 @@ beforeEach(() => {
   api.listDebtEvents.mockResolvedValue(clone(family.events));
   api.simulatePayoff.mockResolvedValue(clone(sim.payoff_scenarios));
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); clearRequestMemory(); });
+afterEach(() => { cleanup(); clearDebtNotice(); http?.uninstall(); http = null; vi.clearAllMocks(); clearRequestMemory(); });
 
 describe("aba Dívidas do consultor: números", () => {
   it("mostra os quatro números, sem o selo de só leitura", async () => {
@@ -360,5 +367,152 @@ describe("9. coluna “Pagas” sem total do contrato", () => {
     expect(cellsOf("Empréstimo rápido")).not.toContain("0");
     expect(cellsOf("Conta garantida")).toContain("sem parcelas");
     expect(cellsOf("Financiamento completo")).toContain("3/12");
+  });
+});
+
+
+// ---------------------------------------------------------------- K8: a consultora escreve nas dívidas do cliente
+
+const ACCOUNT_CLIENT = { ...ACCOUNT, id: "00000000-0000-4000-8000-000000000003", name: "Conta do cliente" };
+/** Dublê HTTP da org do cliente: contas, candidatas, prévia e `POST /debts`; o resto da aba segue nos mocks de `api/debts`. */
+const installClientHttp = (created = CREATED("debt-novo")) => installCreateHttp({
+  accounts: [ACCOUNT_CLIENT], created,
+  over: [{ method: "GET", match: /^\/organizations\/org-cliente$/, reply: () => ok({ id: ORG, base_currency: "BRL" }) }],
+});
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+const typeInto = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const postedDebt = () => http.calls.find((c) => c.method === "POST" && c.path === "/debts");
+
+describe("K8: cadastro dentro do relatório", () => {
+  const startQuick = async (narrow = false) => {
+    mount({ narrow });
+    fireEvent.click(await screen.findByRole("button", { name: "+ Cadastrar dívida" }));
+    fireEvent.click(await screen.findByRole(narrow ? "menuitem" : "menuitem", { name: /Cadastro rápido/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Empréstimo/ })); next();
+    typeInto(narrow ? "Com quem" : "Com quem · banco, financeira ou pessoa", "Financeira Exemplo"); next();
+    next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    typeInto("Valor da parcela", "612,40"); typeInto("Quantas faltam", "13"); typeInto("Próximo vencimento", "05/01/2027");
+    next();
+    await screen.findByRole("heading", { name: "De onde sai a parcela?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta do cliente/ })); next();
+    await screen.findByRole("heading", { name: "Confere?" });
+  };
+
+  it("cadastra com a organização do cliente, sem sair do relatório, e abre a dívida nova dentro dele", async () => {
+    http = installClientHttp();
+    const before = window.location.href;
+    await startQuick();
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(postedDebt()).toBeTruthy());
+    expect(postedDebt().params.organization_id).toBe(ORG);
+    expect(postedDebt().data).toMatchObject({ payment_account_id: ACCOUNT_CLIENT.id });
+    for (const c of http.calls) expect(c.params.organization_id ?? ORG).toBe(ORG);
+    // o detalhe da dívida nova abre na própria aba (a lista de dívidas do piloto não é tocada) e a rota não muda
+    await waitFor(() => expect(api.getDebt.mock.calls.some((c) => c[0] === ORG && c[1] === "debt-novo")).toBe(true));
+    expect(window.location.href).toBe(before);
+    expect(await screen.findByText("Empréstimo pessoal cadastrado")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "‹ Dívidas" }));
+    expect(await screen.findByRole("button", { name: "+ Cadastrar dívida" })).toBeTruthy();
+    await waitFor(() => expect(api.listDebts.mock.calls.filter((c) => c[0] === ORG).length).toBeGreaterThan(2));
+  });
+
+  it("fechar o cadastro sem digitar volta à aba, com a lista; o celular troca a aba pelo cadastro", async () => {
+    http = installClientHttp();
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "+ Cadastrar dívida" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Cadastro completo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fechar" }));
+    expect(await screen.findByText("Apartamento")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    cleanup();
+    mount({ narrow: true });
+    fireEvent.click(await screen.findByRole("button", { name: "+ Cadastrar dívida" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Cadastro rápido/ }));
+    expect(await screen.findByRole("radio", { name: /^Empréstimo/ })).toBeTruthy();
+    expect(screen.queryByText("Apartamento")).toBeNull();
+  });
+});
+
+describe("K8: uma ação do detalhe, com Desfazer", () => {
+  it("pagamento extra grava na organização do cliente e o Desfazer reenvia o undo como veio", async () => {
+    http = installClientHttp();
+    api.previewPrepayment.mockResolvedValue(clone(actions.prepayment_preview));
+    const res = { ...clone(actions.prepayment_response), account_created: null };
+    api.registerPrepayment.mockResolvedValue(res);
+    mount();
+    fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("button", { name: /mais ações/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pagamento extra" }));
+    fireEvent.change(await screen.findByLabelText("Valor"), { target: { value: "10.000,00" } });
+    expect(await screen.findByText("R$ 7.276,18")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Termina antes, mesma parcela/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento extra" }));
+    await waitFor(() => expect(api.registerPrepayment).toHaveBeenCalled());
+    const [org, debtId, body, opts] = api.registerPrepayment.mock.calls[0];
+    expect([org, debtId]).toEqual([ORG, family.detail_calculated.id]);
+    expect(body).toMatchObject({ amount: "10000.00", application: "reduce_term" });
+    expect(opts.idempotencyKey).toBeTruthy();
+    expect(await screen.findByText("Pagamento extra de R$ 10.000,00 registrado.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(api.replayUndo).toHaveBeenCalledWith(ORG, res.undo, { idempotencyKey: expect.any(String) }));
+  });
+});
+
+describe("K8: autoria no histórico", () => {
+  const withAuthors = () => {
+    const ev = clone(family.events);
+    const by = (e, role, name) => { e.recorded_by = { user_id: "u", name, role }; return e; };
+    by(ev.items.find((e) => e.type === "OPENED"), "consultant", "Rita Souza");
+    by(ev.items.find((e) => e.type === "BALANCE_OBSERVED"), "consultant", "Rita Souza");
+    by(ev.items.find((e) => e.type === "PAYOFF_QUOTED"), "owner", "Camila Andrade");
+    return ev;
+  };
+
+  it("linha de consultora mostra “por {nome} (consultora)”; a do dono segue sem a marca", async () => {
+    api.listDebtEvents.mockResolvedValue(withAuthors());
+    mount();
+    fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Termos e histórico" }));
+    const history = await screen.findByText("Histórico");
+    const text = history.parentElement.textContent;
+    expect(text).toContain("por Rita Souza (consultora)");
+    expect(text).toContain("anotado por Rita Souza (consultora)");
+    expect(text).toContain("por Camila Andrade");
+    expect(text).not.toContain("Camila Andrade (consultora)");
+    expect(text).not.toContain(", consultor");
+  });
+});
+
+describe("K8: isolamento entre clientes", () => {
+  it("a resposta atrasada de outro cliente não entra na aba, nem o detalhe nem o cadastro aberto de antes", async () => {
+    let releaseOld;
+    const slowOld = new Promise((resolve) => { releaseOld = resolve; });
+    const other = withClosed(0);
+    other.items = other.items.map((i) => ({ ...i, name: `${i.name} (outro)` }));
+    api.listDebts.mockImplementation((org, { status }) => {
+      if (status === "closed") return Promise.resolve(clone(CLOSED));
+      return org === "org-outro" ? slowOld : Promise.resolve(withClosed());
+    });
+    const tab = (org) => <ConsultantClientDebtsTab organizationId={org} clientName="Camila Andrade" currency="BRL" monthlyIncome={9809} today={TODAY} onOpenCards={vi.fn()} />;
+    const { rerender } = render(tab("org-outro"));
+    rerender(tab(ORG));
+    expect(await screen.findByText("Apartamento")).toBeTruthy();
+    releaseOld(other);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/\(outro\)/)).toBeNull();
+    expect(screen.getByText("Apartamento")).toBeTruthy();
+  });
+
+  it("trocar de cliente fecha o detalhe aberto do anterior", async () => {
+    const tab = (org) => <ConsultantClientDebtsTab organizationId={org} clientName="Camila Andrade" currency="BRL" monthlyIncome={9809} today={TODAY} onOpenCards={vi.fn()} />;
+    const { rerender } = render(tab(ORG));
+    fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    rerender(tab("org-outro"));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Financiamento do carro" })).toBeNull());
+    expect(await screen.findByRole("button", { name: "+ Cadastrar dívida" })).toBeTruthy();
   });
 });
