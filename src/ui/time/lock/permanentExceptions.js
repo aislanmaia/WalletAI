@@ -13,6 +13,8 @@ export const PERMANENT_EXCEPTIONS = Object.freeze({
   "src/ui/components/LocaleDatePicker.jsx": { "useUserToday(": 1 }, // o botão "Hoje" e o mês em que o calendário abre sem valor
   "src/ui/features/accounts/TransferModal.jsx": { "useUserToday(": 1 }, // data SUGERIDA da transferência (a pessoa pode trocá-la)
   "src/ui/features/goals/ContributionModal.jsx": { "useUserToday(": 1 }, // data SUGERIDA do aporte e o limite do campo
+  "src/ui/features/novaTransacao/NovaTransacaoModal.jsx": { "useUserToday(": 1 }, // F-H3: data SUGERIDA do lançamento novo (a pessoa pode trocá-la); o dinheiro lê o hoje da organização
+  "src/ui/features/timezone/newTransaction/OrgDayHint.jsx": { "useUserToday(": 1 }, // F-H3: o dia do usuário COMPARADO com o da organização no aviso do lançamento (não é leitura de dinheiro)
   "src/ui/features/export/ExportPanel.jsx": { "useUserToday(": 1 }, // nome do arquivo exportado
   "src/ui/pages/consultant/ConsultantClientsPage.jsx": { "useUserToday(": 1 }, // nome do arquivo CSV da carteira
   "src/ui/pages/consultant/ConsultantPainelPage.jsx": { "useUserToday(": 1 }, // data do cabeçalho do painel do consultor
