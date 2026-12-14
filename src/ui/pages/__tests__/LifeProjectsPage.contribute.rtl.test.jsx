@@ -47,8 +47,9 @@ vi.mock("../../../api/goals", () => ({
 }));
 
 import { LifeProjectsPage } from "../LifeProjectsPage.jsx";
-import { todayLocalYmd as today } from "../../data/transactionsAdapter.js";
+const today = () => orgDayBehindDevice(); // o aporte leva o 'hoje' da organização (o mock a põe um dia atrás do aparelho)
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { orgDayBehindDevice } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 beforeEach(() => {
   goals = [META];

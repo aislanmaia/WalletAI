@@ -21,6 +21,7 @@ import { useConsultantHealthIndex } from "../../features/consultant/useConsultan
 import { useConsultantClientsAtRisk } from "../../features/consultant/useConsultantClientsAtRisk";
 import { useConsultantClients } from "../../features/consultant/useConsultantClients";
 import { totalPatrimonio } from "../../features/consultant/consultantClientsView";
+import { useUserToday } from "../../time/useUserToday.js";
 import { portfolioCurrency } from "../../features/consultant/consultantCurrency.js";
 
 /** Kicker (sobre-título) do header — pequeno, uppercase, fiel à referência. */
@@ -113,7 +114,10 @@ export function ConsultantPainelPage() {
   const goToWallet = React.useCallback(() => navigate({ to: "/consultant/clients" }), [navigate]);
   const goToInsights = React.useCallback(() => navigate({ to: "/consultant/insights" }), [navigate]);
 
-  const date = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  // O dia do cabeçalho é o hoje do USUÁRIO (F-H3), nunca o do aparelho.
+  const userToday = useUserToday();
+  const date = new Date(Number(userToday.slice(0, 4)), Number(userToday.slice(5, 7)) - 1, Number(userToday.slice(8, 10)))
+    .toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
   const header = (
     <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>

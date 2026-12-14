@@ -131,7 +131,7 @@ function RitmoPageLiveContent({
   const showBudgetChart = !pastLight && hasBudget;
   const showFullKpis = showBudgetChart;
   const dowMax = Math.max(...dowData.map((d) => d.val), 1);
-  const todayWd = new Date().getDay();
+  const todayWd = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10))).getDay(); // dia da semana do hoje da ORGANIZAÇÃO
   const highlightDowToday =
     !pastLight && !isClosed && year === bounds.currentYear && month === bounds.currentMonth;
 

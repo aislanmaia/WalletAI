@@ -53,7 +53,7 @@ describe("the real tree", () => {
   it("lists only the permanent exceptions of UTC calendar arithmetic (the demo API is F-2's, pending)", () => {
     expect(Object.keys(PERMANENT_EXCEPTIONS).sort()).toEqual([
       "src/ui/features/accounts/AdjustBalanceModal.jsx",
-      "src/ui/features/aiApps/catalog.js", // instante: "último uso há N dias"
+      "src/ui/features/aiApps/catalog.js", // dias civis do aparelho: "Hoje 14:32" / "Ontem" (não é dinheiro)
       "src/ui/features/cardTransactions/ledgerHistory.js",
       "src/ui/features/consultant/HealthScoreControl.jsx", // instante: "pontuação calculada há N horas"
       "src/ui/features/consultant/PortfolioExpenseDistribution.jsx",
@@ -94,7 +94,8 @@ describe("the lock itself fails when it should", () => {
       "d.toLocaleDateString('sv-SE')",
       'x.toLocaleDateString("sv", { timeZone })',
       'new Intl.DateTimeFormat("en-CA").format(now)',
-    ]) expect(lock(code), code).toHaveLength(1);
+      'x.toLocaleDateString("fr-CA")',
+    ]) expect(lock(code).length, code).toBeGreaterThan(0); // `new Date().toLocale…` conta nos dois padrões
   });
   it("fails on a local-day builder even with blank lines or a comment between `new Date();` and `.getFullYear()`", () => {
     for (const code of [
@@ -111,6 +112,26 @@ describe("the lock itself fails when it should", () => {
       expect(problems[0]).toContain("default parameter");
     }
     expect(lock("const stamp = new Date();")).toEqual([]);
+  });
+  it("fails on the device day by other roads: fr-CA, a clock-derived toLocaleDateString, Date.now() as a date, toJSON().slice, getDay on the clock", () => {
+    for (const code of [
+      'new Date(Date.now()).toLocaleDateString("fr-CA")',
+      'new Date().toLocaleDateString("pt-BR", { weekday: "long" })',
+      'new Date(Date.now()).toLocaleDateString()',
+      "const m = new Date(Date.now()).getMonth();",
+      "new Date().toJSON().slice(0, 10)",
+      "const wd = new Date().getDay();",
+      "const wd = new Date(Date.now()).getDay();",
+    ]) expect(lock(code).length, code).toBeGreaterThan(0);
+  });
+  it("fails on `new Date()` as a default inside a destructured parameter (the `}` after it)", () => {
+    expect(lock("export function f({ a, now = new Date() }) {}")).toHaveLength(1);
+    expect(lock("export function f({ now = new Date() } = {}) {}")).toHaveLength(1);
+  });
+  it("does not flag formatting a date the caller supplies", () => {
+    for (const code of ['d.toLocaleDateString("pt-BR")', "const wd = new Date(y, m, 1).getDay();", 'new Date(value).toLocaleDateString("pt-BR")']) {
+      expect(lock(code), code).toEqual([]);
+    }
   });
   it("does not flag a human-readable locale", () => {
     expect(lock('d.toLocaleDateString("pt-BR")')).toEqual([]);

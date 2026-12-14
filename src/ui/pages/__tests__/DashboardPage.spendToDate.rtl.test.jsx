@@ -20,6 +20,7 @@ import {
   defaultSummary,
 } from "../../../test/fakeDashboardApi.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Card principal e topo da Visão Geral (#369), com a API dublada pela rede (MSW) e o hook de
@@ -45,7 +46,7 @@ afterAll(() => server.close());
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
 });
 afterEach(() => {
@@ -180,13 +181,13 @@ describe("Visão Geral — 'não entrou receita' e virada do dia", () => {
   });
 
   it("achado 15: a tela aberta de 30/04 para 01/05 passa a pedir maio, sem a pessoa escolher nada", async () => {
-    vi.setSystemTime(new Date(2026, 3, 30, 23, 50, 0));
+    vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 3, 30, 23, 50, 0)));
     api = dashboardApi({ balanceSummary: balanceSummary(5000) });
     server.resetHandlers(...api.handlers);
     const view = await renderDash();
     expect(api.calls.summaryRanges.some(([a]) => a === "2026-04-01")).toBe(true);
     expect(api.calls.summaryRanges.some(([a]) => a === "2026-05-01")).toBe(false);
-    vi.setSystemTime(new Date(2026, 4, 1, 0, 10, 0));
+    vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 4, 1, 0, 10, 0)));
     view.rerender(
       <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
         <DashboardPage {...baseProps} />

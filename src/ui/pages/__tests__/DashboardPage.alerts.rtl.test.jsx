@@ -11,6 +11,7 @@ import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Card de avisos, gaveta e detalhe (#376), com a API dublada pela rede (MSW) e o hook de dados
@@ -35,7 +36,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
   onNav.mockClear();
 });

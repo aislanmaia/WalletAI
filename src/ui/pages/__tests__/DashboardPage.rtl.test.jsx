@@ -12,6 +12,7 @@ import {
   dashboardApi,
 } from "../../../test/fakeDashboardApi.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * A API é dublada pela rede (MSW) — o hook de dados e a página são os de verdade.
@@ -41,7 +42,7 @@ afterAll(() => server.close());
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
   serve();
 });
@@ -130,7 +131,7 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
   // Caso real (conta demo saudável, 02/11): salário cai no dia 5, renda R$ 9.200, R$ 157,60
   // gastos em 2 dias. O relógio fica em 02/11/2026 para o tamanho do mês não depender de quando a suíte roda.
   beforeEach(() => {
-    vi.setSystemTime(new Date(2026, 10, 2, 10, 0, 0));
+    vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 10, 2, 10, 0, 0)));
   });
 
   const noIncome = { total_income: 0, total_expenses: 157.6, balance: -157.6, total_transactions: 3 };
