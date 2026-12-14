@@ -28,6 +28,7 @@ vi.mock("../../../../api/analytics", () => ({
 
 vi.mock("../../../../api/debts", async (orig) => ({ ...(await orig()), listDebts: vi.fn() }));
 
+vi.mock("../../../data/creditCardsAdapter.js", async (orig) => ({ ...(await orig()), listCreditCardsForUi: vi.fn(async () => ({ cards: [] })) }));
 vi.mock("../../../data/goalsAdapter.js", () => ({
   listGoalsForUi: vi.fn(),
   mapGoalToUi: (g) => g,
@@ -40,6 +41,7 @@ import { getConsultantClients } from "../../../../api/consultant";
 import { getFinancialHealth } from "../../../../api/financialHealth";
 import { getByCategory } from "../../../../api/analytics";
 import { listGoalsForUi } from "../../../data/goalsAdapter.js";
+import { listCreditCardsForUi } from "../../../data/creditCardsAdapter.js";
 import { listDebts } from "../../../../api/debts";
 import debtFixtures from "../../../../api/__fixtures__/debt_family.example.json";
 import { ConsultantClientReportPage } from "../ConsultantClientReportPage.jsx";
@@ -224,5 +226,19 @@ describe("ConsultantClientReportPage", () => {
     await waitFor(() => expect(screen.getByText("Mariana Costa")).toBeInTheDocument());
     expect(getByCategory).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(/Carregando/);
+  });
+
+  it("aba Cartões: as faturas atuais são lidas com o dia do CLIENTE (09/12), não com o do aparelho (10/12) nem o da organização do consultor (12/12)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T01:00:00Z")); // aparelho (UTC) em 10/12
+    try {
+      currentSearch = { tab: "cards" };
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [client({ today: "2026-12-09" })] });
+      renderPage(); // organização ativa do consultor: today 2026-12-12
+      await waitFor(() => expect(listCreditCardsForUi).toHaveBeenCalled());
+      expect(vi.mocked(listCreditCardsForUi).mock.calls.every(([org, today]) => org === "a" && today === "2026-12-09")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

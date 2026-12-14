@@ -132,6 +132,20 @@ describe("conciliação e períodos", () => {
     expect(input.max).toBe("2026-12-09");
   });
 
+  it("ChangeDateForm: escolher EXATAMENTE o hoje da organização (09/12) mantém 'Mudar para esta data' habilitado; 10/12 (hoje do aparelho) a desabilita", async () => {
+    const onApply = vi.fn();
+    const item = { transaction_id: 7, day: "2026-12-01", new_date: null };
+    at(T_DEC, "2026-12-09")(<ChangeDateForm item={item} periodEnd={null} busy={false} onApply={onApply} onCancel={vi.fn()} />);
+    const input = await screen.findByLabelText("Nova data");
+    const button = screen.getByRole("button", { name: "Mudar para esta data" });
+    fireEvent.change(input, { target: { value: "2026-12-09" } });
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(onApply).toHaveBeenCalledWith(item, "2026-12-09");
+    fireEvent.change(input, { target: { value: "2026-12-10" } });
+    expect(button.disabled).toBe(true);
+  });
+
   it("DashboardPeriodSelector: 'Este mês' vai de 01/12 a 31/12 (organização), não de 01/01 a 01/01", async () => {
     at(T_NY, "2026-12-31")(<DashboardPeriodSelector isMobile={false} showArrows presetId="este_mes" onPresetChange={vi.fn()} customStart="2026-12-01" customEnd="2026-12-31" onCustomDatesChange={vi.fn()} />);
     const trigger = await screen.findByRole("button", { name: /Trocar período/ });

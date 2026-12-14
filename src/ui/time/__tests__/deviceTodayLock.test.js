@@ -52,11 +52,22 @@ describe("the real tree", () => {
   });
   it("lists only the permanent exceptions of UTC calendar arithmetic (the demo API is F-2's, pending)", () => {
     expect(Object.keys(PERMANENT_EXCEPTIONS).sort()).toEqual([
+      "src/ui/App.jsx",
+      "src/ui/components/LocaleDatePicker.jsx",
       "src/ui/features/accounts/AdjustBalanceModal.jsx",
+      "src/ui/features/accounts/TransferModal.jsx",
       "src/ui/features/aiApps/catalog.js", // dias civis do aparelho: "Hoje 14:32" / "Ontem" (não é dinheiro)
       "src/ui/features/cardTransactions/ledgerHistory.js",
+      "src/ui/features/cards/demo/demoCardsApi.js",
       "src/ui/features/consultant/HealthScoreControl.jsx", // instante: "pontuação calculada há N horas"
       "src/ui/features/consultant/PortfolioExpenseDistribution.jsx",
+      "src/ui/features/export/ExportPanel.jsx",
+      "src/ui/features/goals/ContributionModal.jsx",
+      "src/ui/features/onboarding/onboardingApi.js",
+      "src/ui/features/onboarding/submitConversationalOnboarding.js",
+      "src/ui/pages/consultant/ConsultantClientsPage.jsx",
+      "src/ui/pages/consultant/ConsultantInsightsPage.jsx",
+      "src/ui/pages/consultant/ConsultantPainelPage.jsx",
     ]);
     // O F-2 esvaziou a lista dele (a demonstração e o calendário trocaram o "hoje" do aparelho pela fundação).
     expect(PENDING_SWEEP).toEqual({});
@@ -132,6 +143,12 @@ describe("the lock itself fails when it should", () => {
     for (const code of ['d.toLocaleDateString("pt-BR")', "const wd = new Date(y, m, 1).getDay();", 'new Date(value).toLocaleDateString("pt-BR")']) {
       expect(lock(code), code).toEqual([]);
     }
+  });
+  it("fails on the user's today in a file outside the closed allowlist (money screens never use it)", () => {
+    for (const code of ["const d = useUserToday();", "const d = userTodayYmd({ now, userTimezone });", "today={userDay || block.today} /* useUserToday() */"]) {
+      expect(lock(code).length, code).toBeGreaterThan(0);
+    }
+    expect(lock("const d = useUserToday();", { [FILE]: { "useUserToday(": 1 } })).toEqual([]);
   });
   it("does not flag a human-readable locale", () => {
     expect(lock('d.toLocaleDateString("pt-BR")')).toEqual([]);

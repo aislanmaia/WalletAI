@@ -24,6 +24,10 @@ export const PATTERNS = Object.freeze({
   "clock-derived .getDay(": /new Date\(\s*(?:Date\.now\(\))?\s*\)\s*\.getDay\(/g,
   "new Date(Date.now())": /new Date\(\s*Date\.now\(\)\s*\)/g,
   ".toJSON().slice(": /\.toJSON\(\)\.slice\(/g,
+  // O hoje do USUÁRIO (F-H3) só serve a data sugerida, a marca "Hoje" do calendário e nomes de arquivo: nunca a tela de dinheiro.
+  // Cada uso fica numa lista FECHADA (`permanentExceptions.js`) com o motivo; um uso novo pede justificativa.
+  "useUserToday(": /\buseUserToday\(/g,
+  "userTodayYmd(": /\buserTodayYmd\(/g,
   "todayParts(": /\btodayParts\(/g,
 });
 

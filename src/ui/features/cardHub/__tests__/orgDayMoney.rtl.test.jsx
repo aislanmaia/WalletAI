@@ -8,6 +8,16 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../api/organizations", () => ({ getOrganization: vi.fn() }));
+vi.mock("../../../../api/recurringSeries", async (orig) => ({
+  ...(await orig()),
+  listRecurringSeries: vi.fn(async () => ({
+    series: [{
+      id: "rs-1", logical_series_id: "log-1", organization_id: "org-1", type: "expense", value: 1500, value_kind: "exact", payment_method: "pix", frequency: "monthly",
+      day_of_month: 9, start_date: "2026-01-09", next_occurrence: "2026-12-09", is_active: true, created_at: "", updated_at: "", description: "Aluguel", category: "Housing", tags: [],
+    }],
+    summary: { total_monthly_income: 0, total_monthly_expense: 1500, currency: "BRL", by_currency: [], active_count: 1, paused_count: 0 },
+  })),
+}));
 
 import { getOrganization } from "../../../../api/organizations";
 import { ActiveOrganizationProvider } from "../../../time/ActiveOrganizationProvider.jsx";
@@ -15,6 +25,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp, ok, money, card, invoiceWire } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import futuros from "../../../../api/__fixtures__/card_future_commitments.example.json";
 import { CardHomePage } from "../../cardHome/CardHomePage.jsx";
+import { RecorrenciasPage } from "../../../pages/RecorrenciasPage.jsx";
 
 const T_DEC = new Date("2026-12-10T01:00:00Z");
 const ORG = "org-1";
@@ -43,6 +54,26 @@ const routes = ({ overdue = null } = {}) => [
   { match: /\/credit-cards\/\d+\/future-commitments$/, reply: () => ok(structuredClone(futuros)) },
   { match: /\/transactions$/, reply: () => ok({ data: [], pagination: { total: 0 } }) },
 ];
+
+describe("Recorrências: 'Próximos 7 dias' usa o dia da ORGANIZAÇÃO, não o do usuário", () => {
+  it("usuário em Lisboa (já em 10/12) e organização em São Paulo (09/12, 22:00): a conta que vence HOJE na organização entra (R$ 1.500, 1 vencimento)", async () => {
+    vi.setSystemTime(new Date("2026-12-10T01:00:00Z")); // Lisboa 01:00 de 10/12; São Paulo 22:00 de 09/12
+    const o = org("2026-12-09");
+    vi.mocked(getOrganization).mockResolvedValue(o);
+    render(
+      <ActiveOrganizationProvider organizationId={ORG} initialOrganization={o} user={{ id: "u1", timezone: "Europe/Lisbon" }}>
+        <RecorrenciasPage onNav={vi.fn()} cenarios={[]} dataMode="live" organizationId={ORG} recurringRefreshToken={0} onNovaRec={vi.fn()} onEditar={vi.fn()} isMobile={false} />
+      </ActiveOrganizationProvider>,
+    );
+    await screen.findAllByText(/Aluguel/);
+    await waitFor(() => {
+      const t = text(document.body);
+      expect(t).toMatch(/1 vencimentos? chegando/);
+      expect(t).toMatch(/R\$\s?1\.500,00/);
+      expect(t).not.toMatch(/0 vencimentos chegando/);
+    });
+  });
+});
 
 describe("Cartões (tela inicial): o dia da organização manda", () => {
   it("fechamento dia 10, organização em 09/12 e aparelho em 10/12: dezembro segue ABERTA e o 'A pagar' da carteira não muda", async () => {
