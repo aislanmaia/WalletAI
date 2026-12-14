@@ -6,7 +6,8 @@ import { isOverdraft } from "../model/revolvingModel.js";
 import { fmtDate, fmtEstimate, fmtMoney, localDateOf, ordinal, fmtDayMonth } from "../model/debtFormat.js";
 
 const SOURCE = { bank_app: "app do banco", statement: "extrato", bill: "boleto", support: "atendimento" };
-const who = (a) => a?.name ?? null;
+// Autoria (SPEC-consignado §6): quem é consultora aparece como "{nome} (consultora)" em toda linha do histórico.
+const who = (a) => (a?.name ? (a.role === "consultant" ? `${a.name} (consultora)` : a.name) : null);
 const by = (a) => (who(a) ? `por ${who(a)}` : null);
 const join = (...parts) => parts.filter(Boolean).join(" · ");
 const payloadMoney = (v, cur) => fmtMoney(v?.amount ? v : v, cur);
@@ -21,9 +22,8 @@ export function eventText(event, debt, { original = null, schedule = null, readO
   const author = who(event.recorded_by);
   switch (event.type) {
     case "OPENED": {
-      const consultant = event.recorded_by?.role === "consultant";
       const before = Number(p.installments_paid_before ?? 0);
-      const lead = author ? `por ${author}${consultant ? ", consultor" : ""}` : null;
+      const lead = author ? `por ${author}` : null;
       return { title: "Dívida cadastrada", detail: join(lead, before > 0 ? `${before} parcelas já pagas antes do Fincla` : null, p.terms_version != null ? `termos versão ${p.terms_version}` : "termos versão 1") };
     }
     case "BALANCE_OBSERVED": {

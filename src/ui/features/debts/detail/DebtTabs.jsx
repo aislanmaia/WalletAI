@@ -340,7 +340,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
                 if (it.kind === "collapsed") return <tr key={`c${i}`} data-spec="D25"><td colSpan={cols.length + 1} style={{ padding: `${SPACE[12]}px ${SPACE[12]}px`, borderTop: `1px solid ${T.grayLight}` }}><button type="button" style={linkBtn} onClick={() => setExpanded(true)}>{it.label}</button></td></tr>;
                 const row = it.row;
                 const paid = row.status === "paid" || row.status === "partially_paid";
-                const tx = readOnly ? undefined : row.transactions?.[0];
+                const tx = onOpenTransaction ? row.transactions?.[0] : undefined;
                 const c = cellsOf(row);
                 return (
                   <tr key={row.seq} data-status={row.status} data-spec={paid ? "D23" : it.isNext ? "D24" : undefined} onClick={paid && tx ? () => onOpenTransaction?.(tx.id) : undefined}
@@ -400,7 +400,7 @@ function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction,
     const r = it.row;
     const c = rowCells(r, cur);
     const isPaid = ["paid", "partially_paid"].includes(r.status);
-    const tx = readOnly ? undefined : r.transactions?.[0];
+    const tx = onOpenTransaction ? r.transactions?.[0] : undefined;
     // A etiqueta da próxima é só “prevista”; a contagem (“em 5 dias”) vai para a linha de apoio (DetalheCelular 3).
     const nextLabel = it.isNext ? installmentStatusLabel(r, { today, isNext: true }) ?? "" : "";
     const inDays = /^prevista em /.test(nextLabel) ? nextLabel.replace(/^prevista /, "") : "";
@@ -488,7 +488,7 @@ export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransa
                   <span style={{ ...TYPE.rowName, color: h.reversed ? T.inkLight : T.ink, textDecoration: h.reversed ? "line-through" : "none" }}>{h.title}</span>
                   {h.detail ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{h.detail}</span> : null}
                   {h.reversed ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{reversedLabel(h.reversedOn)}</span> : null}
-                  {h.transactionId && !readOnly ? <button type="button" style={linkBtn} onClick={() => onOpenTransaction?.(h.transactionId)}>ver transação ›</button> : null}
+                  {h.transactionId && onOpenTransaction ? <button type="button" style={linkBtn} onClick={() => onOpenTransaction?.(h.transactionId)}>ver transação ›</button> : null}
                   {!readOnly && h.undoSettlement && !h.reversed && debt.status === "settled" ? <button type="button" style={linkBtn} onClick={() => onAction?.("undoSettlement")}>Desfazer quitação</button> : null}
                   {!readOnly && h.movementId && !h.reversed && mode !== "settled" ? <button type="button" style={linkBtn} onClick={() => onAction?.("undoPrepayment", { movementId: h.movementId })}>Desfazer</button> : null}
                 </div>
