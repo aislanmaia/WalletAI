@@ -14,6 +14,8 @@ import apiClient from './client';
 import { IDEMPOTENCY_KEY_HEADER, newIdempotencyKey } from './idempotency';
 import type {
   AdoptionCandidatesQuery,
+  DisbursementCandidatesQuery,
+  DisbursementCandidatesResponse,
   AdoptionCandidatesResponse,
   AdoptionDismissResponse,
   CompleteTermsBody,
@@ -143,6 +145,18 @@ export const listAdoptionCandidates = async (
   if (query.nextDueDate != null) extra.next_due_date = query.nextDueDate;
   if (query.includeDismissed) extra.include_dismissed = true;
   const response = await apiClient.get<AdoptionCandidatesResponse>('/debts/adoption-candidates', org(organizationId, extra));
+  return response.data;
+};
+
+/** K4 E32 `GET /v1/debts/disbursement-candidates`: entradas já lançadas que podem ser o dinheiro do empréstimo (só data e valor). */
+export const listDisbursementCandidates = async (
+  organizationId: string,
+  query: DisbursementCandidatesQuery,
+): Promise<DisbursementCandidatesResponse> => {
+  const response = await apiClient.get<DisbursementCandidatesResponse>(
+    '/debts/disbursement-candidates',
+    org(organizationId, { amount: query.amount, date: query.date, currency: query.currency }),
+  );
   return response.data;
 };
 
