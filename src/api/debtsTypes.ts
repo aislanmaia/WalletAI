@@ -277,6 +277,8 @@ export interface RevolvingPayoffResponse {
 
 export interface DebtDetail extends DebtListItem {
   payment_kind?: PaymentKind;
+  /** K4: há dinheiro do empréstimo ativo registrado (movimentação `disbursement`). Nunca nulo. */
+  has_disbursement?: boolean;
   first_period_days?: number | null;
   grace?: DebtGrace | null;
   rates?: DebtRates | null;

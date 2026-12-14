@@ -1004,7 +1004,8 @@
         "basis": "effective"
       },
       "used_source": "contract"
-    }
+    },
+    "has_disbursement": false
   },
   "detail_declared": {
     "id": "00000000-0000-4000-8000-000000000010",
@@ -1194,7 +1195,8 @@
       "contract": null,
       "used": null,
       "used_source": null
-    }
+    },
+    "has_disbursement": false
   },
   "detail_offer_pending": {
     "id": "00000000-0000-4000-8000-000000000014",
@@ -1419,7 +1421,8 @@
       "contract": null,
       "used": null,
       "used_source": null
-    }
+    },
+    "has_disbursement": false
   },
   "preview_complete_mismatch": {
     "calculation": {
@@ -8855,7 +8858,8 @@
         "basis": "effective"
       },
       "used_source": "contract"
-    }
+    },
+    "has_disbursement": false
   },
   "preview_overdraft": {
     "calculation": {
@@ -9086,7 +9090,8 @@
       "contract": null,
       "used": null,
       "used_source": null
-    }
+    },
+    "has_disbursement": false
   },
   "detail_overdraft_calculated": {
     "id": "00000000-0000-4000-8000-000000000020",
@@ -9316,7 +9321,8 @@
         "basis": "effective"
       },
       "used_source": "contract"
-    }
+    },
+    "has_disbursement": false
   },
   "revolving_payoff": {
     "calculation": {

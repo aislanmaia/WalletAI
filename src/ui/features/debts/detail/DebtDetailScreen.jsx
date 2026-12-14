@@ -18,6 +18,7 @@ import { useDebtEvents } from "../model/hooks/useDebtEvents.js";
 import { useDebtSchedule } from "../model/hooks/useDebtSchedule.js";
 import { DebtActionsHost } from "../actions/DebtActionsHost.jsx";
 import { DebtAmountBlock } from "./DebtAmountBlock.jsx";
+import { DebtDisbursementAction } from "./DebtDisbursementAction.jsx";
 import { BlockError, ParcelasTab, SummaryTab, TermsTab } from "./DebtTabs.jsx";
 import { DebtSimulateTab } from "./DebtSimulateTab.jsx";
 import { detailMode, metaLine, statusTag } from "./debtDetailModel.js";
@@ -206,6 +207,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
         </div>
       ) : null}
       <DebtAmountBlock debt={debt} schedule={schedule} today={today} isMobile={isMobile} onAction={open} readOnly={readOnly} />
+      {readOnly ? null : <DebtDisbursementAction debt={debt} organizationId={organizationId} isMobile={isMobile} />}
       <Tabs tab={tab} tabs={tabs} onChange={(v) => setTab(v === "summary" ? null : v)} isMobile={isMobile} />
       <div role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]}>{body}</div>
       {readOnly ? null : <DebtActionsHost

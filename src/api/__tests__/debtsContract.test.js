@@ -308,3 +308,19 @@ describe("fixture debt_family (cópia do BE)", () => {
     expect(familia.events.next_before_sequence === null || Number.isInteger(familia.events.next_before_sequence)).toBe(true);
   });
 });
+
+describe("K4 E33/E34: vínculo de transação (K7)", () => {
+  it("E33 é GET em /transactions/{id}/debt-link-options com a organização", async () => {
+    await api.getTransactionDebtLinkOptions(ORG, 101);
+    expect(apiClient.get).toHaveBeenLastCalledWith("/transactions/101/debt-link-options", P);
+  });
+  it("E34 é POST com o corpo como veio e a Idempotency-Key no header", async () => {
+    const body = { transaction_id: 101, as: "disbursement" };
+    await api.linkTransactionToDebt(ORG, DEBT, body, { idempotencyKey: "key-12345678" });
+    expect(apiClient.post).toHaveBeenLastCalledWith(`/debts/${DEBT}/link-transaction`, body, { ...P, headers: { "Idempotency-Key": "key-12345678" } });
+  });
+  it("E34 sem chave não manda header", async () => {
+    await api.linkTransactionToDebt(ORG, DEBT, { transaction_id: 1, as: "installment", installment_seq: 3 });
+    expect(apiClient.post).toHaveBeenLastCalledWith(`/debts/${DEBT}/link-transaction`, { transaction_id: 1, as: "installment", installment_seq: 3 }, P);
+  });
+});
