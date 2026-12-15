@@ -16,5 +16,8 @@
   ],
   "account_anchors": {
     "acc1": "2026-12-02"
+  },
+  "account_anchors_include_same_day": {
+    "acc1": false
   }
 }
