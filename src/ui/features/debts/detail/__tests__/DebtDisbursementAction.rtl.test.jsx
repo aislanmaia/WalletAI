@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import React from "react";
+import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -187,6 +187,24 @@ describe("“Foi direto para o vendedor”", () => {
     await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
     await within(dialog).findByRole("alert");
     expect(reloads).toHaveBeenCalledTimes(1);
+  });
+  it("a recusa continua na tela depois que a dívida recarrega; ao fechar, o botão some", async () => {
+    updateMock.mockRejectedValue(Object.assign(new Error("422"), { response: { status: 422, data: { detail: { error: "DEBT_FIELD_INVALID", params: { field: "disbursement_to_vendor", reason: "disbursement_exists" } } } } }));
+    // Tela-mãe de verdade: a recarga troca a dívida pela do servidor, que já tem o dinheiro registrado.
+    function Parent() {
+      const [d, setD] = useState(debt());
+      useRefetchOnDebtChange({ organizationId: "org-1", debtId: d.id, reload: () => setD(debt({ has_disbursement: true })) });
+      return <DebtDisbursementAction debt={d} organizationId="org-1" isMobile={false} />;
+    }
+    render(<Parent />);
+    const dialog = await open();
+    await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Registrar o dinheiro que caiu" })).toBeNull());
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toBe("Essa dívida já tem o dinheiro do empréstimo registrado.");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Registrar o dinheiro que caiu" })).toBeNull();
   });
   it("um erro velho do vínculo não esconde o erro do vendedor", async () => {
     linkMock.mockRejectedValue(refusal("transaction_in_use"));

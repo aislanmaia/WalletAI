@@ -95,13 +95,16 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
   );
 }
 
-/** O botão e a folha da ação (K7-DETAIL-DISBURSE). Só aparece quando `canRegisterDisbursement`. */
+/** O botão e a folha da ação (K7-DETAIL-DISBURSE). O botão só aparece quando `canRegisterDisbursement`. */
 export function DebtDisbursementAction({ debt, organizationId, isMobile }) {
   const [open, setOpen] = useState(false);
-  if (!canRegisterDisbursement(debt)) return null;
+  const available = canRegisterDisbursement(debt);
+  // A folha aberta fica até a pessoa fechar: uma recusa recarrega a dívida (que pode deixar de oferecer a ação), e a
+  // mensagem da recusa não pode sumir junto. Só o botão segue `canRegisterDisbursement`.
+  if (!available && !open) return null;
   return (
     <div data-spec="K7-DETAIL-DISBURSE" style={{ display: "flex" }}>
-      <Btn variant="secondary" size={isMobile ? "xl" : "lg"} full={isMobile} onClick={() => setOpen(true)}>{DISBURSE_ACTION}</Btn>
+      {available ? <Btn variant="secondary" size={isMobile ? "xl" : "lg"} full={isMobile} onClick={() => setOpen(true)}>{DISBURSE_ACTION}</Btn> : null}
       {open ? <DisbursementSheet debt={debt} organizationId={organizationId} isMobile={isMobile} onClose={() => setOpen(false)} /> : null}
     </div>
   );
