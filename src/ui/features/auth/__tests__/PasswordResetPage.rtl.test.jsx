@@ -113,3 +113,72 @@ describe("<PasswordResetPage> link vencido: pedir um novo ali mesmo", () => {
     expect(onRequestNewLink).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("<PasswordResetPage> regras da senha visíveis antes do envio (#491)", () => {
+  const form = async (onResetPassword = vi.fn().mockResolvedValue({})) => {
+    render(<PasswordResetPage token="t" onValidateToken={vi.fn().mockResolvedValue({ valid: true, first_password: true })} onResetPassword={onResetPassword} onComplete={vi.fn()} />);
+    await screen.findByText("Criar senha");
+    return onResetPassword;
+  };
+  const rules = () => Object.fromEntries(
+    screen.getAllByRole("listitem").map((li) => [li.textContent.replace(/ \((cumprida|falta)\)$/, ""), li.dataset.met === "true"]),
+  );
+  const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it("mostra as 5 regras da API desde o início, nenhuma cumprida", async () => {
+    await form();
+    expect(rules()).toEqual({
+      "Pelo menos 8 caracteres": false,
+      "Uma letra maiúscula": false,
+      "Uma letra minúscula": false,
+      "Um número": false,
+      'Um caractere especial: ! @ # $ % ^ & * ( ) , . ? " : { } | < >': false,
+    });
+  });
+
+  it("marca cada regra enquanto a pessoa digita", async () => {
+    await form();
+    type("Senha", "abc1");
+    expect(Object.values(rules())).toEqual([false, false, true, true, false]);
+    type("Senha", "Abcdef1!");
+    expect(Object.values(rules())).toEqual([true, true, true, true, true]);
+  });
+
+  it("caractere fora da lista da API (ex.: '-') não conta como especial", async () => {
+    await form();
+    type("Senha", "Abcdef1-");
+    expect(rules()['Um caractere especial: ! @ # $ % ^ & * ( ) , . ? " : { } | < >']).toBe(false);
+  });
+
+  it("conta caracteres como a API: emoji vale 1, dígito de outro alfabeto é número", async () => {
+    await form();
+    type("Senha", "Ab1!😀😀");
+    expect(rules()["Pelo menos 8 caracteres"]).toBe(false);
+    type("Senha", "Abcdefg٣!");
+    expect(rules()["Um número"]).toBe(true);
+  });
+
+  it.each([
+    ["Ab1!", "A senha deve ter pelo menos 8 caracteres."],
+    ["abcdefg1!", "A senha deve ter pelo menos uma letra maiúscula."],
+    ["ABCDEFG1!", "A senha deve ter pelo menos uma letra minúscula."],
+    ["Abcdefgh!", "A senha deve ter pelo menos um número."],
+    ["Abcdefg12", 'A senha deve ter pelo menos um caractere especial (!@#$%^&*(),.?":{}|<>).'],
+  ])("senha %s não chama a API e diz em PT-BR o que falta", async (pwd, message) => {
+    const onResetPassword = await form();
+    type("Senha", pwd);
+    type("Confirmar senha", pwd);
+    fireEvent.click(screen.getByRole("button", { name: "Criar senha" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(onResetPassword).not.toHaveBeenCalled();
+  });
+
+  it("senha que cumpre todas as regras segue para a API", async () => {
+    const onResetPassword = await form();
+    type("Senha", "Abcdef1!");
+    type("Confirmar senha", "Abcdef1!");
+    fireEvent.click(screen.getByRole("button", { name: "Criar senha" }));
+    await waitFor(() => expect(onResetPassword).toHaveBeenCalledWith("t", "Abcdef1!"));
+    expect(await screen.findByText("Senha criada")).toBeInTheDocument();
+  });
+});

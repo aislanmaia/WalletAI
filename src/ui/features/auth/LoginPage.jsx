@@ -184,7 +184,7 @@ export const LoginPage = ({
         detail: { userId: session?.user?.id ?? null, email: session?.user?.email ?? email, onboardingRequired: session ? isOnboardingRequired(session) : true },
       }));
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Nao foi possivel entrar.");
+      setError(nextError instanceof Error ? nextError.message : "Não foi possível entrar.");
     } finally {
       setLoading(false);
     }
@@ -200,7 +200,7 @@ export const LoginPage = ({
       }
       setView("sent");
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Nao foi possivel enviar o e-mail.");
+      setError(nextError instanceof Error ? nextError.message : "Não foi possível enviar o e-mail.");
     } finally {
       setLoading(false);
     }

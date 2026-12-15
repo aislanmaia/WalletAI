@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { PasswordRulesChecklist } from "./PasswordRulesChecklist.jsx";
+import { firstBrokenPasswordRule } from "./passwordRules.js";
 
 /* ─── RESET PASSWORD (token na URL) ───────────────────────── */
 /* ─── RESET PASSWORD (token na URL) ───────────────────────── */
@@ -80,8 +82,9 @@ export function PasswordResetPage({ token, onResetPassword, onComplete, onValida
       setError("Link inválido ou incompleto. O e-mail deve conter reset_token (ou action=reset_password&token=). Solicite um novo link.");
       return;
     }
-    if (!password || password.length < 8) {
-      setError("Use uma senha com pelo menos 8 caracteres.");
+    const broken = firstBrokenPasswordRule(password);
+    if (broken) {
+      setError(broken.message);
       return;
     }
     if (password !== confirmPwd) {
@@ -94,7 +97,7 @@ export function PasswordResetPage({ token, onResetPassword, onComplete, onValida
       await onResetPassword(token.trim(), password);
       setSuccess(true);
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Nao foi possivel redefinir a senha.");
+      setError(nextError instanceof Error ? nextError.message : "Não foi possível redefinir a senha.");
     } finally {
       setLoading(false);
     }
@@ -187,6 +190,9 @@ export function PasswordResetPage({ token, onResetPassword, onComplete, onValida
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setError(""); }}
                     placeholder="••••••••"
+                    aria-label={firstPassword ? "Senha" : "Nova senha"}
+                    aria-describedby="password-rules"
+                    autoComplete="new-password"
                     style={{ ...G, width:"100%", padding:"13px 14px 13px 42px", border:`1.5px solid ${error ? T.red+"66" : T.border}`, borderRadius:11, fontSize:14, color:T.ink, background:T.surface, outline:"none", boxSizing:"border-box" }}
                   />
                   <button type="button" onClick={() => setShowPwd((p) => !p)} tabIndex={-1}
@@ -194,6 +200,7 @@ export function PasswordResetPage({ token, onResetPassword, onComplete, onValida
                     {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
                 </div>
+                <PasswordRulesChecklist id="password-rules" password={password} />
               </div>
               <div>
                 <label style={{ ...G, fontSize:11, fontWeight:700, color:T.inkMid, textTransform:"uppercase", letterSpacing:"0.07em", display:"block", marginBottom:7 }}>Confirmar senha</label>
@@ -203,11 +210,13 @@ export function PasswordResetPage({ token, onResetPassword, onComplete, onValida
                   onChange={(e) => { setConfirmPwd(e.target.value); setError(""); }}
                   placeholder="••••••••"
                   onKeyDown={(e) => { if (e.key === "Enter") void handleSubmit(); }}
+                  aria-label="Confirmar senha"
+                  autoComplete="new-password"
                   style={{ ...G, width:"100%", padding:"13px 14px", border:`1.5px solid ${error ? T.red+"66" : T.border}`, borderRadius:11, fontSize:14, color:T.ink, background:T.surface, outline:"none", boxSizing:"border-box" }}
                 />
               </div>
               {error && (
-                <div style={{ ...G, fontSize:12, color:T.red, display:"flex", alignItems:"center", gap:6 }}>
+                <div role="alert" style={{ ...G, fontSize:12, color:T.red, display:"flex", alignItems:"center", gap:6 }}>
                   <AlertTriangle size={13}/> {error}
                 </div>
               )}

@@ -15,8 +15,27 @@ function makeDeps({ owner = { value: "user-1" }, env = full, config = { enabled:
     removePushSubscription: vi.fn().mockResolvedValue(undefined),
     getPushBadge: vi.fn().mockResolvedValue({ count: 2 }),
   };
-  return { env, api, pushManager, created, requestPermission: vi.fn().mockResolvedValue(permission), getRegistration: async () => ({ pushManager }), setBadge: vi.fn().mockResolvedValue(undefined), getToken: () => "tok", getUserId: () => "user-1", owner, getOwner: () => owner.value, setOwner: vi.fn((id) => { owner.value = id; }) };
+  return { env, api, pushManager, created, requestPermission: vi.fn().mockResolvedValue(permission), getRegistration: async () => ({ pushManager }), setBadge: vi.fn().mockResolvedValue(undefined), getToken: () => "tok", getUserId: () => "user-1", owner, getOwner: () => owner.value, setOwner: vi.fn((id) => { owner.value = id; }), rememberDevice: vi.fn().mockResolvedValue(undefined), forgetDevice: vi.fn().mockResolvedValue(undefined) };
 }
+
+describe("device memory for the service worker", () => {
+  it("subscribe remembers the registered subscription and its VAPID key", async () => {
+    const d = makeDeps({ owner: { value: null }, env: { ...full, permission: "default" } });
+    await subscribe(null, d);
+    expect(d.rememberDevice).toHaveBeenCalledWith(d.created, "AQAB");
+  });
+  it("syncOnStart remembers what it re-registered", async () => {
+    const d = makeDeps({ env: { ...full, permission: "granted" } });
+    expect(await syncOnStart(d)).toBe(true);
+    expect(d.rememberDevice).toHaveBeenCalledWith(d.created, "AQAB");
+  });
+  it("unsubscribe forgets it", async () => {
+    const existing = { endpoint: "https://push.example/1", unsubscribe: vi.fn().mockResolvedValue(true) };
+    const d = makeDeps({ existing });
+    await unsubscribe(d);
+    expect(d.forgetDevice).toHaveBeenCalled();
+  });
+});
 
 describe("getPushSupport", () => {
   it("is available with everything present", () => expect(getPushSupport(full)).toBe("available"));
