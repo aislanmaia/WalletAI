@@ -243,9 +243,10 @@ export function CandidateLabel({ item, currency, isMobile }) {
 export function DisbursementStep({ state, patch, errors, accounts, isMobile, currency, today, debtLine, candidates, onCreateAccount }) {
   const items = candidates?.status === "ready" ? candidates.data?.items ?? [] : [];
   const anchors = candidates?.status === "ready" ? candidates.data?.account_anchors ?? {} : {};
+  const sameDay = candidates?.status === "ready" ? candidates.data?.account_anchors_include_same_day ?? {} : {};
   const searching = !candidates || candidates.status === "loading" || candidates.status === "idle";
   const anchor = state.disbAccountId ? anchors[state.disbAccountId] ?? null : null;
-  const showAnchor = state.disbursed === "yes" && anchor && state.disbDate && anchor > state.disbDate;
+  const showAnchor = state.disbursed === "yes" && anchor && state.disbDate && (anchor > state.disbDate || (anchor === state.disbDate && sameDay[state.disbAccountId] === true));
   const accountOptions = accounts.options ?? [];
   const choose = (key) => {
     // O id da transação é um inteiro do BE: guardo o do item (nunca o texto da chave), senão `===` com o item nunca bate.

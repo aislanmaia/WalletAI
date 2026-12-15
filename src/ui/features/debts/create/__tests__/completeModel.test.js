@@ -74,6 +74,15 @@ describe("R-CC2/R-CC3 passos e desembolso", () => {
     expect(completeCreateBody(sim, TODAY).disbursement).toEqual({ account_id: "acc1", amount: "20000.00", occurred_on: TODAY });
     expect(completeCreateBody({ ...sim, disbursed: "no" }, TODAY)).not.toHaveProperty("disbursement");
   });
+  it("“foi direto para o vendedor” manda disbursement_to_vendor: true e nenhum disbursement; as outras escolhas não mandam o campo", () => {
+    const sim = { ...base, disbursed: "yes", disbAccountId: "acc1", disbAmountText: "20.000,00", disbDate: TODAY };
+    const vendor = completeCreateBody({ ...sim, disbursed: "no" }, TODAY);
+    expect(vendor.disbursement_to_vendor).toBe(true);
+    expect(vendor).not.toHaveProperty("disbursement");
+    for (const state of [sim, { ...sim, disbursed: "later" }, { ...sim, disbursed: "linked", disbTransactionId: 7 }]) {
+      expect(completeCreateBody(state, TODAY)).not.toHaveProperty("disbursement_to_vendor");
+    }
+  });
 });
 
 describe("R-CC8 taxa e conversão (R-G4)", () => {

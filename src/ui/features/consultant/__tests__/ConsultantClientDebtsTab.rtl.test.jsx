@@ -486,7 +486,7 @@ describe("K8: autoria no histórico", () => {
     return ev;
   };
 
-  it("linha de consultora mostra “por {nome} (consultora)”; a do dono segue sem a marca", async () => {
+  it("linha de consultora mostra “por {nome} · consultoria”; a do dono segue sem a marca", async () => {
     api.listDebtEvents.mockResolvedValue(withAuthors());
     mount();
     fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
@@ -494,20 +494,21 @@ describe("K8: autoria no histórico", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Termos e histórico" }));
     const history = await screen.findByText("Histórico");
     const text = history.parentElement.textContent;
-    expect(text).toContain("por Rita Souza (consultora)");
-    expect(text).toContain("anotado por Rita Souza (consultora)");
+    expect(text).toContain("por Rita Souza · consultoria");
+    expect(text).toContain("anotado por Rita Souza · consultoria");
     expect(text).toContain("por Camila Andrade");
-    expect(text).not.toContain("Camila Andrade (consultora)");
+    expect(text).not.toContain("Camila Andrade · consultoria");
+    expect(text).not.toContain("(consultora)");
     expect(text).not.toContain(", consultor");
   });
 });
 
 describe("K8: autoria no cabeçalho", () => {
-  it("o detalhe diz 'Cadastrada por {nome} (consultora) · data', como o histórico", async () => {
+  it("o detalhe diz 'Cadastrada por {nome} · consultoria · data', como o histórico", async () => {
     mount();
     fireEvent.click((await screen.findByText("Apartamento")).closest('[role="row"]'));
     await screen.findByRole("heading", { name: "Financiamento do carro" });
-    expect(document.querySelector('[data-spec="D4"]').textContent).toMatch(/^Cadastrada por .* \(consultora\) · \d{2}\/\d{2}\/\d{4}$/);
+    expect(document.querySelector('[data-spec="D4"]').textContent).toMatch(/^Cadastrada por .* · consultoria · \d{2}\/\d{2}\/\d{4}$/);
   });
 });
 

@@ -6,8 +6,8 @@ import { isOverdraft } from "../model/revolvingModel.js";
 import { fmtDate, fmtEstimate, fmtMoney, localDateOf, ordinal, fmtDayMonth } from "../model/debtFormat.js";
 
 const SOURCE = { bank_app: "app do banco", statement: "extrato", bill: "boleto", support: "atendimento" };
-// Autoria (SPEC-consignado §6): quem é consultora aparece como "{nome} (consultora)" em toda linha do histórico.
-const who = (a) => (a?.name ? (a.role === "consultant" ? `${a.name} (consultora)` : a.name) : null);
+// Autoria (SPEC-consignado §6): quem é consultora aparece como "{nome} · consultoria" em toda linha do histórico.
+const who = (a) => (a?.name ? (a.role === "consultant" ? `${a.name} · consultoria` : a.name) : null);
 const by = (a) => (who(a) ? `por ${who(a)}` : null);
 const join = (...parts) => parts.filter(Boolean).join(" · ");
 const payloadMoney = (v, cur) => fmtMoney(v?.amount ? v : v, cur);

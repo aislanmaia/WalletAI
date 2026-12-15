@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  SORT_FAMILY, SORT_RATE, activeCountText, cardOverdueWarnings, familyBarParts, aggregateText, closedLinkText, groupItems, isEmptyList, readSortPreference, recurrenceNotice, writeSortPreference,
+  SORT_FAMILY, SORT_RATE, activeCountText, cardOverdueWarnings, familyBarParts, aggregateText, closedLinkText, groupItems, isEmptyList, rowMeta, readSortPreference, recurrenceNotice, writeSortPreference,
 } from "../listModel.js";
 import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
@@ -104,5 +104,12 @@ describe("cheque especial na lista", () => {
     expect(revolvingInterestNote([od])).toMatch(/não tem prazo/);
     expect(revolvingInterestNote([loan])).toBeNull();
     expect(revolvingInterestNote(null)).toBeNull();
+  });
+});
+
+describe("meta da linha: autoria da consultoria", () => {
+  it("“cadastrada por {primeiro nome} · consultoria”", () => {
+    const item = { counterparty_name: "Banco X", created_by: { name: "Ricardo Mendes", role: "consultant" }, entry_mode: "complete" };
+    expect(rowMeta(item).text).toBe("Banco X · cadastrada por Ricardo · consultoria");
   });
 });

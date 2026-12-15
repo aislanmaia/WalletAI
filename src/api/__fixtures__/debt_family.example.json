@@ -990,6 +990,7 @@
     "undo": null,
     "revolving": null,
     "payment_kind": "account",
+    "disbursement_to_vendor": false,
     "first_period_days": null,
     "grace": null,
     "rates": {
@@ -1189,6 +1190,7 @@
     "undo": null,
     "revolving": null,
     "payment_kind": "account",
+    "disbursement_to_vendor": false,
     "first_period_days": null,
     "grace": null,
     "rates": {
@@ -1415,6 +1417,7 @@
     "undo": null,
     "revolving": null,
     "payment_kind": "account",
+    "disbursement_to_vendor": false,
     "first_period_days": null,
     "grace": null,
     "rates": {
@@ -8844,6 +8847,7 @@
     "undo": null,
     "revolving": null,
     "payment_kind": "account",
+    "disbursement_to_vendor": false,
     "first_period_days": null,
     "grace": null,
     "rates": {
@@ -9084,6 +9088,7 @@
     "undo": null,
     "revolving": null,
     "payment_kind": "account",
+    "disbursement_to_vendor": false,
     "first_period_days": null,
     "grace": null,
     "rates": {
@@ -9307,6 +9312,7 @@
       "rate_above_legal_cap": false
     },
     "payment_kind": "account",
+    "disbursement_to_vendor": false,
     "first_period_days": null,
     "grace": null,
     "rates": {

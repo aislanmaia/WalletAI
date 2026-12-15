@@ -204,6 +204,21 @@ describe("K6 bloco 4: linha da âncora", () => {
     expect(spec("K6-ANCHOR")).toBeNull();
   });
 
+  it("âncora no mesmo dia: a linha aparece só se o BE diz que o saldo informado já inclui o dia", async () => {
+    await registerNow({ items: [], account_anchors: { acc1: "2026-12-02" }, account_anchors_include_same_day: { acc1: true } }, "02/12/2026");
+    expect(await screen.findByText("Já está no saldo que você informou em 02/12.")).toBeTruthy();
+  });
+
+  it.each([
+    ["mapa diz false", { account_anchors_include_same_day: { acc1: false } }],
+    ["mapa sem a conta", { account_anchors_include_same_day: { acc2: true } }],
+    ["mapa ausente (API antiga)", {}],
+  ])("âncora no mesmo dia, %s: a linha não aparece", async (_n, extra) => {
+    await registerNow({ items: [], account_anchors: { acc1: "2026-12-02" }, ...extra }, "02/12/2026");
+    await screen.findByLabelText("Valor que caiu");
+    expect(spec("K6-ANCHOR")).toBeNull();
+  });
+
   it("trocar para a conta que tem âncora mostra a linha", async () => {
     await registerNow({ items: [], account_anchors: { acc2: "2026-12-02" } }, "30/11/2026");
     await screen.findByLabelText("Valor que caiu");

@@ -51,6 +51,9 @@ export const LINK_REFUSAL_REASONS = Object.freeze({
   wrong_transaction_type: "esse tipo de transação não serve para essa ação.",
   transaction_not_paid: "a transação ainda não está paga.",
   transaction_deleted: "a transação foi apagada.",
+  transaction_without_account: "a transação não tem conta. Escolha a conta dela em Transações e tente de novo.",
+  goal_contribution: "essa transação está guardada numa meta. Desfaça o aporte na meta e tente de novo.",
+  transaction_in_use: "essa transação está sendo usada em outro lugar do Fincla.",
 });
 
 /**
