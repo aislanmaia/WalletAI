@@ -126,6 +126,7 @@ describe("a folha", () => {
     await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(candidatesFx.items[0].description) }));
     expect((await within(dialog).findByRole("alert")).textContent).toBe("Não deu para vincular: essa dívida já tem o dinheiro do empréstimo registrado.");
     expect(screen.queryByRole("dialog")).not.toBeNull();
+    expect(reloads).toHaveBeenCalledTimes(1);
   });
   it("celular: a folha abre e vincula", async () => {
     draw(debt(), { isMobile: true });

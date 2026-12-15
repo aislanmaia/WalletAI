@@ -40,7 +40,7 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
   // O alerta mostra o erro da última tentativa: um erro velho do vínculo nunca esconde o do vendedor (e vice-versa).
   const [lastTried, setLastTried] = useState(null);
   const busy = writer.pending || vendorAction.pending;
-  const candidates = useDisbursementCandidates({ organizationId, amount: debt.original_principal.amount, date: debt.terms.start_date, currency: debt.currency, debounceMs: 0 });
+  const candidates = useDisbursementCandidates({ organizationId, amount: debt.original_principal?.amount, date: debt.terms?.start_date, currency: debt.currency, debounceMs: 0 });
   const items = candidates.status === "ready" ? candidates.data?.items ?? [] : [];
   const searching = candidates.status === "loading" || candidates.status === "idle";
   const choose = async (key) => {
@@ -78,6 +78,7 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
     setLastTried(TX);
     const r = await writer.link({ debtId: debt.id, debtName: debt.name, transactionId: picked.id, as: "disbursement" });
     if (r.ok) onClose();
+    else if (r.error?.response?.data?.detail?.params?.reason === "disbursement_exists") notifyDebtChanged(organizationId, debt.id);
   };
   const errorText = lastTried === VENDOR ? vendorAction.error?.text : lastTried === TX ? writer.error?.text : null;
   return (
