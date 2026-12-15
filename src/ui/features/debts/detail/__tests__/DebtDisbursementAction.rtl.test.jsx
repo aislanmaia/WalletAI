@@ -38,7 +38,7 @@ const open = async () => {
 beforeEach(() => {
   clearRequestMemory();
   candidatesMock.mockReset().mockResolvedValue(candidatesFx);
-  linkMock.mockReset().mockResolvedValue({ ...linkFx.link_disbursement_response, debt: debt({ has_disbursement: true }) });
+  linkMock.mockReset().mockResolvedValue({ ...linkFx.link_transaction_response, debt: debt({ has_disbursement: true }) });
   requestMock.mockReset().mockResolvedValue({ data: {}, headers: {} });
 });
 afterEach(() => { clearDebtNotice(); cleanup(); });
@@ -92,7 +92,7 @@ describe("a folha", () => {
     await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(candidatesFx.items[0].description) }));
     await userEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
     await waitFor(() => expect(requestMock).toHaveBeenCalledTimes(1));
-    expect(requestMock.mock.calls[0][0]).toMatchObject({ method: "POST", url: linkFx.link_disbursement_response.undo.path.replace(/^\/v1/, "") });
+    expect(requestMock.mock.calls[0][0]).toMatchObject({ method: "POST", url: linkFx.link_transaction_response.undo.path.replace(/^\/v1/, "") });
   });
   it("“Não está no Fincla ainda” fecha a folha com a dica e não grava", async () => {
     draw();

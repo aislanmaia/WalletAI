@@ -9,7 +9,7 @@ import { fixtures } from "./createHarness.js";
 afterEach(cleanup);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const spec = (id) => document.querySelector(`[data-spec="${id}"]`);
-const OWNER = fixtures.preview_grace;
+const OWNER = fixtures.preview_grace_implied_rate;
 const completeState = { amortization: "price", rateText: "2,65", ratePeriod: "month", rateBasis: "effective", paymentSource: "contract" };
 const mountComplete = (data, isMobile = false) =>
   render(<CompletePreview preview={{ status: "ready", data }} state={completeState} name="Consignado" currency="BRL" isMobile={isMobile} />);

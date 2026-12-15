@@ -53,11 +53,7 @@ vi.mock("../../../api/client", () => ({ default: { request: (...a) => requestMoc
 import { TransacoesPage } from "../TransacoesPage.jsx";
 import { clearDebtNotice } from "../../features/debts/shared/debtNotice.jsx";
 import { clearRequestMemory } from "../../features/cards/model/hooks/requestKey.js";
-import apiLinkFixture from "../../../api/__fixtures__/debt_link.example.json";
-import localLinkFixture from "./debtLinkLocalFixtures.json";
-
-// O BE publica só parte (`options_*`, `link_*_response`); os papéis/recusas do E33/E34 que a tela exercita vêm do arquivo local.
-const linkFixture = { ...apiLinkFixture, ...localLinkFixture };
+import linkFixture from "../../../api/__fixtures__/debt_link.example.json";
 import family from "../../../api/__fixtures__/debt_family.example.json";
 
 const tx = (id, desc, val, extra = {}) => ({

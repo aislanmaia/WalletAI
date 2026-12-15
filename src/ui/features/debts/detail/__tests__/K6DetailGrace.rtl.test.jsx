@@ -15,7 +15,7 @@ import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const spec = (id) => document.querySelector(`[data-spec="${id}"]`);
-const OWNER = family.detail_grace;
+const OWNER = family.preview_grace_implied_rate;
 
 async function openTerms(debt) {
   api.getDebt.mockResolvedValue(debt);

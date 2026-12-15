@@ -60,7 +60,7 @@ export type Checks = [
   Covered<Missing<typeof family.preview_complete_mismatch, DebtPreviewResponse, "DebtPreviewResponse(mismatch)">>,
   Covered<Missing<typeof family.preview_complete_from_today, DebtPreviewResponse, "DebtPreviewResponse(from_today)">>,
   Covered<Missing<typeof family.preview_p11, DebtPreviewResponse, "DebtPreviewResponse(p11)">>,
-  Covered<Missing<typeof family.preview_grace, DebtPreviewResponse, "DebtPreviewResponse(grace)">>,
+  Covered<Missing<typeof family.preview_grace_implied_rate, DebtPreviewResponse, "DebtPreviewResponse(grace)">>,
   Covered<Missing<typeof disbursementCandidates, DisbursementCandidatesResponse, "DisbursementCandidatesResponse">>,
   Covered<Missing<typeof family.preview_unsupported, DebtPreviewResponse, "DebtPreviewResponse(unsupported)">>,
   Covered<Missing<typeof family.detail_overdraft_declared, DebtDetail, "DebtDetail(overdraft declared)">>,

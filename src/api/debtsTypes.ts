@@ -138,8 +138,6 @@ export interface DebtListItem {
   family: DebtFamily;
   currency: string;
   status: DebtStatus;
-  /** K3: how the installment is paid (the API list item carries it too). */
-  payment_kind?: PaymentKind;
   calculation_mode: CalculationMode;
   entry_mode: EntryMode;
   amortization: Amortization;

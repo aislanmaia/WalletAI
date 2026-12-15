@@ -214,7 +214,7 @@ describe("R-G13: Desfazer só reenvia o `undo` da resposta", () => {
 
 const FAMILY_KEYS = [
   "list", "list_empty", "detail_calculated", "detail_declared", "detail_offer_pending", "detail_unavailable",
-  "preview_complete_mismatch", "preview_complete_from_today", "preview_p11", "preview_unsupported", "preview_grace", "detail_grace",
+  "preview_complete_mismatch", "preview_complete_from_today", "preview_p11", "preview_unsupported", "preview_grace_implied_rate",
   "schedule", "events", "adoption_candidates", "capabilities", "errors",
   // cheque especial (rotativo): `debtsRevolving.test.js` lê estas quatro
   "preview_overdraft", "detail_overdraft_declared", "detail_overdraft_calculated", "revolving_payoff",
