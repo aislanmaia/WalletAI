@@ -23,6 +23,7 @@ vi.mock("../../../../../api/client", () => ({ default: { request: (...a) => requ
 
 import { DebtDisbursementAction, canRegisterDisbursement } from "../DebtDisbursementAction.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
+import { useRefetchOnDebtChange } from "../../model/hooks/debtInvalidation.js";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import family from "../../../../../api/__fixtures__/debt_family.example.json";
 import candidatesFx from "../../../../../api/__fixtures__/debt_disbursement_candidates.example.json";
@@ -31,7 +32,12 @@ import linkFx from "../../../../../api/__fixtures__/debt_link.example.json";
 const debt = (over = {}) => ({ ...family.detail_calculated, status: "active", has_disbursement: false, ...over });
 const refusal = (reason) => Object.assign(new Error("422"), { response: { status: 422, data: { detail: { error: "DEBT_LINK_REFUSED", params: { reason } } } } });
 
-const draw = (d = debt(), props = {}) => render(<DebtDisbursementAction debt={d} organizationId="org-1" isMobile={false} {...props} />);
+const reloads = vi.fn();
+function ReloadProbe({ debtId }) {
+  useRefetchOnDebtChange({ organizationId: "org-1", debtId, reload: reloads });
+  return null;
+}
+const draw = (d = debt(), props = {}) => render(<><ReloadProbe debtId={d.id} /><DebtDisbursementAction debt={d} organizationId="org-1" isMobile={false} {...props} /></>);
 const open = async () => {
   await userEvent.click(screen.getByRole("button", { name: "Registrar o dinheiro que caiu" }));
   return screen.findByRole("dialog");
@@ -43,6 +49,7 @@ beforeEach(() => {
   updateMock.mockReset().mockResolvedValue({ debt: debt({ disbursement_to_vendor: true }) });
   linkMock.mockReset().mockResolvedValue({ ...linkFx.link_transaction_response, debt: debt({ has_disbursement: true }) });
   requestMock.mockReset().mockResolvedValue({ data: {}, headers: {} });
+  reloads.mockReset();
 });
 afterEach(() => { clearDebtNotice(); cleanup(); });
 
@@ -164,5 +171,46 @@ describe("“Foi direto para o vendedor”", () => {
     await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
     expect((await within(dialog).findByRole("alert")).textContent).toBe("Essa dívida já tem o dinheiro do empréstimo registrado.");
     expect(screen.queryByRole("dialog")).not.toBeNull();
+  });
+  it("depois de gravar recarrega a dívida, e de novo depois do Desfazer", async () => {
+    draw();
+    const dialog = await open();
+    await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
+    await waitFor(() => expect(reloads).toHaveBeenCalledTimes(1));
+    await userEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(reloads).toHaveBeenCalledTimes(2));
+  });
+  it("recusa disbursement_exists recarrega a dívida (a de antes está velha)", async () => {
+    updateMock.mockRejectedValue(Object.assign(new Error("422"), { response: { status: 422, data: { detail: { error: "DEBT_FIELD_INVALID", params: { field: "disbursement_to_vendor", reason: "disbursement_exists" } } } } }));
+    draw();
+    const dialog = await open();
+    await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
+    await within(dialog).findByRole("alert");
+    expect(reloads).toHaveBeenCalledTimes(1);
+  });
+  it("um erro velho do vínculo não esconde o erro do vendedor", async () => {
+    linkMock.mockRejectedValue(refusal("transaction_in_use"));
+    updateMock.mockRejectedValue(Object.assign(new Error("500"), { response: { status: 500, data: {} } }));
+    draw();
+    const dialog = await open();
+    await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(candidatesFx.items[0].description) }));
+    const linkError = (await within(dialog).findByRole("alert")).textContent;
+    expect(linkError).toMatch(/^Não deu para vincular/);
+    await userEvent.click(within(dialog).getByRole("radio", { name: new RegExp(VENDOR) }));
+    await waitFor(() => expect(within(dialog).getByRole("alert").textContent).not.toBe(linkError));
+    expect(within(dialog).getByRole("alert").textContent).not.toMatch(/vincular/);
+  });
+  it("enquanto o vendedor grava, as candidatas não disparam o vínculo", async () => {
+    let release;
+    updateMock.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    draw();
+    const dialog = await open();
+    const candidate = await within(dialog).findByRole("radio", { name: new RegExp(candidatesFx.items[0].description) });
+    await userEvent.click(within(dialog).getByRole("radio", { name: new RegExp(VENDOR) }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+    await userEvent.click(candidate);
+    expect(linkMock).not.toHaveBeenCalled();
+    release({ debt: debt({ disbursement_to_vendor: true }) });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

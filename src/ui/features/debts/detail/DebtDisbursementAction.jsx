@@ -37,6 +37,9 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
   const notices = useDebtNotices({ organizationId, isMobile });
   const writer = useLinkTransaction({ organizationId, notices });
   const vendorAction = useAction();
+  // O alerta mostra o erro da última tentativa: um erro velho do vínculo nunca esconde o do vendedor (e vice-versa).
+  const [lastTried, setLastTried] = useState(null);
+  const busy = writer.pending || vendorAction.pending;
   const candidates = useDisbursementCandidates({ organizationId, amount: debt.original_principal.amount, date: debt.terms.start_date, currency: debt.currency, debounceMs: 0 });
   const items = candidates.status === "ready" ? candidates.data?.items ?? [] : [];
   const searching = candidates.status === "loading" || candidates.status === "idle";
@@ -46,13 +49,19 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
       onClose();
       return;
     }
+    if (busy) return;
     if (key === VENDOR) {
+      setLastTried(VENDOR);
       notices.leave("mutation-started");
       const r = await vendorAction.run(
         () => updateDebt(organizationId, debt.id, { disbursement_to_vendor: true }),
         (error) => errorMessage(error, { currency: debt.currency }),
       );
-      if (!r.ok) return;
+      if (!r.ok) {
+        // Recusa por dinheiro já registrado: a dívida daqui está velha; recarrega para o botão sumir ao fechar a folha.
+        if (r.error?.response?.data?.detail?.params?.reason === "disbursement_exists") notifyDebtChanged(organizationId, debt.id);
+        return;
+      }
       afterWrite(organizationId, [() => notifyDebtChanged(organizationId, debt.id)]);
       // O Desfazer é desta tela (o PATCH não manda `undo`): volta a escolha e o botão reaparece.
       notices.notify({
@@ -66,20 +75,22 @@ function DisbursementSheet({ debt, organizationId, isMobile, onClose }) {
     }
     const picked = items.find((item) => `${TX}${item.id}` === key);
     if (!picked) return;
+    setLastTried(TX);
     const r = await writer.link({ debtId: debt.id, debtName: debt.name, transactionId: picked.id, as: "disbursement" });
     if (r.ok) onClose();
   };
+  const errorText = lastTried === VENDOR ? vendorAction.error?.text : lastTried === TX ? writer.error?.text : null;
   return (
-    <ActionShell title={DISBURSE_ACTION} isMobile={isMobile} busy={writer.pending || vendorAction.pending} onClose={onClose} dataSpec="K7-DETAIL-DISBURSE-SHEET">
+    <ActionShell title={DISBURSE_ACTION} isMobile={isMobile} busy={busy} onClose={onClose} dataSpec="K7-DETAIL-DISBURSE-SHEET">
       {searching ? <div aria-busy="true" role="status" aria-label="Procurando a entrada"><SkelBlock height={SPACE[24] * 2} /></div> : null}
       {candidates.status === "error" ? <SectionError message={DISBURSEMENT_COPY.searchError} onRetry={candidates.retry} /> : null}
-      <OptionList ariaLabel={DISBURSE_ACTION} value={null} onChange={choose} disabled={writer.pending}
+      <OptionList ariaLabel={DISBURSE_ACTION} value={null} onChange={choose} disabled={busy}
         options={[
           ...items.map((item) => ({ key: `${TX}${item.id}`, label: <CandidateLabel item={item} currency={debt.currency} isMobile={isMobile} />, hint: DISBURSEMENT_COPY.helper })),
           { key: VENDOR, label: DISBURSE_VENDOR, hint: DISBURSE_VENDOR_HINT },
           { key: NONE, label: DISBURSE_NOT_YET },
         ]} />
-      {(writer.error?.text ?? vendorAction.error?.text) ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{writer.error?.text ?? vendorAction.error?.text}</div> : null}
+      {errorText ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{errorText}</div> : null}
     </ActionShell>
   );
 }
