@@ -128,7 +128,7 @@ export function rowMeta(item) {
   const lender = item.counterparty_name ? String(item.counterparty_name).trim() : null;
   if (isCalculationUnavailable(item)) return { text: [lender, "conta indisponível"].filter(Boolean).join(" · "), tone: "unavailable" };
   const parts = [lender];
-  if (item.created_by?.role === "consultant") parts.push(`cadastrada por ${firstName(item.created_by.name)} · consultor`);
+  if (item.created_by?.role === "consultant") parts.push(`cadastrada por ${firstName(item.created_by.name)} (consultora)`);
   else if (item.entry_mode === "quick") parts.push("cadastro rápido");
   else if (item.amortization === "sac") parts.push("SAC, parcela caindo");
   return { text: parts.filter(Boolean).join(" · "), tone: "plain" };

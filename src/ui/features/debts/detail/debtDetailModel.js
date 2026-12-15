@@ -82,7 +82,8 @@ export function installmentsLine(debt, schedule) {
 }
 
 /** D6, 3ª linha: calculado “com os juros, pelas parcelas do contrato”; declarado D60. */
-export const totalNote = (debt, { readOnly = false } = {}) => (detailMode(debt) === "declared" ? (readOnly ? "soma das parcelas que faltam, como foi informado" : "soma das parcelas que faltam, como você informou") : "com os juros, pelas parcelas do contrato");
+/** `thirdPerson`: texto para quem lê pela cliente (consultora); só muda o tratamento, nunca as ações. */
+export const totalNote = (debt, { thirdPerson = false } = {}) => (detailMode(debt) === "declared" ? (thirdPerson ? "soma das parcelas que faltam, como foi informado" : "soma das parcelas que faltam, como você informou") : "com os juros, pelas parcelas do contrato");
 
 /**
  * D7 (R-D3, R-A12): “Se quitar hoje”. `payoff_today.lender_quote` (anotação DO DIA) vira valor exato sem “≈”; senão estimativa.
@@ -169,10 +170,10 @@ export function zeroesOn(schedule) {
 }
 
 /** D12: modo da baixa. */
-export const settlementNote = (debt, { readOnly = false } = {}) => (debt.settlement_mode === "confirm" ? (readOnly ? "o pagamento é confirmado no vencimento" : "você confirma o pagamento no vencimento") : "baixa automática no vencimento, como uma recorrência");
+export const settlementNote = (debt, { thirdPerson = false } = {}) => (debt.settlement_mode === "confirm" ? (thirdPerson ? "o pagamento é confirmado no vencimento" : "você confirma o pagamento no vencimento") : "baixa automática no vencimento, como uma recorrência");
 
 /** D13 (R-D12): “{pagas/total}%” e “abateu {Σ abate pago / valor financiado}%”; sem valor financiado → só a 1ª frase. */
-export function paidAndRemaining(debt, { readOnly = false } = {}) {
+export function paidAndRemaining(debt, { thirdPerson = false } = {}) {
   const { paid, total, remaining } = debt.installments ?? {};
   const pct = Number.isInteger(total) && total > 0 ? Math.round((paid / total) * 100) : null;
   const share = debt.principal_paid_share;
@@ -181,7 +182,7 @@ export function paidAndRemaining(debt, { readOnly = false } = {}) {
     : principalPct == null ? `Já pagou ${pct}% das parcelas.`
     : `Já pagou ${pct}% das parcelas, mas abateu ${principalPct}% do valor emprestado: no começo, cada parcela é mais juro do que abatimento.`;
   // Só leitura: a frase do computador (neutra, sem falar com o dono da dívida) vale também no celular.
-  const sentenceMobile = readOnly ? sentence : pct == null ? null
+  const sentenceMobile = thirdPerson ? sentence : pct == null ? null
     : principalPct == null ? `Você pagou ${pct}% das parcelas.`
     : `Você pagou ${pct}% das parcelas e abateu ${principalPct}% do valor emprestado: no começo, a parcela é mais juros.`;
   return { paid, remaining, pct, sentence, sentenceMobile };
@@ -324,20 +325,20 @@ function currencyName(code) {
  * cronograma não chegou). A linha “dos R$ X que faltavam pagar, com os juros” (D72) não tem campo no contrato: o restante da dívida
  * já é 0,00 depois de quitar e `settlement` não traz o valor de antes. Fica de fora até o BE expor esse número.
  */
-export function settledBlocks(debt, schedule = null, { readOnly = false } = {}) {
+export function settledBlocks(debt, schedule = null, { thirdPerson = false } = {}) {
   const s = debt.settlement;
   if (!s) return null;
   const cur = debt.currency;
   if (isOverdraft(debt)) {
     // Cheque especial: sem parcelas, sem “juros que deixou de pagar” (não há juros futuros): a data, o valor pago e o fato.
-    return { overdraft: true, onDate: `Quitada em ${fmtDate(s.settled_on)}`, paid: fmtMoney(s.paid, cur), paidNote: `${readOnly ? "pago" : "você pagou"} para quitar${s.account?.name ? ` · saiu da ${s.account.name}` : ""}`, estimateNote: null, forgone: null, forgoneNote: null, rows: [], sentence: "Dívida quitada." };
+    return { overdraft: true, onDate: `Quitada em ${fmtDate(s.settled_on)}`, paid: fmtMoney(s.paid, cur), paidNote: `${thirdPerson ? "pago" : "você pagou"} para quitar${s.account?.name ? ` · saiu da ${s.account.name}` : ""}`, estimateNote: null, forgone: null, forgoneNote: null, rows: [], sentence: "Dívida quitada." };
   }
   const estimate = s.estimate_at_the_time ? fmtEstimate(s.estimate_at_the_time, { currency: cur }) : null;
   const settledTogether = schedule ? (schedule.rows ?? []).filter((r) => r.status === "settled").length : null;
   return {
     onDate: `Quitada em ${fmtDate(s.settled_on)}`,
     paid: fmtMoney(s.paid, cur),
-    paidNote: `${readOnly ? "pago" : "você pagou"} para quitar${s.account?.name ? ` · saiu da ${s.account.name}` : ""}`,
+    paidNote: `${thirdPerson ? "pago" : "você pagou"} para quitar${s.account?.name ? ` · saiu da ${s.account.name}` : ""}`,
     estimateNote: estimate ? `o Fincla estimava ${estimate}; o banco pediu ${fmtMoney(s.paid, cur)}` : null,
     forgone: fmtMoney(s.interest_forgone, cur),
     forgoneNote: null,

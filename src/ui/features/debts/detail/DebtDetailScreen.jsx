@@ -18,6 +18,7 @@ import { useDebtEvents } from "../model/hooks/useDebtEvents.js";
 import { useDebtSchedule } from "../model/hooks/useDebtSchedule.js";
 import { DebtActionsHost } from "../actions/DebtActionsHost.jsx";
 import { DebtAmountBlock } from "./DebtAmountBlock.jsx";
+import { DebtDisbursementAction } from "./DebtDisbursementAction.jsx";
 import { BlockError, ParcelasTab, SummaryTab, TermsTab } from "./DebtTabs.jsx";
 import { DebtSimulateTab } from "./DebtSimulateTab.jsx";
 import { detailMode, metaLine, statusTag } from "./debtDetailModel.js";
@@ -97,26 +98,32 @@ function Tabs({ tab, onChange, isMobile, tabs = TABS }) {
 
 /**
  * Detalhe da dívida (B3 + ⋯ de B6.0). `organizationId` na chave de todo pedido (R-G15). Erro de bloco nunca vira vazio (R-G2).
- * `readOnly` (relatório do consultor): sem ⋯, sem botão que grave, sem confirmações; a aba ativa vive em estado local (não mexe no
- * endereço) e `onBack` volta para a lista de dentro do relatório.
+ * `readOnly`: sem ⋯, sem botão que grave, sem confirmações; a aba ativa vive em estado local (não mexe no endereço) e `onBack`
+ * volta para a lista de dentro de quem hospeda a tela.
+ * `audience="consultant"`: o tratamento do texto (terceira pessoa: "Já pagou", "Economia de") separado das ações; `readOnly` só diz "sem ações".
+ * `embedded` (relatório do consultor, que ESCREVE com o `organizationId` do cliente): todas as ações, mas a tela mora dentro de outra
+ * página. A aba ativa fica em estado local, `onBack` volta, o topo do celular é da página hospedeira e não há link para Transações
+ * (a transação é da organização do cliente). Todo caminho que o piloto abriria por rota (`/debts`, `/debts/new/complete`) sai por `onNavigate`.
  */
-export function DebtDetailScreen({ organizationId, debtId, isMobile = false, today: todayProp = null, onNavigate = null, readOnly = false, onBack = null, backLabel = "Dívidas" }) {
+export function DebtDetailScreen({ organizationId, debtId, isMobile = false, today: todayProp = null, onNavigate = null, readOnly = false, embedded = false, audience = null, onBack = null, backLabel = "Dívidas" }) {
   const router = useRouter({ warn: false });
   const go = onNavigate ?? ((to, search) => router?.navigate?.(search ? { to, search } : { to }));
   const today = todayProp ?? localToday();
   const debtRes = useDebt({ organizationId, debtId });
   const [tabUrl, setTabUrl] = useUrlChoice("tab", ["schedule", "simulate", "terms"]);
   const [tabLocal, setTabLocal] = useState(null);
-  const tabRaw = (readOnly ? tabLocal : tabUrl) ?? "summary";
-  const setTab = readOnly ? setTabLocal : setTabUrl;
+  const hosted = readOnly || embedded;
+  const thirdPerson = audience === "consultant" || readOnly; // tratamento do texto: quem lê pela cliente; ações seguem `readOnly`
+  const tabRaw = (hosted ? tabLocal : tabUrl) ?? "summary";
+  const setTab = hosted ? setTabLocal : setTabUrl;
   const scheduleRes = useDebtSchedule({ organizationId, debtId, enabled: Boolean(debtRes.data) && !isOverdraft(debtRes.data) });
   const events = useDebtEvents({ organizationId, debtId, enabled: tabRaw === "terms" || tabRaw === "summary" || isOverdraft(debtRes.data) });
   const [action, setAction] = useState(null);
   const [simInitial, setSimInitial] = useState(null);
   const debt = debtRes.data;
 
-  const back = useCallback(() => (readOnly ? onBack?.() : go("/debts")), [go, readOnly, onBack]);
-  useMobileTop(readOnly ? null : { title: debt?.name ?? "", menuWidth: MENU_WIDTH, back: { label: "Dívidas", run: back } });
+  const back = useCallback(() => (hosted ? onBack?.() : go("/debts")), [go, hosted, onBack]);
+  useMobileTop(hosted ? null : { title: debt?.name ?? "", menuWidth: MENU_WIDTH, back: { label: "Dívidas", run: back } });
   const open = useCallback((kind, params = {}) => {
     if (readOnly) { if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); } return; }
     if (kind === "completeTerms") { go("/debts/new/complete", { debt: debtId }); return; }
@@ -124,19 +131,19 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
     setAction({ kind, ...params });
   }, [go, debtId, readOnly]);
   // ⋯ do topo do celular (B6.0): as mesmas ações do computador; “Pagamento extra” (“Registrar pagamento” no cheque especial) e “Quitar” desabilitados com o motivo D79.
-  useMobileMenu(isMobile && debt && !readOnly ? menuItems(debt).map((i) => ({ key: i.key, label: i.label, danger: i.tone === "danger", disabled: Boolean(i.disabled), reason: i.reason ?? undefined, onRun: () => open(i.key) })) : []);
+  useMobileMenu(isMobile && debt && !hosted ? menuItems(debt).map((i) => ({ key: i.key, label: i.label, danger: i.tone === "danger", disabled: Boolean(i.disabled), reason: i.reason ?? undefined, onRun: () => open(i.key) })) : []);
   // Atalho da Lista (L35 “Anotar valor do banco”): `/debts/{id}?action=record-balance` abre B6.6 ao carregar e limpa o parâmetro.
   const [deepAction, setDeepAction] = useUrlChoice("action", [DEEP_RECORD_BALANCE]);
   useEffect(() => {
-    if (readOnly || !deepAction || !debt) return;
+    if (hosted || !deepAction || !debt) return;
     // “Anotar valor do banco” da lista: no cheque especial DECLARADO o que falta é a taxa; no calculado a ação principal é informar o saldo do banco.
     if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: isOverdraft(debt) ? (debt.amortization === "declared" && !isDeclaredOutsideBrazil(debt) ? "setRate" : "observedBalance") : "payoffQuote" });
     setDeepAction(null);
-  }, [deepAction, debt, setDeepAction, readOnly]);
+  }, [deepAction, debt, setDeepAction, hosted]);
 
   if (debtRes.status === "error") {
     if (debtRes.error?.notFound) return <div data-page="debtDetail-notFound" style={TYPE.rowText}>Dívida não encontrada. <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, cursor: "pointer" }}>Dívidas</button></div>;
-    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={TYPE.rowText}>{readOnly ? "Sem acesso a esta dívida." : "Você não tem acesso a esta dívida."}</div>;
+    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={TYPE.rowText}>{thirdPerson ? "Sem acesso a esta dívida." : "Você não tem acesso a esta dívida."}</div>;
     return <div><BlockError text="Não foi possível carregar esta dívida." onRetry={debtRes.retry} /></div>;
   }
   if (!debt) {
@@ -156,16 +163,16 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const tagTone = debt.status === "active" ? { color: T.greenDeep, background: T.greenLight } : { color: T.inkMid, background: T.grayLight };
   const author = authorshipLine(debt);
   const body = {
-    summary: isOverdraft(debt) ? <OverdraftSummary organizationId={organizationId} debt={debt} isMobile={isMobile} readOnly={readOnly} /> : <SummaryTab debt={debt} events={events} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} readOnly={readOnly} />,
-    schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={readOnly ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} />,
-    simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} initial={simInitial} readOnly={readOnly} />,
-    terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={readOnly ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} />,
+    summary: isOverdraft(debt) ? <OverdraftSummary organizationId={organizationId} debt={debt} isMobile={isMobile} thirdPerson={thirdPerson} /> : <SummaryTab debt={debt} events={events} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} readOnly={readOnly} thirdPerson={thirdPerson} />,
+    schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={hosted ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} />,
+    simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} initial={simInitial} readOnly={readOnly} thirdPerson={thirdPerson} />,
+    terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={hosted ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} thirdPerson={thirdPerson} />,
   }[tab];
 
   return (
     <div data-page="debtDetail" data-debt-id={debtId} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0 }}>
-      {readOnly ? (
-        <button type="button" data-spec="D1-readonly" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", alignSelf: "flex-start", minHeight: TOUCH_TARGET }}>{`‹ ${backLabel}`}</button>
+      {hosted ? (
+        <button type="button" data-spec={readOnly ? "D1-readonly" : "D1-embedded"} onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", alignSelf: "flex-start", minHeight: TOUCH_TARGET }}>{`‹ ${backLabel}`}</button>
       ) : isMobile ? null : (
         <nav data-spec="D1" aria-label="Trilha" style={{ ...TYPE.rowText, color: T.inkLight }}>
           <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer" }}>Dívidas</button>
@@ -181,6 +188,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
             {mode === "declared" && !debt.rate ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: PILL_PAD, borderRadius: RADIUS.pill }}>sem taxa</span> : null}
           </div>
           <h1 data-spec="D2" style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>{debt.name}</h1>
+          {embedded && !readOnly ? <div style={{ alignSelf: "flex-start" }}><MoreMenu debt={debt} onAction={open} /></div> : null}
         </header>
       ) : (
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE[16] }}>
@@ -205,7 +213,8 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
           <span style={TYPE.support}>Os valores abaixo vêm das parcelas. Juros e “se quitar hoje” voltam quando a conta for refeita.</span>
         </div>
       ) : null}
-      <DebtAmountBlock debt={debt} schedule={schedule} today={today} isMobile={isMobile} onAction={open} readOnly={readOnly} />
+      <DebtAmountBlock debt={debt} schedule={schedule} today={today} isMobile={isMobile} onAction={open} readOnly={readOnly} thirdPerson={thirdPerson} />
+      {readOnly ? null : <DebtDisbursementAction debt={debt} organizationId={organizationId} isMobile={isMobile} />}
       <Tabs tab={tab} tabs={tabs} onChange={(v) => setTab(v === "summary" ? null : v)} isMobile={isMobile} />
       <div role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]}>{body}</div>
       {readOnly ? null : <DebtActionsHost

@@ -36,7 +36,7 @@ describe("B3 detalhe calculado (desktop)", () => {
     expect(await screen.findByRole("heading", { name: "Financiamento do carro" })).toBeTruthy();
     expect(spec("D3").textContent).toContain("Veículo");
     expect(spec("D3").textContent).toContain("Ativa");
-    expect(spec("D4").textContent).toMatch(/^Cadastrada por .* · consultor · \d{2}\/\d{2}\/\d{4}$/);
+    expect(spec("D4").textContent).toMatch(/^Cadastrada por .* \(consultora\) · \d{2}\/\d{2}\/\d{4}$/);
     const total = spec("D6");
     expect(total.textContent).toContain("R$ 67.444,68");
     await waitFor(() => expect(total.textContent).toContain("36 parcelas de R$ 1.873,47 · a última de R$ 1.873,23"));

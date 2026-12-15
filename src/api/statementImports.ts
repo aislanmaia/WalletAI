@@ -169,12 +169,13 @@ export type MatchDifference = 'amount' | 'date' | 'account';
  * transação (`kind: 'transaction'`) ou uma transferência entre as contas da organização.
  */
 export interface FinclaMatch {
-  kind: 'transaction' | 'transfer';
+  /** `debt_movement` (K4): uma movimentação da dívida (dinheiro do empréstimo, extra, quitação); nunca é alterada pela conciliação. */
+  kind: 'transaction' | 'transfer' | 'debt_movement';
   transaction_id: number | null;
   transfer_id: string | null;
   /** Na transferência, a observação (pode vir vazia). */
   description: string;
-  type: StatementTransactionType | 'transfer';
+  type: StatementTransactionType | 'transfer' | 'debt_movement';
   /** Sem sinal. */
   value: number;
   currency: string | null;
@@ -194,6 +195,8 @@ export interface FinclaMatch {
   differences: MatchDifference[];
   /** Outro lançamento do extrato já disse "Sim, é esta" com ela: desativada, com "Desfazer lá". */
   taken_by_entry_id: string | null;
+  /** Com `kind: 'debt_movement'`: a movimentação da dívida. */
+  debt_movement_id?: string | null;
 }
 
 /** O lado "No Fincla" do par: a transação como está hoje. */
@@ -255,6 +258,11 @@ export interface StatementEntry {
   /** Transferência sugerida / pareada (fincla-api#511). */
   suggested_transfer_id: string | null;
   paired_transfer_id: string | null;
+  /** Movimentação de dívida sugerida / pareada (K4). */
+  suggested_debt_movement_id: string | null;
+  paired_debt_movement_id: string | null;
+  /** Nome da dívida da movimentação pareada ("Já registrado pela dívida {nome}"); `null` sem uma. */
+  paired_debt_name: string | null;
   /** O par mostrado, transação OU transferência (a escolhida, senão a sugerida); `null` se não há. */
   fincla_match: FinclaMatch | null;
   /** Candidatas ao vivo na conta (só em rascunho), as mais parecidas primeiro. */
@@ -433,6 +441,9 @@ export const normalizeStatementEntry = ({
   invoice_difference: invoice_difference == null ? null : toFiniteNumber(invoice_difference),
   suggested_transfer_id: raw.suggested_transfer_id ?? null,
   paired_transfer_id: raw.paired_transfer_id ?? null,
+  suggested_debt_movement_id: raw.suggested_debt_movement_id ?? null,
+  paired_debt_movement_id: raw.paired_debt_movement_id ?? null,
+  paired_debt_name: raw.paired_debt_name ?? null,
   fincla_match: fincla_match ? normalizeFinclaMatch(fincla_match) : null,
   candidates: (candidates ?? []).map(normalizeFinclaMatch),
   amount: toAmount(raw.amount),

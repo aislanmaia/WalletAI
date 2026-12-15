@@ -8,6 +8,7 @@ import { SectionError } from "../../cardHome/HubTile.jsx";
 import { ABSENT, amortizationLabel, fmtDate, fmtEstimatedRate, fmtMoney, fmtRate, ordinal, ordinalRange } from "../model/debtFormat.js";
 import { warningLines } from "../model/debtMessages.js";
 import { INSUFFICIENT_DATA_TEXT, hasWarning, lastInstallmentDelta, previewRows, rateWire } from "./createModel.js";
+import { GraceRateLines } from "./GraceRateLines.jsx";
 import { InfoBox } from "./fields.jsx";
 
 const CALCULATING = "Calculando…";
@@ -180,6 +181,7 @@ export function CompletePreview({ preview, state, name, currency, isMobile = fal
   return (
     <div data-spec="CC8" style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
       <span style={{ ...TYPE.support, color: T.inkGhost }}>{subtitle}</span>
+      <GraceRateLines source={data} currency={currency} isMobile={isMobile} />
       {data.inferred_rate ? (
         <InfoBox dataSpec="CC8-inferred" tone="blue" role="status">
           <span>

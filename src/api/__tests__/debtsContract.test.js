@@ -62,6 +62,10 @@ describe("cliente: leituras (E1, E2, E3, E6, E7, E8, E9, E25)", () => {
     await api.listAdoptionCandidates(ORG);
     expect(apiClient.get).toHaveBeenLastCalledWith("/debts/adoption-candidates", P);
   });
+  it("E32 candidatas do dinheiro do empréstimo: valor, data e moeda, sem corpo", async () => {
+    await api.listDisbursementCandidates(ORG, { amount: "100774.21", date: "2026-11-30", currency: "BRL" });
+    expect(apiClient.get).toHaveBeenLastCalledWith("/debts/disbursement-candidates", { params: { organization_id: ORG, amount: "100774.21", date: "2026-11-30", currency: "BRL" } });
+  });
   it("E9 capacidades por jurisdição", async () => {
     await api.getFinancialCapabilities(ORG, { jurisdiction: "BR" });
     expect(apiClient.get).toHaveBeenLastCalledWith("/financial/capabilities", { params: { organization_id: ORG, jurisdiction: "BR" } });
@@ -210,7 +214,7 @@ describe("R-G13: Desfazer só reenvia o `undo` da resposta", () => {
 
 const FAMILY_KEYS = [
   "list", "list_empty", "detail_calculated", "detail_declared", "detail_offer_pending", "detail_unavailable",
-  "preview_complete_mismatch", "preview_complete_from_today", "preview_p11", "preview_unsupported",
+  "preview_complete_mismatch", "preview_complete_from_today", "preview_p11", "preview_unsupported", "preview_grace_implied_rate",
   "schedule", "events", "adoption_candidates", "capabilities", "errors",
   // cheque especial (rotativo): `debtsRevolving.test.js` lê estas quatro
   "preview_overdraft", "detail_overdraft_declared", "detail_overdraft_calculated", "revolving_payoff",
@@ -302,5 +306,21 @@ describe("fixture debt_family (cópia do BE)", () => {
     expect(familia.schedule.balance_series[0]).toMatchObject({ date: expect.any(String), principal: { amount: expect.any(String) } });
     expect(familia.events.items.length).toBeGreaterThan(0);
     expect(familia.events.next_before_sequence === null || Number.isInteger(familia.events.next_before_sequence)).toBe(true);
+  });
+});
+
+describe("K4 E33/E34: vínculo de transação (K7)", () => {
+  it("E33 é GET em /transactions/{id}/debt-link-options com a organização", async () => {
+    await api.getTransactionDebtLinkOptions(ORG, 101);
+    expect(apiClient.get).toHaveBeenLastCalledWith("/transactions/101/debt-link-options", P);
+  });
+  it("E34 é POST com o corpo como veio e a Idempotency-Key no header", async () => {
+    const body = { transaction_id: 101, as: "disbursement" };
+    await api.linkTransactionToDebt(ORG, DEBT, body, { idempotencyKey: "key-12345678" });
+    expect(apiClient.post).toHaveBeenLastCalledWith(`/debts/${DEBT}/link-transaction`, body, { ...P, headers: { "Idempotency-Key": "key-12345678" } });
+  });
+  it("E34 sem chave não manda header", async () => {
+    await api.linkTransactionToDebt(ORG, DEBT, { transaction_id: 1, as: "installment", installment_seq: 3 });
+    expect(apiClient.post).toHaveBeenLastCalledWith(`/debts/${DEBT}/link-transaction`, { transaction_id: 1, as: "installment", installment_seq: 3 }, P);
   });
 });

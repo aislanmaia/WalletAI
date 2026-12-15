@@ -39,6 +39,34 @@ const draw = (tx, props = {}) =>
 
 const P21 = /não é (gasto|receita)/i;
 
+describe("parte descontada do desconto em folha (K7-PAYROLL-BADGE)", () => {
+  const offset = { ...base, id: "t9", desc: "Salário · parte descontada para Consignado INSS", val: 1873.47, type: "income",
+    debtLink: { debt_id: "debt-inss", debt_name: "Consignado INSS", role: "payroll_offset", installment_number: 13, installments_total: 48 } };
+  it("mostra “Desconto em folha · {dívida}” com o id do pacote, no computador e no celular", () => {
+    for (const isMobile of [false, true]) {
+      const { container, unmount } = draw(offset, { isMobile });
+      const selo = container.querySelector('[data-spec="K7-PAYROLL-BADGE"]');
+      expect(selo?.textContent).toBe("Desconto em folha · Consignado INSS");
+      expect(container.querySelector('[data-spec="TX12"]')).toBeNull();
+      unmount();
+    }
+  });
+  it("o selo abre a dívida e o clique não abre a linha", () => {
+    const onOpenDebt = vi.fn();
+    const onSelect = vi.fn();
+    const { container } = draw(offset, { onOpenDebt, onSelect });
+    fireEvent.click(container.querySelector('[data-spec="K7-PAYROLL-BADGE"]'));
+    expect(onOpenDebt).toHaveBeenCalledWith("debt-inss");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+  it("a parcela da mesma dívida em folha mantém o selo de sempre", () => {
+    const parcela = { ...installment, debtLink: { ...installment.debtLink, debt_id: "debt-inss", debt_name: "Consignado INSS" } };
+    const { container } = draw(parcela);
+    expect(container.querySelector('[data-spec="TX12"]')?.textContent).toBe("Consignado INSS · 13/48");
+    expect(container.querySelector('[data-spec="K7-PAYROLL-BADGE"]')).toBeNull();
+  });
+});
+
 describe("parcela com selo (TX12)", () => {
   it("mostra “Financiamento do carro · 13/48” com data-spec TX12, no computador e no celular", () => {
     for (const isMobile of [false, true]) {

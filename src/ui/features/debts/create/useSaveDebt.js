@@ -5,6 +5,10 @@ import { afterWrite, useAction } from "../../cards/model/hooks/useUndoNotice.js"
 import { errorMessage } from "../model/debtMessages.js";
 import { createErrorText } from "./createModel.js";
 import { showDebtNotice } from "../shared/debtNotice.jsx";
+import { linkErrorText } from "../../transactions/debtLinkCopy.js";
+
+/** E4 recusou o vínculo da entrada (`disbursement.transaction_id`): o motivo é o do K7, não o texto genérico de cadastro. */
+const isLinkRefused = (error) => (error?.response?.data?.detail ?? error?.detail)?.error === "DEBT_LINK_REFUSED";
 
 const newKey = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `debt-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
@@ -23,7 +27,7 @@ export function useSaveDebt({ organizationId, isMobile, navigate, router = null,
     if (keyRef.current.body !== signature) keyRef.current = { body: signature, key: newKey() };
     const out = await action.run(
       () => createDebt(organizationId, body, { idempotencyKey: keyRef.current.key }),
-      (error) => createErrorText(errorMessage(error, { currency }).text),
+      (error) => (isLinkRefused(error) ? linkErrorText(error) : createErrorText(errorMessage(error, { currency }).text)),
     );
     if (!out.ok) return out;
     const debt = out.value;

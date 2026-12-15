@@ -51,8 +51,10 @@ describe("R-CC2/R-CC3 passos e desembolso", () => {
     expect(completeSteps({ state: base, today: TODAY })).toHaveLength(8);
     expect(completeSteps({ state: base, today: TODAY }).at(-2)).toBe("disbursement");
   });
-  it("1ª parcela no passado ou hoje não pergunta; modo saldo não pergunta", () => {
-    expect(needsDisbursement({ ...base, firstDue: TODAY }, TODAY)).toBe(false);
+  it("0 pagas pergunta qualquer que seja a data da 1ª parcela (K6); com pagas ou no modo saldo não pergunta", () => {
+    expect(needsDisbursement({ ...base, firstDue: TODAY }, TODAY)).toBe(true);
+    expect(needsDisbursement({ ...base, firstDue: "2026-11-10" }, TODAY)).toBe(true);
+    expect(needsDisbursement({ ...base, paidBeforeText: "1" }, TODAY)).toBe(false);
     expect(needsDisbursement({ ...base, mode: "balance" }, TODAY)).toBe(false);
   });
   it("recorrência candidata acrescenta um passo antes do desembolso", () => {
