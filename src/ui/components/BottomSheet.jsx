@@ -92,6 +92,8 @@ export function BottomSheet({
    * (ex.: o seletor de fuso sobre "Seu fuso") e é ela quem prende o Tab. Padrão `false`: nada muda para os outros usos.
    */
   trapSuspended = false,
+  /** `true` = sem o teto de 85dvh: `sheetHeight` vale inteiro (ex.: o seletor de fuso, 100dvh - 64px). */
+  uncapped = false,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -279,7 +281,7 @@ export function BottomSheet({
         style={{ position: "absolute", inset: 0, background: panel ? "rgba(15,23,35,0.5)" : "rgba(0,0,0,0.45)", animation: closing === "animated" ? `backdropOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : "backdropIn 0.22s ease-out both" }} />
       {/* Entra e sai SÓLIDA pela borda (sem fade): `finclaSheetIn/Out` são exclusivos da primitiva. */}
       <div ref={sheetRef} className="fincla-sheet" role={role} aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
-        style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
+        style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall || uncapped ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
           // Aparelho deitado: a folha sangra até as bordas, mas o conteúdo recua do entalhe.
           paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box",
           animation: closing === "animated" ? `finclaSheetOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `finclaSheetIn 0.5s ${SHEET_EASE} backwards`,

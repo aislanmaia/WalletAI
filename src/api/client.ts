@@ -147,6 +147,8 @@ const API_MESSAGE_TRANSLATIONS = new Map<string, string>([
     'Número inválido. Confira o país selecionado e digite o número com DDD, ex.: 11 99999-0000.',
   ],
   ['INVALID_PHONE_FORMAT', 'Número inválido. Confira o país selecionado e digite o número com DDD, ex.: 11 99999-0000.'],
+  // The balance adjustment endpoint refuses a day after the organization's today (SPEC-backend R-T2); it sends no error code.
+  ['Adjustment date cannot be in the future', 'A data do ajuste não pode ser depois de hoje (dia da organização).'],
   // The backend names the feature by its internal code.
   ["Recurso 'consultant_ai' não disponível no seu plano", 'Este recurso não está disponível no seu plano.'],
 ]);

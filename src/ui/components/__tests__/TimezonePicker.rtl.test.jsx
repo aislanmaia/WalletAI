@@ -161,6 +161,35 @@ describe("§2.2 search (F-Z6) and empty state", () => {
   });
 });
 
+describe("header (SPEC 2.2)", () => {
+  it("desktop title is 17px/700 with a divider under the header", () => {
+    setup();
+    const title = screen.getByRole("heading", { name: "Escolher o fuso" });
+    expect(title.style.fontSize).toBe("17px");
+    expect(title.style.fontWeight).toBe("700");
+    expect(title.parentElement.style.borderBottom).toContain("1px solid");
+  });
+  it("phone has the title on the left, a 44x44 icon-only close on the right, a divider, and no 'Fechar' text button", () => {
+    setup({ isMobile: true });
+    const title = screen.getByRole("heading", { name: "Escolher o fuso" });
+    expect(title.style.fontSize).toBe("17px");
+    expect(title.parentElement.style.justifyContent).toBe("space-between");
+    expect(title.parentElement.style.borderBottom).toContain("1px solid");
+    const close = screen.getByRole("button", { name: "Fechar" });
+    expect(close.style.width).toBe("44px");
+    expect(close.style.height).toBe("44px");
+    expect(close.textContent).toBe("");
+    expect(title.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("phone sheet is not capped at 85dvh and the list adds no second 20px side margin", () => {
+    setup({ isMobile: true });
+    const sheet = screen.getByRole("dialog");
+    expect(sheet.style.height).toBe("calc(100dvh - 64px)");
+    expect(sheet.style.maxHeight).toBe("none");
+    expect(options()[0].closest(".fincla-scroll").style.padding).toMatch(/^0(px)? 0(px)? 16px$/);
+  });
+});
+
 describe("phone (390)", () => {
   it("is a sheet named `Escolher o fuso` with a `Fechar` target of at least 44 px and options of at least 44 px", () => {
     setup({ isMobile: true });

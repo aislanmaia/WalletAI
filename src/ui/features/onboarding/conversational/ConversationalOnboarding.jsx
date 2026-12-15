@@ -85,7 +85,7 @@ function Block({ id, pose, active, blockRef, page, pop, isMobile, dir, children 
     if (solo) {
       return (
         // Cabe sempre na altura disponível: a Ana é a parte elástica (encolhe antes de qualquer rolagem), o resto tem tamanho fixo.
-        <section data-step-block={id} data-active="true" ref={blockRef} className={slide} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: ux(16), margin: "0 auto", width: "100%", maxWidth: ux(1020), height: "100%", minHeight: 0 }}>
+        <section data-step-block={id} data-active="true" ref={blockRef} className={slide} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: isDone ? "flex-end" : "center", gap: ux(16), margin: "0 auto", width: "100%", maxWidth: ux(1020), height: "100%", minHeight: 0 }}>
           <div style={{ flex: `1 1 ${ux(isWelcome ? 300 : 250)}`, minHeight: 0, maxHeight: ux(isWelcome ? 330 : 270), display: "flex", justifyContent: "center", alignItems: "center", width: "100%" }}>
             <AnaPopFigure pose={pose} width="auto" style={{ height: "100%", maxHeight: "100%" }} />
           </div>
@@ -346,7 +346,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
           <OnboardingHeader step={state.step + 1} onBack={handleBack} onSkip={handleSkip} isMobile={isMobile} showBack minimal={mode === "done"} />
         </div>
       ) : null}
-      <Thread key={mode} className={movedOnce.current && isMobile ? "fincla-ob-page" : undefined} pages={isMobile} scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1, ...(isMobile ? null : { padding: `${ux(8)} ${ux(40)} ${ux(24)}` }) }}>
+      <Thread key={mode} className={movedOnce.current && isMobile ? "fincla-ob-page" : undefined} pages={isMobile} scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1, ...(isMobile ? null : { padding: `${ux(8)} ${ux(40)} ${stepId === "done" ? 0 : ux(24)}` }) }}>
         <style>{PAGE_IN_CSS}</style>
         {shown.map(renderBlock)}
       </Thread>

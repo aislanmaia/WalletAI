@@ -20,10 +20,25 @@ const SEARCH_PLACEHOLDER = "Buscar cidade ou país";
 const DESKTOP_HEIGHT = 680; // tokens-ok: altura da janela do seletor (SPEC §2.2, valor sem token)
 const FOCUS_RING = `2px solid ${T.blue}`;
 
-function SupportText({ context }) {
+const TITLE_STYLE = { ...TYPE.sheetTitle, fontWeight: TYPE.drawerTitle.fontWeight, margin: 0, color: T.ink }; // 17/700 (SPEC §2.2)
+
+/** Cabeçalho do seletor: título à esquerda, ✕ 44×44 à direita, linha embaixo (SPEC §2.2). */
+function PickerHeader({ onClose, padding, style }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding, borderBottom: `1px solid ${T.border}`, marginBottom: SPACE[14], ...style }}>
+      <h2 data-spec="2.2.2" style={TITLE_STYLE}>{TITLE}</h2>
+      <button type="button" data-spec="2.2.3" aria-label="Fechar" onClick={() => onClose?.()}
+        style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, border: "none", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: RADIUS.control }}>
+        <X size={20} strokeWidth={1.8} color={T.inkMid} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function SupportText({ context, inset }) {
   const parts = SUPPORT_TEXT[context] ?? SUPPORT_TEXT.organization;
   return (
-    <p data-spec="2.2.4" style={{ ...TYPE.rowTextSheet, color: T.inkMid, margin: 0, padding: `0 ${SPACE[20]}px` }}>
+    <p data-spec="2.2.4" style={{ ...TYPE.rowTextSheet, color: T.inkMid, margin: 0, padding: `0 ${inset}px` }}>
       {parts.map((part, index) => (part.bold
         ? <b key={index} style={{ color: T.ink, fontWeight: TYPE.drawerTitle.fontWeight }}>{part.text}</b>
         : <span key={index}>{part.text}</span>))}
@@ -63,7 +78,8 @@ function Option({ zone, selected, hour, tabbable, optionRef, onPick, onArrow }) 
 }
 
 /** O corpo do seletor (apoio, busca e lista). Fora do componente pai: um componente aninhado perderia o foco a cada tecla. */
-function PickerContent({ value, context, onSelect, deviceZone, searchRef, startRef, isMobile }) {
+// `inset`: margem lateral do corpo (20 no computador; 0 no celular, onde a folha já recua 20).
+function PickerContent({ value, context, onSelect, deviceZone, searchRef, startRef, inset }) {
   const [query, setQuery] = useState("");
   const now = useMinuteClock();
   const listId = useId();
@@ -85,14 +101,14 @@ function PickerContent({ value, context, onSelect, deviceZone, searchRef, startR
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12], minHeight: 0, flex: 1 }}>
-      <div ref={startRef} tabIndex={-1} style={{ outline: "none" }}><SupportText context={context} /></div>
-      <label style={{ display: "flex", alignItems: "center", gap: SPACE[8], margin: `0 ${SPACE[20]}px`, height: CONTROL_H.xl, boxSizing: "border-box", padding: `0 ${SPACE[14]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, background: T.surface }}>
+      <div ref={startRef} tabIndex={-1} style={{ outline: "none" }}><SupportText context={context} inset={inset} /></div>
+      <label style={{ display: "flex", alignItems: "center", gap: SPACE[8], margin: `0 ${inset}px`, height: CONTROL_H.xl, boxSizing: "border-box", padding: `0 ${SPACE[14]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, background: T.surface }}>
         <Search size={18} color={T.inkGhost} aria-hidden="true" />
         <input ref={searchRef} data-spec="2.2.5" type="text" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={SEARCH_PLACEHOLDER} aria-label={SEARCH_PLACEHOLDER}
           autoComplete="off" autoCorrect="off" spellCheck={false}
           style={{ ...TYPE.inputMobile, flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: T.ink, padding: 0 }} />
       </label>
-      <div className="fincla-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: `0 ${SPACE[20]}px ${SPACE[16]}px` }}>
+      <div className="fincla-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: `0 ${inset}px ${SPACE[16]}px` }}>
         {groups.length === 0 ? (
           <div data-spec="2.2.9" role="status" style={{ padding: `${SPACE[24]}px ${SPACE[20]}px`, textAlign: "center" }}>
             <div style={{ ...TYPE.rowText, color: T.ink }}>{`Nenhum fuso encontrado para "${query.trim()}".`}</div>
@@ -130,13 +146,7 @@ function DesktopDialog({ onClose, children }) {
       <div ref={ref} role="dialog" aria-modal="true" aria-label={TITLE} tabIndex={-1} onClick={(event) => event.stopPropagation()}
         style={{ background: T.surface, border: `1px solid ${T.border}`, boxShadow: T.drawer, borderRadius: RADIUS.modal, width: SIZE.dialogWide, maxWidth: "100%", height: DESKTOP_HEIGHT, maxHeight: "calc(100dvh - 32px)", // tokens-ok: 32 = 2 × SPACE[16], a margem da janela
           boxSizing: "border-box", display: "flex", flexDirection: "column", overflow: "hidden", outline: "none" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: `${SPACE[12]}px ${SPACE[12]}px ${SPACE[12]}px ${SPACE[20]}px`, borderBottom: `1px solid ${T.border}`, marginBottom: SPACE[14] }}>
-          <h2 data-spec="2.2.2" style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink }}>{TITLE}</h2>
-          <button type="button" data-spec="2.2.3" aria-label="Fechar" onClick={() => onClose?.()}
-            style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, border: "none", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: RADIUS.control }}>
-            <X size={20} strokeWidth={1.8} color={T.inkMid} aria-hidden="true" />
-          </button>
-        </div>
+        <PickerHeader onClose={onClose} padding={`${SPACE[12]}px ${SPACE[12]}px ${SPACE[12]}px ${SPACE[20]}px`} />
         {children}
       </div>
     </div>,
@@ -180,11 +190,13 @@ function OpenPicker({ value, context, onSelect, onClose, isMobile, deviceZone })
     if (opener && document.contains(opener) && typeof opener.focus === "function") opener.focus();
   }, []);
 
-  const content = <PickerContent value={value} context={context} onSelect={onSelect} deviceZone={device} searchRef={searchRef} startRef={startRef} isMobile={isMobile} />;
+  const content = <PickerContent value={value} context={context} onSelect={onSelect} deviceZone={device} searchRef={searchRef} startRef={startRef} inset={isMobile ? 0 : SPACE[20]} />;
 
   if (isMobile) {
     return (
-      <BottomSheet native trapFocus title={TITLE} ariaLabel={TITLE} sheetHeight="calc(100dvh - 64px)" onClose={onClose} testIdPrefix="timezone-picker">
+      <BottomSheet native hideHeader uncapped trapFocus title={TITLE} ariaLabel={TITLE} sheetHeight="calc(100dvh - 64px)" onClose={onClose} testIdPrefix="timezone-picker">
+        {/* A folha recua 20 dos lados; o cabeçalho sangra até as bordas (pad 8 8 8 20) para a linha cruzar a largura toda. */}
+        <PickerHeader onClose={onClose} padding={`${SPACE[8]}px ${SPACE[8]}px ${SPACE[8]}px ${SPACE[20]}px`} style={{ margin: `0 -${SPACE[20]}px ${SPACE[14]}px`, flex: "none" }} />
         <div data-spec="2.2.1" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, gap: SPACE[12] }}>{content}</div>
       </BottomSheet>
     );

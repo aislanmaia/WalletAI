@@ -126,7 +126,7 @@ function AdjustBalanceContent({
   const hasDesired = desired.trim() !== "" && !desiredInvalid;
   // Sem exigir delta != 0: reafirmar o saldo que a tela já mostra é a forma natural
   // de fixar uma âncora numa data, e o backend passou a aceitar isso.
-  const canSave = hasDesired && reason.trim() !== "" && includesSameDay !== null && !isSaving;
+  const canSave = hasDesired && reason.trim() !== "" && date <= today && includesSameDay !== null && !isSaving;
 
   function handleSubmit() {
     if (!canSave) return;
