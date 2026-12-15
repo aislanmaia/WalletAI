@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 // Conciliar extrato, "Confirmar lançamentos encontrados" (fincla-api#510), no nível da página.
 // Alimentada pela fixture canônica do backend (`suggested_draft`): a padaria vem sugerida e
-// ainda falta confirmar; o aluguel já foi confirmado. A gravação é garantida pelos testes de
+// ainda falta confirmar; o pagamento extra do empréstimo já foi confirmado. A gravação é garantida pelos testes de
 // API; aqui conferimos o que a pessoa vê, o que a tela manda e que nada some sem desfazer.
 import React from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -27,7 +27,7 @@ const IMPORT = contract.suggested_draft.id;
 const BASE = `*/v1/accounts/${ACCOUNT}/statement-imports`;
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const PADARIA = contract.suggested_draft.entries[0].id;
-const ALUGUEL = contract.suggested_draft.entries[3].id;
+const LOAN_PAYMENT = contract.suggested_draft.entries[3].id;
 
 const calls = [];
 let draft = clone(contract.suggested_draft);
@@ -135,10 +135,10 @@ describe("o passo Confirmar lançamentos encontrados", () => {
       "Ao concluir a conciliação: Padaria do bairro fica paga em 02/10/2026 (data do banco).",
     );
 
-    // O aluguel já confirmado fica minimizado numa linha que continua visível.
+    // O pagamento do empréstimo já confirmado fica minimizado numa linha que continua visível.
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toHaveTextContent("PIX TRANSF ALUGUEL 08 10");
-    expect(rows()[0]).toHaveTextContent("Sim, é Aluguel");
+    expect(rows()[0]).toHaveTextContent("PAGTO CONTRATO BANCO B");
+    expect(rows()[0]).toHaveTextContent("Sim, é Pagamento extra · Empréstimo Banco B");
     expect(railStatus("Confirmar lançamentos encontrados")).toBe("1 sugestão para confirmar");
   });
 
@@ -265,19 +265,19 @@ describe("o passo Confirmar lançamentos encontrados", () => {
     expect(calls).toContainEqual({ confirm: { entry_ids: [PADARIA], confirmed: false } });
     expect(screen.queryByText("1 lançamento confirmado")).not.toBeInTheDocument();
     // O que já estava confirmado antes do lote não é desfeito por ele.
-    expect(draft.entries.find((e) => e.id === ALUGUEL).confirmed).toBe(true);
+    expect(draft.entries.find((e) => e.id === LOAN_PAYMENT).confirmed).toBe(true);
   });
 
   it("com várias sugestões pendentes, Confirmar os N de uma vez confirma todas e a barra conta no plural (BUG-02)", async () => {
     const user = userEvent.setup();
-    draft.entries.find((e) => e.id === ALUGUEL).confirmed = false;
+    draft.entries.find((e) => e.id === LOAN_PAYMENT).confirmed = false;
     await openDraft();
 
     expect(screen.queryByRole("button", { name: "Confirmar este lançamento" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Confirmar os 2 de uma vez" }));
 
     await waitFor(() => expect(screen.getByText("2 lançamentos confirmados")).toBeInTheDocument());
-    expect(calls).toContainEqual({ confirm: { entry_ids: [PADARIA, ALUGUEL], confirmed: true } });
+    expect(calls).toContainEqual({ confirm: { entry_ids: [PADARIA, LOAN_PAYMENT], confirmed: true } });
     expect(screen.getByText("Todos conferidos")).toBeInTheDocument();
   });
 
@@ -305,8 +305,8 @@ describe("o passo Confirmar lançamentos encontrados", () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
     const row = rows().find((r) => r.textContent.includes("PIX QRS PADARIA 02 10"));
     expect(row.style.background).toContain("repeating-linear-gradient");
-    // A linha do aluguel (par confirmado) não tem o fundo do "Não registrar".
-    expect(rows().find((r) => r.textContent.includes("ALUGUEL")).style.background).not.toContain("repeating-linear-gradient");
+    // A linha do pagamento do empréstimo (par confirmado) não tem o fundo do "Não registrar".
+    expect(rows().find((r) => r.textContent.includes("BANCO B")).style.background).not.toContain("repeating-linear-gradient");
 
     await user.click(within(row).getByRole("button", { name: /Alterar/ }));
     // O lado do Fincla não some: a sugestão continua à vista, listrada, com "Fica de fora".
@@ -327,10 +327,10 @@ describe("o passo Confirmar lançamentos encontrados", () => {
     const row = rows().find((r) => r.textContent.includes("PIX QRS PADARIA 02 10"));
     await waitFor(() => expect(within(row).getByRole("button", { name: /Alterar/ })).toHaveFocus());
 
-    await user.click(within(rows().find((r) => r.textContent.includes("ALUGUEL"))).getByRole("button", { name: /Alterar/ }));
-    await user.click(within(screen.getByRole("article", { name: /ALUGUEL/ })).getByRole("button", { name: "Minimizar" }));
-    const aluguel = rows().find((r) => r.textContent.includes("ALUGUEL"));
-    await waitFor(() => expect(within(aluguel).getByRole("button", { name: /Alterar/ })).toHaveFocus());
+    await user.click(within(rows().find((r) => r.textContent.includes("BANCO B"))).getByRole("button", { name: /Alterar/ }));
+    await user.click(within(screen.getByRole("article", { name: /BANCO B/ })).getByRole("button", { name: "Minimizar" }));
+    const loanPayment = rows().find((r) => r.textContent.includes("BANCO B"));
+    await waitFor(() => expect(within(loanPayment).getByRole("button", { name: /Alterar/ })).toHaveFocus());
   });
 
   it("Alterar reabre um par minimizado, e Minimizar o fecha de novo", async () => {
@@ -339,15 +339,18 @@ describe("o passo Confirmar lançamentos encontrados", () => {
 
     await user.click(within(rows()[0]).getByRole("button", { name: /Alterar/ }));
 
-    const aluguel = screen.getByRole("article", { name: /PIX TRANSF ALUGUEL 08 10/ });
-    expect(within(aluguel).getByText("Sim, já está no Fincla")).toBeInTheDocument();
-    expect(within(aluguel).getByTestId("fincla-side")).toHaveTextContent("Paga em 08/10/2026");
+    const loanPayment = screen.getByRole("article", { name: /PAGTO CONTRATO BANCO B/ });
+    // The example pairs this line with a debt installment payment (K7), not a transaction.
+    const finclaSide = within(loanPayment).getByTestId("fincla-side");
+    expect(finclaSide).toHaveTextContent("Já registrado pela dívida Empréstimo Banco B");
+    expect(finclaSide).toHaveTextContent("Pagamento extra · Empréstimo Banco B");
+    expect(within(loanPayment).getByTestId("pair-outcome")).toHaveTextContent("fica paga em 08/10/2026");
     // Só um cartão aberto por vez (fincla-api#517): a padaria, que estava aberta, vira linha.
     expect(screen.getAllByTestId("pair-card")).toHaveLength(1);
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toHaveTextContent("PIX QRS PADARIA 02 10");
 
-    await user.click(within(aluguel).getByRole("button", { name: "Minimizar" }));
+    await user.click(within(loanPayment).getByRole("button", { name: "Minimizar" }));
 
     expect(rows()).toHaveLength(2);
     expect(screen.queryAllByTestId("pair-card")).toHaveLength(0);
@@ -505,13 +508,13 @@ describe("Confirmar ao lado das respostas (fincla-api#507)", () => {
     await openDraft();
 
     await user.click(within(rows()[0]).getByRole("button", { name: /Alterar/ }));
-    const aluguel = screen.getByRole("article", { name: /ALUGUEL/ });
-    expect(within(aluguel).queryByRole("button", { name: "Confirmar sugestão" })).toBeNull();
-    expect(within(aluguel).queryByRole("button", { name: "Confirmar" })).toBeNull();
+    const loanPayment = screen.getByRole("article", { name: /BANCO B/ });
+    expect(within(loanPayment).queryByRole("button", { name: "Confirmar sugestão" })).toBeNull();
+    expect(within(loanPayment).queryByRole("button", { name: "Confirmar" })).toBeNull();
 
-    await user.click(within(aluguel).getByRole("button", { name: "Sim, é esta" }));
+    await user.click(within(loanPayment).getByRole("button", { name: "Sim, é esta" }));
 
-    await waitFor(() => expect(screen.queryByRole("article", { name: /ALUGUEL/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("article", { name: /BANCO B/ })).toBeNull());
     expect(calls.filter((c) => c.patch)).toEqual([]);
   });
 });

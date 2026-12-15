@@ -10,9 +10,16 @@ import { describe, expect, it } from "vitest";
 const read = (path) => readFileSync(resolve(__dirname, path), "utf8");
 const imports = (source) => [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1]);
 
+/**
+ * Exceção deliberada (PR #409): o `SideDrawer` desenha a faixa "Alterando a conta de {cliente}" (`ClientAccountStrip`) nas
+ * gavetas que gravam, na visão do consultor. É um componente de apresentação sem dependência de tela, então não carrega nenhuma
+ * feature de tela (Transações, cartão) junto.
+ */
+const ALLOWED_SIDEDRAWER_IMPORTS = ["../features/clientView/ClientAccountStrip.jsx"];
+
 describe("camadas do painel de exportação", () => {
   it("SideDrawer não importa nenhuma feature", () => {
-    expect(imports(read("../../../components/SideDrawer.jsx")).filter((path) => path.includes("features/"))).toEqual([]);
+    expect(imports(read("../../../components/SideDrawer.jsx")).filter((path) => path.includes("features/") && !ALLOWED_SIDEDRAWER_IMPORTS.includes(path))).toEqual([]);
   });
 
   it("features/export não importa outra feature", () => {

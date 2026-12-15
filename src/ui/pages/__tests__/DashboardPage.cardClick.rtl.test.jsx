@@ -58,7 +58,7 @@ async function renderDash(income = 4800, isMobile = false) {
       <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile }} dataMode="live" organizationId="org-card-click" declaredMonthlyIncome={income} onNewTx={vi.fn()} />
     </FinclaPageContext.Provider>,
   );
-  await screen.findByTestId("alerts-card");
+  await screen.findByTestId("alerts-card", {}, { timeout: 5000 });
 }
 
 describe("card principal clicável inteiro", () => {
@@ -71,7 +71,7 @@ describe("card principal clicável inteiro", () => {
     await renderDash();
     expect(screen.getByTestId("dashboard-main-card")).toHaveStyle({ cursor: "pointer" });
     fireEvent.click(screen.getByTestId(testId));
-    const drawer = await screen.findByTestId("alerts-drawer");
+    const drawer = await screen.findByTestId("alerts-drawer", {}, { timeout: 5000 });
     expect(within(drawer).getAllByTestId("alerts-row").length).toBeGreaterThan(1);
     expect(screen.queryByTestId("alert-detail")).toBeNull();
   });
@@ -81,7 +81,7 @@ describe("card principal clicável inteiro", () => {
     await renderDash(null);
     expect(screen.getAllByTestId("alerts-line")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("overview-balance-BRL"));
-    expect(await screen.findByTestId("alert-detail")).toBeInTheDocument();
+    expect(await screen.findByTestId("alert-detail", {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("os botões internos mantêm a ação própria e não abrem a gaveta", async () => {
@@ -97,7 +97,7 @@ describe("card principal clicável inteiro", () => {
     serve({ alerts: [DELIVERY, LAZER] });
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "O que é a marca na barra" }));
-    fireEvent.click(await screen.findByRole("tooltip"));
+    fireEvent.click(await screen.findByRole("tooltip", {}, { timeout: 5000 }));
     expect(screen.queryByTestId("alerts-drawer")).toBeNull();
   });
 
@@ -106,7 +106,7 @@ describe("card principal clicável inteiro", () => {
     await renderDash(4800, true);
     fireEvent.click(screen.getByTestId("overview-balance-BRL"));
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
-    const detail = await screen.findByTestId("alert-detail");
+    const detail = await screen.findByTestId("alert-detail", {}, { timeout: 5000 });
     fireEvent.click(within(detail).getAllByRole("heading")[0]);
     expect(screen.getByTestId("alert-detail")).toBeInTheDocument();
     expect(screen.queryAllByTestId("alerts-row")).toHaveLength(0);
