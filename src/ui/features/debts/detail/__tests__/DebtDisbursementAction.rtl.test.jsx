@@ -11,10 +11,12 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 const candidatesMock = vi.fn();
 const linkMock = vi.fn();
+const updateMock = vi.fn();
 vi.mock("../../../../../api/debts", async (importOriginal) => ({
   ...(await importOriginal()),
   listDisbursementCandidates: (...a) => candidatesMock(...a),
   linkTransactionToDebt: (...a) => linkMock(...a),
+  updateDebt: (...a) => updateMock(...a),
 }));
 const requestMock = vi.fn();
 vi.mock("../../../../../api/client", () => ({ default: { request: (...a) => requestMock(...a), get: vi.fn(), post: vi.fn() } }));
@@ -38,6 +40,7 @@ const open = async () => {
 beforeEach(() => {
   clearRequestMemory();
   candidatesMock.mockReset().mockResolvedValue(candidatesFx);
+  updateMock.mockReset().mockResolvedValue({ debt: debt({ disbursement_to_vendor: true }) });
   linkMock.mockReset().mockResolvedValue({ ...linkFx.link_transaction_response, debt: debt({ has_disbursement: true }) });
   requestMock.mockReset().mockResolvedValue({ data: {}, headers: {} });
 });
@@ -56,6 +59,7 @@ describe("quando a ação aparece (K7-DETAIL-DISBURSE)", () => {
     ["sem valor financiado", { original_principal: null }],
     ["sem data do contrato", { terms: { ...family.detail_calculated.terms, start_date: null } }],
     ["campo ausente (nunca assumir)", { has_disbursement: undefined }],
+    ["foi direto para o vendedor", { disbursement_to_vendor: true }],
   ])("%s: não aparece", (_n, over) => {
     const { container } = draw(debt(over));
     expect(container.querySelector('[data-spec="K7-DETAIL-DISBURSE"]')).toBeNull();
@@ -102,11 +106,11 @@ describe("a folha", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(linkMock).not.toHaveBeenCalled();
   });
-  it("sem candidatas, só a opção “Não está no Fincla ainda”", async () => {
+  it("sem candidatas, só “Foi direto para o vendedor” e “Não está no Fincla ainda”", async () => {
     candidatesMock.mockResolvedValue({ items: [], account_anchors: {} });
     draw();
     const dialog = await open();
-    await waitFor(() => expect(within(dialog).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Não está no Fincla ainda"]));
+    await waitFor(() => expect(within(dialog).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Foi direto para o vendedorcarro ou imóvel: o banco pagou a loja", "Não está no Fincla ainda"]));
   });
   it("recusa do E34 mostra o motivo e mantém a folha", async () => {
     linkMock.mockRejectedValue(refusal("disbursement_exists"));
@@ -121,5 +125,44 @@ describe("a folha", () => {
     const dialog = await open();
     await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(candidatesFx.items[0].description) }));
     await waitFor(() => expect(linkMock).toHaveBeenCalled());
+  });
+});
+
+describe("“Foi direto para o vendedor”", () => {
+  const VENDOR = "Foi direto para o vendedor";
+  it("a opção fica depois das candidatas e antes de “Não está no Fincla ainda”, com a dica", async () => {
+    draw();
+    const dialog = await open();
+    await within(dialog).findByRole("radio", { name: new RegExp(candidatesFx.items[0].description) });
+    const names = within(dialog).getAllByRole("radio").map((r) => r.textContent);
+    expect(names.at(-2)).toContain(VENDOR);
+    expect(names.at(-1)).toBe("Não está no Fincla ainda");
+    expect(within(dialog).getByText("carro ou imóvel: o banco pagou a loja")).toBeTruthy();
+  });
+  it("escolher manda o PATCH {disbursement_to_vendor: true}, fecha a folha e avisa", async () => {
+    draw();
+    const dialog = await open();
+    await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+    expect(updateMock.mock.calls[0].slice(0, 3)).toEqual(["org-1", family.detail_calculated.id, { disbursement_to_vendor: true }]);
+    expect(await screen.findByText("Anotado: o dinheiro foi direto para o vendedor.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(linkMock).not.toHaveBeenCalled();
+  });
+  it("Desfazer manda o PATCH {disbursement_to_vendor: false}", async () => {
+    draw();
+    const dialog = await open();
+    await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
+    await userEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(2));
+    expect(updateMock.mock.calls[1].slice(0, 3)).toEqual(["org-1", family.detail_calculated.id, { disbursement_to_vendor: false }]);
+  });
+  it("recusa disbursement_exists: texto da SPEC e a folha continua", async () => {
+    updateMock.mockRejectedValue(Object.assign(new Error("422"), { response: { status: 422, data: { detail: { error: "DEBT_FIELD_INVALID", params: { field: "disbursement_to_vendor", reason: "disbursement_exists" } } } } }));
+    draw();
+    const dialog = await open();
+    await userEvent.click(await within(dialog).findByRole("radio", { name: new RegExp(VENDOR) }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Essa dívida já tem o dinheiro do empréstimo registrado.");
+    expect(screen.queryByRole("dialog")).not.toBeNull();
   });
 });

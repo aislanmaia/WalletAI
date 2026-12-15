@@ -138,6 +138,8 @@ export interface DebtListItem {
   family: DebtFamily;
   currency: string;
   status: DebtStatus;
+  /** K10: o dinheiro foi direto para o vendedor (escolha lembrada). Falso quando há dinheiro registrado. */
+  disbursement_to_vendor?: boolean;
   calculation_mode: CalculationMode;
   entry_mode: EntryMode;
   amortization: Amortization;
@@ -492,6 +494,8 @@ export interface DebtCreateBody {
   adopt_series_id?: string | null;
   /** Dinheiro do empréstimo: lançado agora (`account_id`, `amount`, `occurred_on`) ou já lançado (`transaction_id`, K4: sem conta, data nem valor). */
   disbursement?: { account_id: string; amount: string; occurred_on: string } | { transaction_id: number } | null;
+  /** K10: “foi direto para o vendedor”; sem `disbursement`. */
+  disbursement_to_vendor?: boolean;
 }
 
 export type PaymentKind = 'account' | 'payroll';
@@ -523,6 +527,8 @@ export interface DisbursementCandidatesResponse {
   items: DisbursementCandidate[];
   /** Data da âncora de saldo de cada conta que tem uma; conta sem âncora não aparece. */
   account_anchors: Record<string, string>;
+  /** K10: por conta, o saldo informado já inclui o dia da âncora. Ausente numa API antiga. */
+  account_anchors_include_same_day?: Record<string, boolean>;
 }
 
 export interface DisbursementCandidatesQuery {
@@ -610,6 +616,8 @@ export interface DebtUpdateBody {
   settlement_mode?: SettlementMode;
   category_tag_id?: string | null;
   notes?: string | null;
+  /** K10: lembrar (ou desfazer) “o dinheiro foi direto para o vendedor”. */
+  disbursement_to_vendor?: boolean;
 }
 
 // ---------------------------------------------------------------- E6 cronograma

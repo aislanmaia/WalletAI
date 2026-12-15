@@ -216,7 +216,9 @@ const ERRORS = {
       ? { text: "Há um pagamento registrado depois dessa data. Escolha uma data igual ou posterior a ele." }
       : p.field === "balance_as_of" && p.reason === "too_old"
         ? { text: "Use um saldo dos últimos 2 anos" }
-        : null,
+        : p.field === "disbursement_to_vendor" && p.reason === "disbursement_exists"
+          ? { text: "Essa dívida já tem o dinheiro do empréstimo registrado." }
+          : null,
   // Inline, nunca a página de “não encontrada” (que é só da dívida): a tela continua onde está.
   DEBT_INSTALLMENT_NOT_FOUND: () => ({ text: "Essa parcela não existe mais." }),
   DEBT_PAYMENT_NOT_FOUND: () => ({ text: "Esse pagamento já foi desfeito ou não existe mais." }),

@@ -496,6 +496,9 @@ export function completeCreateBody(state, today) {
     body.disbursement = { transaction_id: state.disbTransactionId };
   } else if (needsDisbursement(state, today) && state.disbursed === "yes") {
     body.disbursement = { account_id: state.disbAccountId, amount: moneyWire(readMoney(state.disbAmountText, currency).value, currency), occurred_on: state.disbDate };
+  } else if (needsDisbursement(state, today) && state.disbursed === "no") {
+    // “Foi direto para o vendedor”: o BE guarda a escolha; sem `disbursement`.
+    body.disbursement_to_vendor = true;
   }
   return body;
 }
