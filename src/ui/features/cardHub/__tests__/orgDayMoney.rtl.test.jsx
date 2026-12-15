@@ -27,6 +27,13 @@ import futuros from "../../../../api/__fixtures__/card_future_commitments.exampl
 import { CardHomePage } from "../../cardHome/CardHomePage.jsx";
 import { RecorrenciasPage } from "../../../pages/RecorrenciasPage.jsx";
 
+// jsdom has no ResizeObserver; the card home charts (recharts ResponsiveContainer) need one after the assertions.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 const T_DEC = new Date("2026-12-10T01:00:00Z");
 const ORG = "org-1";
 const org = (today) => ({ id: ORG, name: "Casa", timezone: "America/Sao_Paulo", timezone_confirmed: true, today });

@@ -1,0 +1,67 @@
+{
+  "me": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "email": "bruno@example.com",
+    "role": "owner",
+    "first_name": "Bruno",
+    "last_name": "Lima",
+    "avatar_url": null,
+    "phone": null,
+    "onboarding_completed": true,
+    "onboarding_motives": null,
+    "timezone": "Asia/Tokyo",
+    "created_at": "2026-12-01T10:00:00",
+    "is_consultant": false
+  },
+  "me_without_timezone": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "email": "bruno@example.com",
+    "role": "owner",
+    "first_name": "Bruno",
+    "last_name": "Lima",
+    "avatar_url": null,
+    "phone": null,
+    "onboarding_completed": true,
+    "onboarding_motives": null,
+    "timezone": null,
+    "created_at": "2026-12-01T10:00:00",
+    "is_consultant": false
+  },
+  "patch_request_with_id": {"timezone": "Asia/Tokyo"},
+  "patch_response_with_id": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "email": "bruno@example.com",
+    "role": "owner",
+    "first_name": "Bruno",
+    "last_name": "Lima",
+    "avatar_url": null,
+    "phone": null,
+    "onboarding_completed": true,
+    "onboarding_motives": null,
+    "timezone": "Asia/Tokyo"
+  },
+  "patch_request_clearing": {"timezone": null},
+  "patch_response_cleared": {
+    "id": "123e4567-e89b-12d3-a456-426614174000",
+    "email": "bruno@example.com",
+    "role": "owner",
+    "first_name": "Bruno",
+    "last_name": "Lima",
+    "avatar_url": null,
+    "phone": null,
+    "onboarding_completed": true,
+    "onboarding_motives": null,
+    "timezone": null
+  },
+  "patch_request_invalid": {"timezone": "-03:00"},
+  "error_422_invalid_timezone": {
+    "detail": [
+      {
+        "type": "value_error",
+        "loc": ["body", "timezone"],
+        "msg": "Value error, timezone must be an IANA name such as America/Sao_Paulo (no offsets or abbreviations)",
+        "input": "-03:00"
+      }
+    ]
+  }
+}

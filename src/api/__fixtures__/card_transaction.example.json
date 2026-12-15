@@ -43,6 +43,7 @@
   "account_id": null,
   "status": "confirmed",
   "paid_at": null,
+  "paid_on": null,
   "installment_info": [
     {
       "installment_number": 1,
