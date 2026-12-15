@@ -22,6 +22,8 @@ import { NotesDialog } from "../../cardHub/NotesDialog.jsx";
 import { EditCardDialog } from "../../cardHub/EditCardDialog.jsx";
 import { CreateCardDialog } from "../../cardHub/CreateCardDialog.jsx";
 import { PayControls } from "../../invoiceDashboard/PayControls.jsx";
+import { ActionShell } from "../../debts/actions/actionsCommon.jsx";
+import { CreateShell } from "../../debts/create/CreateShell.jsx";
 import { viewedClientStore } from "../viewedClientStore.js";
 import { WRITERS as CARD_ACTIONS_WRITERS } from "./writeSurfaces/cardActions.js";
 import { WRITERS as CARD_ARCHIVE_WRITERS } from "./writeSurfaces/cardArchive.js";
@@ -29,6 +31,8 @@ import { WRITERS as CARD_COMMITMENTS_WRITERS } from "./writeSurfaces/cardCommitm
 import { WRITERS as CARD_DETAIL_WRITERS } from "./writeSurfaces/cardDetail.js";
 import { WRITERS as CARD_HOME_WRITERS } from "./writeSurfaces/cardHome.js";
 import { WRITERS as CARD_TRANSACTIONS_WRITERS } from "./writeSurfaces/cardTransactions.js";
+import { WRITERS as DEBTS_WRITERS } from "./writeSurfaces/debts.js";
+import { WRITERS as PERSONAL_SETTINGS_WRITERS } from "./writeSurfaces/personalSettings.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -334,6 +338,11 @@ const COMPONENTS = [
   { id: "card-edit", text: CHANGE, files: ["features/cardHub/EditCardDialog.jsx", "features/cardHub/HubDialog.jsx"], node: () => <EditCardDialog card={CARD} organizationId={CAMILA} isMobile={false} onSave={noop} onCancelScheduled={noop} onClose={noop} /> },
   { id: "invoice-pay-controls", text: CHANGE, files: ["features/invoiceDashboard/PayControls.jsx"], node: () => <PayControls status="open" paidDate={null} mutation={MUTATION} onMarkPaid={noop} onUnmarkPaid={noop} now={new Date("2026-12-01T12:00:00")} /> },
   { id: "invoice-unmark-paid", text: CHANGE, files: ["features/invoiceDashboard/PayControls.jsx"], node: () => <PayControls status="paid" paidDate="2026-12-01" mutation={MUTATION} onMarkPaid={noop} onUnmarkPaid={noop} now={new Date("2026-12-01T12:00:00")} /> },
+  // Every debt action window (pay, settle, prepay, archive, delete, link...) is an `ActionShell` -> `ActionDialogShell`.
+  { id: "debt-action-desktop", text: CHANGE, files: ["features/debts/actions/actionsCommon.jsx", "features/cardDetail/actions/PaidEffectDialog.jsx"], node: () => <ActionShell title="Pagamento extra" isMobile={false} onClose={noop}><div /></ActionShell> },
+  { id: "debt-action-mobile", text: CHANGE, files: ["features/debts/actions/actionsCommon.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <ActionShell title="Pagamento extra" isMobile onClose={noop}><div /></ActionShell> },
+  // The create flows are a window on the desktop (strip). On the phone they are a page under the client band, so there is no strip to draw.
+  { id: "debt-create-desktop", text: CHANGE, files: ["features/debts/create/CreateShell.jsx"], node: () => <CreateShell isMobile={false} flowLabel="Cadastro" step={1} total={3} question="Qual o nome?" onBack={noop} onClose={noop} primary={{ label: "Continuar", onClick: noop }}><div /></CreateShell> },
 ];
 
 describe("R11 — each write surface shows whose account it changes, and saves into it", () => {
@@ -441,6 +450,9 @@ const WRITERS = {
   ...CARD_TRANSACTIONS_WRITERS,
   ...CARD_COMMITMENTS_WRITERS,
   ...CARD_ARCHIVE_WRITERS,
+  // Debts and the personal/session screens also keep their rows in their own file.
+  ...DEBTS_WRITERS,
+  ...PERSONAL_SETTINGS_WRITERS,
 };
 
 /** `.jsx` source without comments. */
