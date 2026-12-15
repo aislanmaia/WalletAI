@@ -42,7 +42,7 @@ export function remainingLabel(kind, onDate, schedule) {
 }
 
 /** Frase do resultado (D37/D44/D45/D46). `null` se não há comparação. */
-export function resultSentences({ kind, objective, comparison, other, body, debt, readOnly = false }) {
+export function resultSentences({ kind, objective, comparison, other, body, debt, thirdPerson = false }) {
   if (!comparison) return null;
   const cur = debt.currency;
   const d = comparison.delta;
@@ -65,16 +65,16 @@ export function resultSentences({ kind, objective, comparison, other, body, debt
       head: `Para quitar tudo em ${formatFull(body.settle_on)}`,
       value: fmtEstimate(comparison.settlement_amount, { currency: cur }),
       sub: `nesse dia, depois de pagar a ${ordinal(last)}. O valor oficial vem do banco.`,
-      until: `Até lá, ${readOnly ? "ainda restam" : "você ainda paga"} ${comparison.alternative.remaining_payments} parcelas de ${fmtMoney(d.new_installment, cur)} (${ordinal(debt.next_installment?.number ?? 1)} a ${ordinal(last)})`,
+      until: `Até lá, ${thirdPerson ? "ainda restam" : "você ainda paga"} ${comparison.alternative.remaining_payments} parcelas de ${fmtMoney(d.new_installment, cur)} (${ordinal(debt.next_installment?.number ?? 1)} a ${ordinal(last)})`,
       forgone: `Juros que deixa de pagar ${fmtEstimate(d.interest_saved, { currency: cur })}`,
     };
   }
   if (zero) return { head: "Com esse extra, os juros não mudam.", sub: null };
   if (objective === "reduce_payment") {
-    return { head: `${readOnly ? "Economia de" : "Você economiza"} ${saved} em juros e a parcela cai para ${fmtMoney(d.new_installment, cur)}`, sub: d.months_saved === 0 ? `termina no mesmo mês, ${fmtMonthYear(comparison.alternative.payoff_date)}` : `termina em ${fmtMonthYear(comparison.alternative.payoff_date)}` };
+    return { head: `${thirdPerson ? "Economia de" : "Você economiza"} ${saved} em juros e a parcela cai para ${fmtMoney(d.new_installment, cur)}`, sub: d.months_saved === 0 ? `termina no mesmo mês, ${fmtMonthYear(comparison.alternative.payoff_date)}` : `termina em ${fmtMonthYear(comparison.alternative.payoff_date)}` };
   }
   const months = d.months_saved;
-  const head = `${readOnly ? "Economia de" : "Você economiza"} ${saved} em juros e termina ${months} ${months === 1 ? "mês" : "meses"} antes`;
+  const head = `${thirdPerson ? "Economia de" : "Você economiza"} ${saved} em juros e termina ${months} ${months === 1 ? "mês" : "meses"} antes`;
   const one = body?.extra_payments?.find((e) => e.type === "one_off");
   const sub = kind === "one_off" && one
     ? `com ${fmtMoney({ amount: one.amount, currency: cur })} a mais em ${fmtDayMonth(one.on)} · última parcela em ${fmtMonthYear(comparison.alternative.payoff_date)}, não em ${fmtMonthYear(comparison.base.payoff_date)}`

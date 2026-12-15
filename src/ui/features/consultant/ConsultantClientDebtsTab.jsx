@@ -1,17 +1,26 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
+import { newUndoKey, replayUndo, unarchiveDebt } from "../../../api/debts";
 import { Btn, Card } from "../../components/primitives.jsx";
 import { RowGroup } from "../../components/RowGroup.jsx";
 import { SegmentedBar } from "../../components/SegmentedBar.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
-import { BAR_H, CARD_PAD, PILL_PAD, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
+import { BAR_H, CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
+import { afterWrite } from "../cards/model/hooks/useUndoNotice.js";
+import { CompleteCreateFlow } from "../debts/create/CompleteCreateFlow.jsx";
+import { CompleteTermsFlow } from "../debts/create/CompleteTermsFlow.jsx";
+import { QuickCreateFlow } from "../debts/create/QuickCreateFlow.jsx";
 import { DebtDetailScreen } from "../debts/detail/DebtDetailScreen.jsx";
 import { DEBT_FAMILY_COLOR, familyLabel } from "../debts/model/debtFamilies.js";
 import { ABSENT, amortizationLabel, fmtDate, fmtDayMonth, fmtMoney, fmtMonthName } from "../debts/model/debtFormat.js";
+import { errorMessage } from "../debts/model/debtMessages.js";
+import { notifyDebtChanged, useRefetchOnDebtChange } from "../debts/model/hooks/debtInvalidation.js";
 import { PendingToday } from "../cardHub/useToday.js";
 import { useConsultantClients } from "./useConsultantClients.js";
 import { useDebts } from "../debts/model/hooks/useDebts.js";
+import { CreateMenuButton, MobileCreateMenuButton } from "../debts/list/CreateMenu.jsx";
+import { clearDebtNotice, showDebtNotice } from "../debts/shared/debtNotice.jsx";
 import { DebtPaidSplitCard } from "../debts/paidSplit/DebtPaidSplitCard.jsx";
 import { ClosedDebtsPanel } from "../debts/list/ClosedDebtsPanel.jsx";
 import { CardOverdueWarnings } from "../debts/list/CardOverdueWarnings.jsx";
@@ -21,7 +30,6 @@ import {
 } from "../debts/list/listModel.js";
 import { fmtMoney0 } from "./consultantFormat";
 
-const READ_ONLY_BADGE = "Só leitura · quem edita é o cliente";
 const CARDS_ERROR_TEXT = "Não foi possível carregar os cartões. As dívidas acima estão certas.";
 
 const COLS = "minmax(0, 2.4fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 16px";
@@ -237,9 +245,11 @@ function MobileList({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onRet
 }
 
 /**
- * Aba "Dívidas" do relatório do cliente (consultor), SÓ LEITURA. Mostra os mesmos números da lista de Dívidas da cliente, sem
- * nenhuma ação, e abre o detalhe só leitura (`DebtDetailScreen readOnly`) dentro do próprio relatório. Os números não dependem
- * do período do relatório (por isso o "Visto em"). `monthlyIncome` é a renda do card "Renda mensal" do relatório.
+ * Aba "Dívidas" do relatório do cliente (consultor). Mostra os mesmos números da lista de Dívidas da cliente e ESCREVE nas dívidas
+ * dela (SPEC-consignado §6): cadastro rápido e completo, e todas as ações do detalhe (`DebtDetailScreen embedded`), sempre com o
+ * `organizationId` do cliente. Nada navega para fora do relatório: o cadastro abre por cima da aba (janela no computador, página
+ * no celular) e `goIn` traduz os caminhos do piloto (`/debts`, `/debts/{id}`, `/debts/new/complete`) em estado da aba.
+ * Os números não dependem do período do relatório (por isso o "Visto em"). `monthlyIncome` é a renda do card "Renda mensal" do relatório.
  * `period` `{start, end}` é o período do relatório: só o card "Dívidas no período" (juros × abatimento do que o cliente pagou) o usa.
  */
 export function ConsultantClientDebtsTab({ today: todayProp = null, ...props }) {
@@ -256,26 +266,84 @@ export function ConsultantClientDebtsTab({ today: todayProp = null, ...props }) 
 }
 
 function ConsultantClientDebtsContent({ organizationId, clientName = "", currency = null, monthlyIncome = null, narrow = false, today, onOpenCards, period = null }) {
-  const [openId, setOpenId] = useState(null);
-  const [drawer, setDrawer] = useState(false);
+  // O estado da aba pertence a UM cliente (`org`): numa renderização com outro `organizationId` ele já vale como vazio, sem esperar um
+  // efeito (senão a tela do novo cliente pediria o detalhe do cliente anterior por um instante).
+  const EMPTY_UI = { openId: null, create: null, drawer: false }; // create: null | "quick" | "complete" | { terms: debtId }
+  const [ui, setUi] = useState({ org: organizationId, ...EMPTY_UI });
+  const { openId, create, drawer } = ui.org === organizationId ? ui : EMPTY_UI;
+  const patchUi = useCallback((changes) => setUi((u) => ({ ...(u.org === organizationId ? u : EMPTY_UI), org: organizationId, ...changes })), [organizationId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setOpenId = useCallback((openId) => patchUi({ openId }), [patchUi]);
+  const setCreate = useCallback((create) => patchUi({ create }), [patchUi]);
+  const setDrawer = useCallback((drawer) => patchUi({ drawer }), [patchUi]);
+  const orgNow = useRef(organizationId);
+  orgNow.current = organizationId;
   const list = useDebts({ organizationId });
   const data = list.status === "ready" ? list.data : null;
   const closedCount = (data?.closed_counts?.settled ?? 0) + (data?.closed_counts?.archived ?? 0);
   const closed = useDebts({ organizationId, status: "closed", enabled: closedCount > 0 });
+  useRefetchOnDebtChange({ organizationId, reload: list.reload });
+  useRefetchOnDebtChange({ organizationId, reload: closed.reload, enabled: closedCount > 0 });
+
+  // Outro cliente no relatório: o aviso com Desfazer do anterior sai (o Desfazer dele é da organização antiga).
+  const seenOrg = useRef(organizationId);
+  useEffect(() => {
+    if (seenOrg.current !== organizationId) clearDebtNotice();
+    seenOrg.current = organizationId;
+  }, [organizationId]);
+
+  // Os caminhos que o piloto abriria por rota viram estado da aba (a consultora nunca sai do relatório).
+  const goIn = useCallback((to, search) => {
+    // Resposta atrasada de uma gravação de OUTRO cliente (o relatório já trocou): não abre o id dele aqui, e o aviso dele sai.
+    if (orgNow.current !== organizationId) { clearDebtNotice(); return; }
+    if (to === "/debts/new/complete") { setCreate(search?.debt ? { terms: String(search.debt) } : "complete"); return; }
+    if (to === "/debts/new/quick") { setCreate("quick"); return; }
+    const detail = /^\/debts\/([^/?]+)$/.exec(String(to));
+    if (detail) { setCreate(null); setOpenId(detail[1]); notifyDebtChanged(organizationId); return; }
+    if (to === "/debts") { setCreate(null); setOpenId(null); notifyDebtChanged(organizationId); }
+  }, [organizationId, setCreate, setOpenId]);
+
+  const unarchive = async (item) => {
+    try {
+      const out = await unarchiveDebt(organizationId, item.id);
+      afterWrite(organizationId, [list.reload, closed.reload]);
+      notifyDebtChanged(organizationId, item.id);
+      const undoKey = newUndoKey();
+      showDebtNotice({
+        id: `unarchive:${item.id}`, text: `${item.name} voltou para a lista.`, isMobile: narrow, organizationId, debtId: item.id,
+        undo: out?.undo ? { run: async () => { await replayUndo(organizationId, out.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, [list.reload, closed.reload]); } } : null,
+      });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: errorMessage(error).text };
+    }
+  };
+
+  const flowProps = { organizationId, isMobile: narrow, navigate: goIn, today };
+  let flow = null;
+  if (create === "quick") flow = <QuickCreateFlow {...flowProps} />;
+  else if (create === "complete") flow = <CompleteCreateFlow {...flowProps} />;
+  else if (create?.terms) flow = <CompleteTermsFlow {...flowProps} debtId={create.terms} />;
+  // Celular: o cadastro é uma página inteira no lugar da aba. Computador: janela por cima do que estiver aberto.
+  if (flow && narrow) return flow;
 
   if (openId) {
-    return <DebtDetailScreen readOnly key={openId} organizationId={organizationId} debtId={openId} isMobile={narrow} today={today} onBack={() => setOpenId(null)} backLabel="Dívidas" />;
+    return (
+      <>
+        <DebtDetailScreen embedded audience="consultant" key={`${organizationId}:${openId}`} organizationId={organizationId} debtId={openId} isMobile={narrow} today={today} onNavigate={goIn} onBack={() => { setOpenId(null); notifyDebtChanged(organizationId); }} backLabel="Dívidas" />
+        {flow}
+      </>
+    );
   }
 
-  const badge = (
-    <span data-spec="C-badge" style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, borderRadius: RADIUS.pill, padding: PILL_PAD, whiteSpace: "nowrap" }}>{READ_ONLY_BADGE}</span>
-  );
+  const createButton = data ? (narrow
+    ? <MobileCreateMenuButton onQuick={() => setCreate("quick")} onComplete={() => setCreate("complete")} />
+    : <CreateMenuButton onQuick={() => setCreate("quick")} onComplete={() => setCreate("complete")} />) : null;
   const seen = `Visto em ${fmtDate(today)} · não muda com o período`;
   const topLine = narrow ? (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[8] }}>{badge}</div>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[8] }}>{createButton}</div>
   ) : (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
-      {badge}
+      {createButton ?? <span />}
       <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{seen}</span>
     </div>
   );
@@ -286,7 +354,7 @@ function ConsultantClientDebtsContent({ organizationId, clientName = "", currenc
 
   let body;
   if (list.status === "error") {
-    body = <ListError readOnly onRetry={list.reload} />;
+    body = <ListError thirdPerson onRetry={list.reload} />;
   } else if (!data) {
     body = (
       <>
@@ -336,9 +404,10 @@ function ConsultantClientDebtsContent({ organizationId, clientName = "", currenc
       {topLine}
       {paidSplit}
       {body}
+      {flow}
       {drawer ? (
-        <ClosedDebtsPanel readOnly resource={closed} count={closedCount} isMobile={narrow}
-          onOpen={(id) => { setDrawer(false); setOpenId(id); }} onUnarchive={() => ({ ok: false })} onRetry={closed.reload} onClose={() => setDrawer(false)} />
+        <ClosedDebtsPanel resource={closed} count={closedCount} isMobile={narrow}
+          onOpen={(id) => { setDrawer(false); setOpenId(id); }} onUnarchive={unarchive} onRetry={closed.reload} onClose={() => setDrawer(false)} />
       ) : null}
     </div>
   );

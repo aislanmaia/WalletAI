@@ -1,0 +1,84 @@
+{
+  "_comment": "K7: shapes written by the frontend from the backend schemas (K4 E33/E34) for the Transactions debt-link tests. The backend publishes only a subset in docs/contracts/debt_link.example.json (options_*, link_*_response); these keys are NOT in the contract copy. Kept here so the page tests keep their roles/refusals coverage.",
+  "link_options_income": {
+    "items": [
+      {
+        "debt_id": "0d6f3b7a-9c21-4e55-8b1a-6f4e2d9c8a77",
+        "debt_name": "Empréstimo pessoal",
+        "suggested_as": "disbursement",
+        "installment_seq": null,
+        "installment_number": null,
+        "installments_total": null
+      }
+    ],
+    "reason": null
+  },
+  "link_options_expense": {
+    "items": [
+      {
+        "debt_id": "8f11dc13-f39b-41de-bd41-0b2184874514",
+        "debt_name": "Financiamento do carro",
+        "suggested_as": "installment",
+        "installment_seq": 3,
+        "installment_number": 3,
+        "installments_total": 84
+      },
+      {
+        "debt_id": "c2e0a1d4-5b6f-4a4e-9a0e-2c1d7e9b3f10",
+        "debt_name": "Cartão do banco",
+        "suggested_as": "prepayment",
+        "installment_seq": null,
+        "installment_number": null,
+        "installments_total": null
+      },
+      {
+        "debt_id": "0d6f3b7a-9c21-4e55-8b1a-6f4e2d9c8a77",
+        "debt_name": "Empréstimo pessoal",
+        "suggested_as": "settlement",
+        "installment_seq": null,
+        "installment_number": null,
+        "installments_total": null
+      }
+    ],
+    "reason": null
+  },
+  "link_options_empty_card": {
+    "items": [],
+    "reason": "card_transaction"
+  },
+  "link_options_empty_linked": {
+    "items": [],
+    "reason": "already_linked"
+  },
+  "link_transaction_response": {
+    "event_id": "b7c1e2f0-3d4a-4f6b-9e8d-1a2b3c4d5e6f",
+    "transaction_id": 101,
+    "as": "disbursement",
+    "movement_id": "5e9a4c10-7d3b-4b8e-a1f2-0c6d8e7b9a21",
+    "undo": {
+      "method": "POST",
+      "path": "/v1/debts/0d6f3b7a-9c21-4e55-8b1a-6f4e2d9c8a77/events/b7c1e2f0-3d4a-4f6b-9e8d-1a2b3c4d5e6f/reverse?organization_id=3a41e6a5-7697-47f6-b633-e6dc81628843",
+      "body": null
+    }
+  },
+  "link_transaction_installment_response": {
+    "event_id": "b7c1e2f0-3d4a-4f6b-9e8d-1a2b3c4d5e6f",
+    "transaction_id": 102,
+    "as": "installment",
+    "movement_id": null,
+    "undo": {
+      "method": "POST",
+      "path": "/v1/debts/8f11dc13-f39b-41de-bd41-0b2184874514/events/b7c1e2f0-3d4a-4f6b-9e8d-1a2b3c4d5e6f/reverse?organization_id=3a41e6a5-7697-47f6-b633-e6dc81628843",
+      "body": null
+    }
+  },
+  "errors": [
+    {
+      "status": 422,
+      "error": "DEBT_LINK_REFUSED",
+      "params": {
+        "reason": "already_linked"
+      }
+    }
+  ]
+}

@@ -81,7 +81,7 @@ export function DebtSimulateTab(props) {
   return <SimulatorBody {...props} />;
 }
 
-function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false, onAction, initial = null, readOnly = false }) {
+function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false, onAction, initial = null, readOnly = false, thirdPerson = false }) {
   const cur = debt.currency;
   const mode = detailMode(debt);
   const [inputs, setInputs] = useState({ ...EMPTY, date: today, monthlyFrom: today });
@@ -107,7 +107,7 @@ function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false
   const comparison = data?.scenarios?.[objective] ?? data?.scenarios?.reduce_term ?? null;
   const other = data?.scenarios?.[objective === "reduce_term" ? "reduce_payment" : "reduce_term"] ?? null;
   const kind = resultKind(body);
-  const sentences = comparison ? resultSentences({ kind, objective: kind === "settle" ? "reduce_term" : objective, comparison, other, body, debt, readOnly }) : null;
+  const sentences = comparison ? resultSentences({ kind, objective: kind === "settle" ? "reduce_term" : objective, comparison, other, body, debt, thirdPerson }) : null;
   const err = run.status === "error" ? { ...errorMessage(run.error?.cause, { currency: cur }), code: run.error?.code } : null;
   const timeout = err?.code === "DEBT_SIMULATION_TIMEOUT";
   const exceeds = err?.code === "PREPAYMENT_EXCEEDS_BALANCE";

@@ -19,6 +19,12 @@ const DT = { ...G, fontSize: 11, color: T.inkLight };
 const DD = { ...G, fontSize: 13, color: T.ink, margin: 0, minWidth: 0, wordBreak: "break-word" };
 const KIND_LABEL = { income: "Receita", refund: "Estorno", expense: "Despesa", transfer: "Transferência" };
 
+/** K7: o lançamento do banco foi pareado (ou sugerido) com uma movimentação de dívida, que a conciliação nunca altera. */
+export const isDebtMovementEntry = (entry) => entry?.fincla_match?.kind === "debt_movement" || Boolean(entry?.paired_debt_movement_id);
+
+/** K7: “Já registrado pela dívida {nome}”; sem o nome, “Já registrado por uma dívida”. */
+export const debtRegisteredText = (entry) => (entry?.paired_debt_name ? `Já registrado pela dívida ${entry.paired_debt_name}` : "Já registrado por uma dívida");
+
 /** O dia como a tela mostra: os 10 primeiros caracteres, sem passar por `Date`. */
 export const dayOf = (value) => String(value ?? "").slice(0, 10);
 export const paidWord = (entry) => (entry.amount < 0 ? "fica paga" : "fica recebida");
@@ -129,7 +135,8 @@ function MatchRows({ entry, match, highlight }) {
     if (match.account_name) rows.push(["Conta", <Hl key="c" on={highlight && has(match, "account")}>{match.account_name}</Hl>]);
     rows.push(["Categoria", match.category_name ?? "Sem categoria"]);
     if (match.tag_names?.length) rows.push(["Etiquetas", match.tag_names.join(", ")]);
-    rows.push(["Situação", match.paid_on ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(match.paid_on))}` : "Em aberto"]);
+    // Movimentação de dívida: a situação (paga/em aberto) é da transação, não dela; não há o que dizer.
+    if (match.kind !== "debt_movement") rows.push(["Situação", match.paid_on ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(match.paid_on))}` : "Em aberto"]);
   }
   if (compact) {
     // Compacta (fincla-api#517): data, descrição e valor numa linha; o resto na segunda.
@@ -166,9 +173,10 @@ export function FinclaMatchBox({
 }) {
   const pad = useCompact() ? { padding: "8px 10px" } : null;
   const consequencesId = useId();
+  const debtMovement = match.kind === "debt_movement";
   const label = (
-    <div style={BOX_LABEL}>
-      No Fincla <Badge>{KIND_LABEL[match.type] ?? match.type}</Badge>
+    <div data-spec={debtMovement ? "K7-STMT-DEBT" : undefined} style={BOX_LABEL}>
+      {debtMovement ? debtRegisteredText(entry) : <>No Fincla <Badge>{KIND_LABEL[match.type] ?? match.type}</Badge></>}
       {suggested ? <SuggestedBadge /> : null}
       {skipNote ? <SkipBadge /> : null}
     </div>

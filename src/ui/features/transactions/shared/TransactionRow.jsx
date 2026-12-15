@@ -180,6 +180,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
   const isReceita  = tx.type === "income" || isRefund || (isMovement && tx.val > 0);
   const debtBadge  = tx.debtBadge ?? debtBadgeLabel(tx.debtLink);
   const debtBadgeId = tx.debtId ?? tx.debtLink?.debt_id ?? null;
+  const debtBadgeSpec = isMovement ? "TX13" : tx.debtLink?.role === "payroll_offset" ? "K7-PAYROLL-BADGE" : "TX12";
   const splitLine  = isMovement && !isMobile ? settlementSplitLine(tx.movement) : null;
   /* Transferência no extrato de uma conta (#268): o sinal vem do VALOR (entrou +,
      saiu −) e a cor é neutra — nem verde de receita nem tinta de despesa, porque ela
@@ -403,7 +404,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           {/* Selo da dívida: linha própria no celular (TX12/TX13). */}
           {debtBadge && (
             <div style={{ display:"flex", paddingTop:SPACE[2], minWidth:0 }}>
-              <DebtBadge label={debtBadge} debtId={debtBadgeId} spec={isMovement ? "TX13" : "TX12"} onOpenDebt={onOpenDebt} />
+              <DebtBadge label={debtBadge} debtId={debtBadgeId} spec={debtBadgeSpec} onOpenDebt={onOpenDebt} />
             </div>
           )}
           {/* TAGS em linha própria, por vírgula, SEM chip e SEM clique.
@@ -558,7 +559,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
             {!isMovement && accountLabel ? ` · ${accountLabel}` : ""}
           </span>
           {debtBadge && (
-            <DebtBadge label={debtBadge} debtId={debtBadgeId} spec={isMovement ? "TX13" : "TX12"} onOpenDebt={onOpenDebt} />
+            <DebtBadge label={debtBadge} debtId={debtBadgeId} spec={debtBadgeSpec} onOpenDebt={onOpenDebt} />
           )}
           {hasParcela && (
             <Tip label={`${tx.parcela.atual}ª de ${tx.parcela.total} parcelas · ${readOnly ? shownValue : fmtValorDaLinha(tx.parcela.valParcela, tx.currency)}/mês`}>

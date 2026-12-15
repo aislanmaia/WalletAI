@@ -1,0 +1,521 @@
+{
+  "options_disbursement": {
+    "items": [
+      {
+        "debt_id": "<uuid>",
+        "debt_name": "Financiamento do carro",
+        "suggested_as": "disbursement",
+        "installment_seq": null,
+        "installment_number": null,
+        "installments_total": null
+      }
+    ],
+    "reason": null
+  },
+  "disbursement_candidates": {
+    "items": [
+      {
+        "id": "<transaction_id>",
+        "description": "Empréstimo",
+        "date": "2026-12-01",
+        "amount": {
+          "amount": "5000.00",
+          "currency": "BRL"
+        },
+        "account": {
+          "id": "<uuid>",
+          "name": "Conta"
+        }
+      }
+    ],
+    "account_anchors": {}
+  },
+  "link_disbursement_response": {
+    "debt": {
+      "id": "<uuid>",
+      "name": "Financiamento do carro",
+      "counterparty_name": "Banco A",
+      "product_type": "vehicle_loan",
+      "family": "vehicle",
+      "currency": "BRL",
+      "status": "active",
+      "calculation_mode": "calculated",
+      "entry_mode": "complete",
+      "amortization": "price",
+      "rate": {
+        "value": "0.0179",
+        "period": "month",
+        "basis": "effective"
+      },
+      "rate_annual": {
+        "value": "0.2373",
+        "period": "year",
+        "basis": "effective"
+      },
+      "rate_source": "contract",
+      "installment_amount": {
+        "amount": "1873.47",
+        "currency": "BRL"
+      },
+      "installments": {
+        "paid": 12,
+        "total": 48,
+        "remaining": 36
+      },
+      "next_installment": {
+        "seq": 13,
+        "number": 13,
+        "due_date": "2026-12-10",
+        "amount": {
+          "amount": "1873.47",
+          "currency": "BRL"
+        }
+      },
+      "last_due_date": "2029-11-10",
+      "remaining_total": {
+        "amount": "67477.09",
+        "currency": "BRL"
+      },
+      "remaining_total_display": {
+        "count": 36,
+        "installment": {
+          "amount": "1873.47",
+          "currency": "BRL"
+        }
+      },
+      "principal_outstanding": {
+        "amount": "49403.17",
+        "currency": "BRL"
+      },
+      "future_interest": {
+        "amount": "18073.92",
+        "currency": "BRL"
+      },
+      "overdue": null,
+      "to_confirm_count": 1,
+      "pending_application_count": 0,
+      "this_month": {
+        "seq": 13,
+        "number": 13,
+        "due_date": "2026-12-10",
+        "amount": {
+          "amount": "1873.47",
+          "currency": "BRL"
+        },
+        "status": "to_confirm"
+      },
+      "implied_rate_offer": null,
+      "payment_kind": "account",
+      "created_by": {
+        "user_id": null,
+        "name": "<name>",
+        "role": "owner"
+      },
+      "created_at": "<instant>",
+      "settled_on": null,
+      "settlement_paid": null,
+      "archived_at": null,
+      "calculation": {
+        "status": "calculated",
+        "reasons": [],
+        "warnings": [],
+        "assumptions": [
+          {
+            "code": "PROJECTION_ASSUMES_DUE_AMOUNTS_PAID",
+            "params": {
+              "amount": "1873.47"
+            }
+          }
+        ],
+        "bundle": {
+          "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+          "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+        },
+        "error_code": null
+      },
+      "original_principal": {
+        "amount": "60000.00",
+        "currency": "BRL"
+      },
+      "principal_paid_share": "0.1766",
+      "terms": {
+        "strategy": "equal_payment",
+        "principal": {
+          "amount": "60000.00",
+          "currency": "BRL"
+        },
+        "rate": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "rate_input": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "number_of_payments": 48,
+        "start_date": "2025-11-10",
+        "first_due_date": "2025-12-10",
+        "payment_amount": null,
+        "payment_source": "calculated",
+        "fees_per_installment": null,
+        "cet_annual": null,
+        "jurisdiction": "BR",
+        "parameter_sources": [
+          {
+            "path": "principal",
+            "source": "contract"
+          },
+          {
+            "path": "interest.rate",
+            "source": "contract"
+          },
+          {
+            "path": "repayment.first_due_date",
+            "source": "contract"
+          },
+          {
+            "path": "repayment.number_of_payments",
+            "source": "contract"
+          }
+        ],
+        "version": 1,
+        "since": "<instant>",
+        "recorded_at": "<instant>",
+        "payment_check": null
+      },
+      "terms_completeness": null,
+      "position": {
+        "as_of": "2026-12-11",
+        "principal_not_due": {
+          "amount": "48414.02",
+          "currency": "BRL"
+        },
+        "payoff_today": {
+          "amount": {
+            "amount": "50316.72",
+            "currency": "BRL"
+          },
+          "discount": {
+            "amount": "17160.37",
+            "currency": "BRL"
+          },
+          "on": "2026-12-11",
+          "status": "estimated",
+          "lender_quote": null
+        },
+        "latest_lender_quote": null,
+        "next_installment_split": {
+          "interest": {
+            "amount": "884.32",
+            "currency": "BRL"
+          },
+          "principal": {
+            "amount": "989.15",
+            "currency": "BRL"
+          }
+        },
+        "last_observed": null,
+        "divergence": null
+      },
+      "pending_confirmations": {
+        "installments": [
+          {
+            "seq": 13,
+            "number": 13,
+            "due_date": "2026-12-10",
+            "amount": {
+              "amount": "1873.47",
+              "currency": "BRL"
+            }
+          }
+        ],
+        "prepayment_applications": []
+      },
+      "payment_account": {
+        "id": "<uuid>",
+        "name": "Conta",
+        "currency": "BRL",
+        "is_active": true
+      },
+      "settlement_mode": "auto",
+      "category": null,
+      "adopted_series": null,
+      "settlement": null,
+      "notes": null,
+      "updated_by": null,
+      "has_disbursement": true,
+      "undo": null,
+      "revolving": null,
+      "first_period_days": 30,
+      "grace": null,
+      "rates": {
+        "contract": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "used": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "used_source": "contract"
+      }
+    },
+    "event_id": "<uuid>",
+    "transaction_id": "<transaction_id>",
+    "as": "disbursement",
+    "movement_id": "<uuid>",
+    "undo": {
+      "method": "POST",
+      "path": "/v1/debts/<uuid>/events/<uuid>/reverse?organization_id=<uuid>",
+      "body": null
+    }
+  },
+  "options_installment": {
+    "items": [
+      {
+        "debt_id": "<uuid>",
+        "debt_name": "Financiamento do carro",
+        "suggested_as": "installment",
+        "installment_seq": 13,
+        "installment_number": 13,
+        "installments_total": 48
+      }
+    ],
+    "reason": null
+  },
+  "link_installment_response": {
+    "debt": {
+      "id": "<uuid>",
+      "name": "Financiamento do carro",
+      "counterparty_name": "Banco A",
+      "product_type": "vehicle_loan",
+      "family": "vehicle",
+      "currency": "BRL",
+      "status": "active",
+      "calculation_mode": "calculated",
+      "entry_mode": "complete",
+      "amortization": "price",
+      "rate": {
+        "value": "0.0179",
+        "period": "month",
+        "basis": "effective"
+      },
+      "rate_annual": {
+        "value": "0.2373",
+        "period": "year",
+        "basis": "effective"
+      },
+      "rate_source": "contract",
+      "installment_amount": {
+        "amount": "1873.47",
+        "currency": "BRL"
+      },
+      "installments": {
+        "paid": 13,
+        "total": 48,
+        "remaining": 35
+      },
+      "next_installment": {
+        "seq": 14,
+        "number": 14,
+        "due_date": "2027-01-10",
+        "amount": {
+          "amount": "1873.47",
+          "currency": "BRL"
+        }
+      },
+      "last_due_date": "2029-11-10",
+      "remaining_total": {
+        "amount": "65571.21",
+        "currency": "BRL"
+      },
+      "remaining_total_display": {
+        "count": 35,
+        "installment": {
+          "amount": "1873.47",
+          "currency": "BRL"
+        }
+      },
+      "principal_outstanding": {
+        "amount": "48414.02",
+        "currency": "BRL"
+      },
+      "future_interest": {
+        "amount": "17157.19",
+        "currency": "BRL"
+      },
+      "overdue": null,
+      "to_confirm_count": 0,
+      "pending_application_count": 0,
+      "this_month": {
+        "seq": 13,
+        "number": 13,
+        "due_date": "2026-12-10",
+        "amount": {
+          "amount": "1873.47",
+          "currency": "BRL"
+        },
+        "status": "paid"
+      },
+      "implied_rate_offer": null,
+      "payment_kind": "account",
+      "created_by": {
+        "user_id": null,
+        "name": "<name>",
+        "role": "owner"
+      },
+      "created_at": "<instant>",
+      "settled_on": null,
+      "settlement_paid": null,
+      "archived_at": null,
+      "calculation": {
+        "status": "calculated",
+        "reasons": [],
+        "warnings": [],
+        "assumptions": [],
+        "bundle": {
+          "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+          "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+        },
+        "error_code": null
+      },
+      "original_principal": {
+        "amount": "60000.00",
+        "currency": "BRL"
+      },
+      "principal_paid_share": "0.1931",
+      "terms": {
+        "strategy": "equal_payment",
+        "principal": {
+          "amount": "60000.00",
+          "currency": "BRL"
+        },
+        "rate": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "rate_input": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "number_of_payments": 48,
+        "start_date": "2025-11-10",
+        "first_due_date": "2025-12-10",
+        "payment_amount": null,
+        "payment_source": "calculated",
+        "fees_per_installment": null,
+        "cet_annual": null,
+        "jurisdiction": "BR",
+        "parameter_sources": [
+          {
+            "path": "principal",
+            "source": "contract"
+          },
+          {
+            "path": "interest.rate",
+            "source": "contract"
+          },
+          {
+            "path": "repayment.first_due_date",
+            "source": "contract"
+          },
+          {
+            "path": "repayment.number_of_payments",
+            "source": "contract"
+          }
+        ],
+        "version": 1,
+        "since": "<instant>",
+        "recorded_at": "<instant>",
+        "payment_check": null
+      },
+      "terms_completeness": null,
+      "position": {
+        "as_of": "2026-12-11",
+        "principal_not_due": {
+          "amount": "48414.02",
+          "currency": "BRL"
+        },
+        "payoff_today": {
+          "amount": {
+            "amount": "48442.66",
+            "currency": "BRL"
+          },
+          "discount": {
+            "amount": "17128.55",
+            "currency": "BRL"
+          },
+          "on": "2026-12-11",
+          "status": "estimated",
+          "lender_quote": null
+        },
+        "latest_lender_quote": null,
+        "next_installment_split": {
+          "interest": {
+            "amount": "866.61",
+            "currency": "BRL"
+          },
+          "principal": {
+            "amount": "1006.86",
+            "currency": "BRL"
+          }
+        },
+        "last_observed": null,
+        "divergence": null
+      },
+      "pending_confirmations": {
+        "installments": [],
+        "prepayment_applications": []
+      },
+      "payment_account": {
+        "id": "<uuid>",
+        "name": "Conta",
+        "currency": "BRL",
+        "is_active": true
+      },
+      "settlement_mode": "auto",
+      "category": null,
+      "adopted_series": null,
+      "settlement": null,
+      "notes": null,
+      "updated_by": null,
+      "has_disbursement": false,
+      "undo": null,
+      "revolving": null,
+      "first_period_days": 30,
+      "grace": null,
+      "rates": {
+        "contract": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "used": {
+          "value": "0.0179",
+          "period": "month",
+          "basis": "effective"
+        },
+        "used_source": "contract"
+      }
+    },
+    "event_id": "<uuid>",
+    "transaction_id": "<transaction_id>",
+    "as": "installment",
+    "movement_id": null,
+    "undo": {
+      "method": "POST",
+      "path": "/v1/debts/<uuid>/events/<uuid>/reverse?organization_id=<uuid>",
+      "body": null
+    }
+  },
+  "options_empty": {
+    "items": [],
+    "reason": "already_linked"
+  }
+}

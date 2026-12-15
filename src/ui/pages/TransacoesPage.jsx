@@ -104,6 +104,7 @@ import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
 import { debtBadgeLabel, debtMovementsRequest, debtMovementsToRows, mergeDebtMovementRows } from "../features/transactions/debtMovementRows.js";
 import { DebtInstallmentDeleteConfirm, DebtMovementDetail, movementTitle } from "../features/transactions/DebtMovementDetail.jsx";
+import { DebtLinkAction } from "../features/transactions/DebtLinkAction.jsx";
 import { TransactionsSummaryCardMobile, useCardCollapsed } from "../features/transactions/TransactionsSummaryCardMobile.jsx";
 import { listDebtMovements } from "../../api/debtMovements";
 import { notifyDebtChanged } from "../features/debts/model/hooks/debtInvalidation.js";
@@ -250,9 +251,10 @@ const DESKTOP_FILTERS_EXPAND_MIN_HEIGHT = 820;
 
 /** Botão de 30 px da sanfona. Todos do mesmo tamanho: são ações do mesmo
  *  nível, e pesos visuais diferentes sugeririam uma hierarquia que não existe. */
-const AccButton = ({ tone = "plain", disabled = false, onClick, children }) => (
+const AccButton = ({ tone = "plain", disabled = false, onClick, children, dataSpec }) => (
   <button
     type="button"
+    data-spec={dataSpec}
     disabled={disabled}
     onClick={onClick}
     style={{ ...G, height:30, padding:"0 12px", borderRadius:8, fontSize:11.5,
@@ -443,6 +445,8 @@ const DetailPanel = ({
   onConfirmInline,
   /* Dívidas: “Ver {dívida} ›” e o selo abrem `/debts/{id}`. */
   onOpenDebt,
+  /* Dívidas (K7): “É dinheiro de um empréstimo” / “É pagamento de uma dívida” precisam da organização. */
+  organizationId = null,
 }) => {
   /* A sanfona CRESCE quando a pergunta entra — e perto do fim da lista ela
      cresce para fora da tela: a confirmação nasce escondida, com os botões
@@ -484,7 +488,7 @@ const DetailPanel = ({
   const installmentBadge = debtBadgeLabel(debtLink);
   let debtLinkField = null;
   if (installmentBadge) {
-    debtLinkField = <DebtBadge label={installmentBadge} debtId={debtLink.debt_id} onOpenDebt={onOpenDebt} />;
+    debtLinkField = <DebtBadge label={installmentBadge} debtId={debtLink.debt_id} onOpenDebt={onOpenDebt} spec={debtLink.role === "payroll_offset" ? "K7-PAYROLL-BADGE" : undefined} />;
   } else if (debtLink?.role === "movement_cost" && debtLink.debt_name && onOpenDebt && debtLink.debt_id) {
     debtLinkField = (
       <button type="button" onClick={() => onOpenDebt(debtLink.debt_id)}
@@ -708,6 +712,9 @@ const DetailPanel = ({
             ⧉ Duplicar
           </AccButton>
         )}
+        {/* Dívidas (K7): só aparece com o E33 trazendo ao menos uma dívida; o vínculo refaz Transações (lista e resumo). */}
+        <DebtLinkAction Button={AccButton} tx={tx} organizationId={organizationId} isMobile={isMobileDetail}
+          enabled={shouldUseRealData} onChanged={onTransactionsInvalidate} />
         <AccButton tone="red" onClick={(e) => {
           e.stopPropagation();
           if (pedirConfirmacao?.("delete", tx)) return;
@@ -4225,6 +4232,7 @@ function TransacoesPageBody({
                         confirmInlineBusy={confirmInlineBusy}
                         onConfirmInline={responderConfirmInline}
                         onOpenDebt={openDebt}
+                        organizationId={organizationId}
                         onRowLeave={startRowLeave}
                         onDuplicateTx={onDuplicateTx}
                         onFilterByCategory={filterByCategoryFromRow}

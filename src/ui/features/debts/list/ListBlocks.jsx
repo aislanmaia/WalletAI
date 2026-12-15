@@ -242,12 +242,12 @@ export function ListSkeleton() {
 }
 
 /** Erro da lista (L44): nunca o Vazio (R-G2). */
-export function ListError({ onRetry, readOnly = false }) {
+export function ListError({ onRetry, thirdPerson = false }) {
   return (
     <div data-spec="L44" role="alert" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[8], padding: `${SPACE[16]}px 0` }}>
       <span aria-hidden="true" style={{ ...TYPE.cardTitle, color: T.redDeep }}>!</span>
-      <span style={{ ...TYPE.cardTitle, color: T.ink }}>{readOnly ? "Não foi possível carregar as dívidas." : "Não foi possível carregar suas dívidas."}</span>
-      <span style={{ ...TYPE.rowText, color: T.inkMid }}>{readOnly ? "Os dados estão guardados. Confira" : "Seus dados estão guardados. Confira"} a conexão e tente de novo.</span>
+      <span style={{ ...TYPE.cardTitle, color: T.ink }}>{thirdPerson ? "Não foi possível carregar as dívidas." : "Não foi possível carregar suas dívidas."}</span>
+      <span style={{ ...TYPE.rowText, color: T.inkMid }}>{thirdPerson ? "Os dados estão guardados. Confira" : "Seus dados estão guardados. Confira"} a conexão e tente de novo.</span>
       <Btn variant="secondary" size="lg" onClick={onRetry}>Tentar de novo</Btn>
     </div>
   );

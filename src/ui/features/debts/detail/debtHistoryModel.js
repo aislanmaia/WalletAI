@@ -6,7 +6,8 @@ import { isOverdraft } from "../model/revolvingModel.js";
 import { fmtDate, fmtEstimate, fmtMoney, localDateOf, ordinal, fmtDayMonth } from "../model/debtFormat.js";
 
 const SOURCE = { bank_app: "app do banco", statement: "extrato", bill: "boleto", support: "atendimento" };
-const who = (a) => a?.name ?? null;
+// Autoria (SPEC-consignado §6): quem é consultora aparece como "{nome} (consultora)" em toda linha do histórico.
+const who = (a) => (a?.name ? (a.role === "consultant" ? `${a.name} (consultora)` : a.name) : null);
 const by = (a) => (who(a) ? `por ${who(a)}` : null);
 const join = (...parts) => parts.filter(Boolean).join(" · ");
 const payloadMoney = (v, cur) => fmtMoney(v?.amount ? v : v, cur);
@@ -14,16 +15,15 @@ const payloadMoney = (v, cur) => fmtMoney(v?.amount ? v : v, cur);
 const applicationText = (p, pending) => (pending ? "termina antes · a confirmar" : p === "reduce_payment" ? "parcela menor" : "termina antes");
 
 /** Título e detalhe de um evento de E7; `null` para tipo sem texto na SPEC (não aparece). */
-export function eventText(event, debt, { original = null, schedule = null, readOnly = false } = {}) {
+export function eventText(event, debt, { original = null, schedule = null, thirdPerson = false } = {}) {
   const cur = debt.currency;
   const p = event.payload ?? {};
   const amount = event.amount ?? p.amount ?? null;
   const author = who(event.recorded_by);
   switch (event.type) {
     case "OPENED": {
-      const consultant = event.recorded_by?.role === "consultant";
       const before = Number(p.installments_paid_before ?? 0);
-      const lead = author ? `por ${author}${consultant ? ", consultor" : ""}` : null;
+      const lead = author ? `por ${author}` : null;
       return { title: "Dívida cadastrada", detail: join(lead, before > 0 ? `${before} parcelas já pagas antes do Fincla` : null, p.terms_version != null ? `termos versão ${p.terms_version}` : "termos versão 1") };
     }
     case "BALANCE_OBSERVED": {
@@ -46,7 +46,7 @@ export function eventText(event, debt, { original = null, schedule = null, readO
       const paid = fmtMoney(amount ?? p.paid, cur);
       const est = p.estimate_at_the_time ? `o Fincla estimava ${fmtEstimate(p.estimate_at_the_time, { currency: cur })}; o banco pediu ${paid}` : null;
       const forgone = p.interest_forgone ? `deixou de pagar ${fmtMoney(p.interest_forgone, cur)} de juros` : null;
-      return { title: `Dívida quitada · ${readOnly ? "pago" : "você pagou"} ${paid}`, detail: join(est, forgone, event.movement?.account?.name ? `saiu da ${event.movement.account.name}` : null, by(event.recorded_by)), undoSettlement: true };
+      return { title: `Dívida quitada · ${thirdPerson ? "pago" : "você pagou"} ${paid}`, detail: join(est, forgone, event.movement?.account?.name ? `saiu da ${event.movement.account.name}` : null, by(event.recorded_by)), undoSettlement: true };
     }
     case "EVENT_REVERSED": {
       // O valor vem da quitação estornada; os números das parcelas, do cronograma (`to_confirm_seqs` = `seq` da linha).
@@ -72,7 +72,7 @@ export function eventText(event, debt, { original = null, schedule = null, readO
  * Lista do cartão “Histórico”, mais recente em cima. Evento estornado (`reversed`) fica riscado + “desfeita em {data}” (D54);
  * nada some. Parcelas pagas entram como “{n}ª parcela paga” com a transação.
  */
-export function historyItems(events, schedule, debt, { readOnly = false } = {}) {
+export function historyItems(events, schedule, debt, { thirdPerson = false } = {}) {
   const out = [];
   const all = events ?? [];
   const reversedDay = (ev) => (ev ? localDateOf(ev.recorded_at) ?? ev.effective_date ?? null : null);
@@ -94,7 +94,7 @@ export function historyItems(events, schedule, debt, { readOnly = false } = {}) 
     const first = list[0];
     const live = list.filter((e) => !e.reversed);
     const shown = live.at(-1) ?? list.at(-1);
-    const text = eventText(shown, debt, { readOnly });
+    const text = eventText(shown, debt, { thirdPerson });
     if (!text) continue;
     const undone = live.length === 0;
     const lastReversal = undone ? list.map(reverserOf).filter(Boolean).sort((x, y) => String(reversedDay(x)).localeCompare(String(reversedDay(y)))).at(-1) : null;
@@ -111,7 +111,7 @@ export function historyItems(events, schedule, debt, { readOnly = false } = {}) 
       const settlementShaped = Array.isArray(e.payload?.to_confirm_seqs) || Array.isArray(e.payload?.to_confirm_numbers);
       if (original ? original.type !== "SETTLED" : !settlementShaped) continue;
     }
-    const text = eventText(e, debt, { original, schedule, readOnly });
+    const text = eventText(e, debt, { original, schedule, thirdPerson });
     if (!text) continue;
     // O BE copia `effective_date` do original no estorno: o dia do estorno é a data LOCAL de `recorded_at` do evento que estornou.
     const date = e.type === "EVENT_REVERSED" ? reversedDay(e) ?? e.effective_date : e.effective_date;

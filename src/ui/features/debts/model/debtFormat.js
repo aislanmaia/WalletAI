@@ -227,20 +227,20 @@ export function amortizationLabel(amortization, { isMobile = false } = {}) {
 const firstName = (name) => String(name ?? "").trim().split(/\s+/)[0] ?? "";
 
 /**
- * R-G12, detalhe: consultor “Cadastrada por {nome completo} · consultor · {dd/mm/aaaa}”; dono pelo rápido
+ * R-G12, detalhe: consultora “Cadastrada por {nome completo} (consultora) · {dd/mm/aaaa}”; dono pelo rápido
  * “Cadastrada por {primeiro nome} · cadastro rápido · {data}”; dono pelo completo “Cadastrada por {primeiro nome} · {data}”.
  * O nome vem do BE (guardado no evento): autor removido da organização continua com o nome.
  */
 export function authorshipLine({ created_by: author, entry_mode: entryMode, created_at: createdAt }) {
   const date = fmtDate(createdAt);
-  if (author?.role === "consultant") return `Cadastrada por ${String(author.name).trim()} · consultor · ${date}`;
+  if (author?.role === "consultant") return `Cadastrada por ${String(author.name).trim()} (consultora) · ${date}`;
   const who = firstName(author?.name);
   return entryMode === "quick" ? `Cadastrada por ${who} · cadastro rápido · ${date}` : `Cadastrada por ${who} · ${date}`;
 }
 
-/** R-G12, meta da lista: só o consultor aparece (“cadastrada por {primeiro nome} · consultor”); os demais, `null`. */
+/** R-G12, meta da lista: só o consultor aparece (“cadastrada por {primeiro nome} (consultora)”); os demais, `null`. */
 export function authorshipListMeta({ created_by: author }) {
-  return author?.role === "consultant" ? `cadastrada por ${firstName(author.name)} · consultor` : null;
+  return author?.role === "consultant" ? `cadastrada por ${firstName(author.name)} (consultora)` : null;
 }
 
 // ---------------------------------------------------------------- estados de bloco e avisos (R-G2, R-G14, R-G15)

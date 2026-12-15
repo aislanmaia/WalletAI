@@ -138,6 +138,8 @@ export interface DebtListItem {
   family: DebtFamily;
   currency: string;
   status: DebtStatus;
+  /** K3: how the installment is paid (the API list item carries it too). */
+  payment_kind?: PaymentKind;
   calculation_mode: CalculationMode;
   entry_mode: EntryMode;
   amortization: Amortization;
@@ -276,6 +278,12 @@ export interface RevolvingPayoffResponse {
 }
 
 export interface DebtDetail extends DebtListItem {
+  payment_kind?: PaymentKind;
+  /** K4: há dinheiro do empréstimo ativo registrado (movimentação `disbursement`). Nunca nulo. */
+  has_disbursement?: boolean;
+  first_period_days?: number | null;
+  grace?: DebtGrace | null;
+  rates?: DebtRates | null;
   original_principal: Money | null;
   principal_paid_share: string | null;
   terms: DebtTerms;
@@ -457,6 +465,8 @@ export interface DebtCreateBody {
   jurisdiction?: string | null;
   payment_account_id?: string | null;
   settlement_mode?: SettlementMode;
+  /** K3: `payroll` = descontada no salário (`payment_account_id` é a conta do salário; sem `settlement_mode`). */
+  payment_kind?: PaymentKind;
   category_tag_id?: string | null;
   notes?: string | null;
   // Rápido e completo "A partir de hoje" (R-C18)
@@ -482,7 +492,82 @@ export interface DebtCreateBody {
   cet_annual?: Rate;
   // Ambos
   adopt_series_id?: string | null;
-  disbursement?: { account_id: string; amount: string; occurred_on: string } | null;
+  /** Dinheiro do empréstimo: lançado agora (`account_id`, `amount`, `occurred_on`) ou já lançado (`transaction_id`, K4: sem conta, data nem valor). */
+  disbursement?: { account_id: string; amount: string; occurred_on: string } | { transaction_id: number } | null;
+}
+
+export type PaymentKind = 'account' | 'payroll';
+
+/** K5: carência (juros dos dias a mais do 1º período, somados ao saldo). `null` sem carência. */
+export interface DebtGrace {
+  days: number;
+  capitalized_interest: Money;
+}
+
+/** K5: taxa do contrato × taxa usada na conta (`implied_rate` = a que fecha com a parcela do contrato). */
+export interface DebtRates {
+  contract: Rate | null;
+  used: Rate | null;
+  used_source: 'contract' | 'implied_rate' | null;
+}
+
+/** K4 E32 `GET /v1/debts/disbursement-candidates`. */
+export interface DisbursementCandidate {
+  /** Id da transação no backend: inteiro (E32 `DisbursementCandidateItem.id: int`). */
+  id: number;
+  description: string;
+  date: string;
+  amount: Money;
+  account: { id: string; name: string };
+}
+
+export interface DisbursementCandidatesResponse {
+  items: DisbursementCandidate[];
+  /** Data da âncora de saldo de cada conta que tem uma; conta sem âncora não aparece. */
+  account_anchors: Record<string, string>;
+}
+
+export interface DisbursementCandidatesQuery {
+  amount: string;
+  date: string;
+  currency: string;
+}
+
+/** K4 E34 `as`: o que a transação vira na dívida. */
+export type DebtLinkRole = 'disbursement' | 'installment' | 'prepayment' | 'settlement';
+
+/** K4 E33: uma dívida para onde a transação pode ir, com o papel sugerido (só data e valor). */
+export interface DebtLinkOption {
+  debt_id: string;
+  debt_name: string;
+  suggested_as: DebtLinkRole;
+  /** Só em `installment`: a parcela em aberto que bate (`installment_number` de `installments_total`). */
+  installment_seq: number | null;
+  installment_number: number | null;
+  installments_total: number | null;
+}
+
+/** K4 E33 `GET /v1/transactions/{id}/debt-link-options`. Lista vazia vem com `reason`. */
+export interface DebtLinkOptionsResponse {
+  items: DebtLinkOption[];
+  reason: string | null;
+}
+
+/** K4 E34 `POST /v1/debts/{id}/link-transaction`. `installment_seq` é obrigatório com `as: "installment"`. */
+export interface LinkTransactionBody {
+  transaction_id: number;
+  as: DebtLinkRole;
+  installment_seq?: number;
+}
+
+export interface LinkTransactionResponse {
+  debt: DebtDetail;
+  event_id: string;
+  transaction_id: number;
+  as: DebtLinkRole;
+  /** `null` em `installment`. */
+  movement_id: string | null;
+  undo: Undo;
 }
 
 export interface DebtPreviewResponse {
@@ -509,6 +594,8 @@ export interface DebtPreviewResponse {
   } | null;
   implied_rate_offer: ImpliedRateOffer | null;
   first_period_days: number | null;
+  grace: DebtGrace | null;
+  rates: DebtRates | null;
   installments_paid_before: number;
   inferred_rate?: Rate | null;
   inferred_rate_annual?: Rate | null;

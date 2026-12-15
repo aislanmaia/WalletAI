@@ -43,6 +43,10 @@ describe("R-TX7: selo da parcela", () => {
     expect(debtBadgeLabel(null)).toBeNull();
     expect(debtBadgeLabel({ ...link, role: "movement_cost", installment_number: null })).toBeNull();
   });
+  it("parte descontada do desconto em folha: “Desconto em folha · {dívida}”, sem o n/N", () => {
+    expect(debtBadgeLabel({ ...link, role: "payroll_offset", debt_name: "Consignado INSS" })).toBe("Desconto em folha · Consignado INSS");
+    expect(debtBadgeLabel({ ...link, role: "payroll_offset", debt_name: "" })).toBeNull();
+  });
 });
 
 describe("TX13: selo da movimentação", () => {

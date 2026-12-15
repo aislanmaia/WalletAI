@@ -60,7 +60,7 @@ export function DateField({ id, value, onChange, isMobile, ariaLabel, min, max, 
 
 /**
  * Lista de opção única (`radiogroup`): nome `TYPE.rowName`, apoio `TYPE.support` `T.inkGhost`; escolhida com borda de 2 px
- * `T.ink`, `RADIUS.option`. Cada opção: `{ key, label, hint?, right?, children? }`.
+ * `T.ink`, `RADIUS.option`. Cada opção: `{ key, label, hint?, right?, children?, dataSpec? }`.
  */
 export function OptionList({ options, value, onChange, ariaLabel, disabled = false, dataSpec }) {
   return (
@@ -68,7 +68,7 @@ export function OptionList({ options, value, onChange, ariaLabel, disabled = fal
       {options.map((o) => {
         const selected = value === o.key;
         return (
-          <button key={String(o.key)} type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={() => onChange(o.key)}
+          <button key={String(o.key)} type="button" role="radio" aria-checked={selected} data-spec={o.dataSpec} disabled={disabled} onClick={() => onChange(o.key)}
             style={{
               display: "flex", alignItems: "center", gap: SPACE[12], width: "100%", boxSizing: "border-box", minHeight: TOUCH_TARGET, textAlign: "left",
               padding: `${SPACE[10]}px ${SPACE[14]}px`, borderRadius: RADIUS.option, background: T.surface, color: T.ink, cursor: disabled ? "not-allowed" : "pointer",

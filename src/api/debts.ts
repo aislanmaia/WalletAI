@@ -14,6 +14,8 @@ import apiClient from './client';
 import { IDEMPOTENCY_KEY_HEADER, newIdempotencyKey } from './idempotency';
 import type {
   AdoptionCandidatesQuery,
+  DisbursementCandidatesQuery,
+  DisbursementCandidatesResponse,
   AdoptionCandidatesResponse,
   AdoptionDismissResponse,
   CompleteTermsBody,
@@ -22,6 +24,7 @@ import type {
   DebtDetail,
   DebtEventsResponse,
   DebtListResponse,
+  DebtLinkOptionsResponse,
   DebtListSort,
   DebtListStatusFilter,
   DebtPaidSplitResponse,
@@ -31,6 +34,8 @@ import type {
   DebtWriteResponse,
   FinancialCapabilitiesResponse,
   InstallmentPaymentBody,
+  LinkTransactionBody,
+  LinkTransactionResponse,
   InstallmentPaymentResponse,
   InstallmentPaymentUndoResponse,
   ObservedBalanceBody,
@@ -143,6 +148,32 @@ export const listAdoptionCandidates = async (
   if (query.nextDueDate != null) extra.next_due_date = query.nextDueDate;
   if (query.includeDismissed) extra.include_dismissed = true;
   const response = await apiClient.get<AdoptionCandidatesResponse>('/debts/adoption-candidates', org(organizationId, extra));
+  return response.data;
+};
+
+/** K4 E32 `GET /v1/debts/disbursement-candidates`: entradas já lançadas que podem ser o dinheiro do empréstimo (só data e valor). */
+export const listDisbursementCandidates = async (
+  organizationId: string,
+  query: DisbursementCandidatesQuery,
+): Promise<DisbursementCandidatesResponse> => {
+  const response = await apiClient.get<DisbursementCandidatesResponse>(
+    '/debts/disbursement-candidates',
+    org(organizationId, { amount: query.amount, date: query.date, currency: query.currency }),
+  );
+  return response.data;
+};
+
+/** K4 E33 `GET /v1/transactions/{id}/debt-link-options`: as dívidas ativas para onde a transação pode ir, com o papel sugerido. Só leitura. */
+export const getTransactionDebtLinkOptions = async (
+  organizationId: string,
+  transactionId: number | string,
+  options?: ReadOptions,
+): Promise<DebtLinkOptionsResponse> => {
+  const config = options?.signal ? { ...org(organizationId), signal: options.signal } : org(organizationId);
+  const response = await apiClient.get<DebtLinkOptionsResponse>(
+    `/transactions/${encodeURIComponent(String(transactionId))}/debt-link-options`,
+    config,
+  );
   return response.data;
 };
 
@@ -402,6 +433,19 @@ export const previewSettlement = async (
 /** E23 desfazer quitação. */
 export const undoDebtSettlement = async (organizationId: string, debtId: string): Promise<SettleUndoResponse> => {
   const response = await apiClient.post<SettleUndoResponse>(`${debtPath(debtId)}/settle/undo`, {}, org(organizationId));
+  return response.data;
+};
+
+// ---------------------------------------------------------------- vínculo de transação (K4)
+
+/** K4 E34 vincular uma transação já lançada à dívida. 422 `DEBT_LINK_REFUSED{reason}`. Aceita `Idempotency-Key`. */
+export const linkTransactionToDebt = async (
+  organizationId: string,
+  debtId: string,
+  body: LinkTransactionBody,
+  options?: WriteOptions,
+): Promise<LinkTransactionResponse> => {
+  const response = await apiClient.post<LinkTransactionResponse>(`${debtPath(debtId)}/link-transaction`, body, withKey(organizationId, options));
   return response.data;
 };
 

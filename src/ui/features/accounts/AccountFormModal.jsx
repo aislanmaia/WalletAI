@@ -28,11 +28,11 @@ const inputStyle = {
 const labelStyle = { ...G, fontSize: 12, fontWeight: 600, color: T.inkMid, marginBottom: 6, display: "block" };
 
 /** Modal de criar/editar conta. `account` preenchido => modo edição (sem saldo inicial). */
-export function AccountFormModal({ account, onClose, onSubmit, isSaving, error }) {
+export function AccountFormModal({ account, onClose, onSubmit, isSaving, error, initialCurrency = null }) {
   const editing = !!account;
   const [name, setName] = useState(account?.name || "");
   const [type, setType] = useState(account?.type || "checking");
-  const [currency, setCurrency] = useState(account?.currency || "BRL");
+  const [currency, setCurrency] = useState(account?.currency || initialCurrency || "BRL");
   // O registro é a autoridade sobre o que oferecer. `currency` é o fallback: sem
   // ele, um registro que não respondeu deixaria o seletor VAZIO e a pessoa
   // perderia de vista a moeda da própria conta.

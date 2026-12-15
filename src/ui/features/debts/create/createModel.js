@@ -264,6 +264,17 @@ export function candidateMeta(candidate) {
   return parts.join(" · ");
 }
 
+// ---------------------------------------------------------------- como a parcela é paga (K6, SPEC-consignado §2.1)
+
+/** “Descontada no salário” vem sugerida no Consignado; antes de a pessoa escolher (`paymentKind: null`) vale a sugestão do tipo. */
+export const paymentKindOf = (state) => state.paymentKind ?? (state.type === "payroll_loan" ? "payroll" : "account");
+
+/** Conta (e baixa) do E4: folha manda `payment_kind: "payroll"` sem `settlement_mode` (sempre automática); conta mantém o corpo de sempre. */
+export function paymentFields(state) {
+  if (paymentKindOf(state) === "payroll") return { payment_account_id: state.accountId, payment_kind: "payroll" };
+  return { payment_account_id: state.accountId, settlement_mode: state.settlementMode === "confirm" ? "confirm" : "auto" };
+}
+
 // ---------------------------------------------------------------- corpos para o BE (E3, E4)
 
 const trimmed = (text) => String(text ?? "").trim();
@@ -323,8 +334,7 @@ export function quickCreateBody(state) {
   }
   const body = {
     ...quickBody(state),
-    payment_account_id: state.accountId,
-    settlement_mode: state.settlementMode === "confirm" ? "confirm" : "auto",
+    ...paymentFields(state),
   };
   if (trimmed(state.counterparty)) body.counterparty_name = trimmed(state.counterparty);
   if (state.currency) body.currency = state.currency;
@@ -373,9 +383,9 @@ export const COMPLETE_VALIDATION = Object.freeze({
 /** Nome da dívida no completo (CC1 não pergunta): o sugerido pelo tipo; “Outra dívida” nasce com o nome do tipo. */
 export const completeName = (state) => trimmed(state.name) || suggestedName(state.type) || "Outra dívida";
 
-/** R-CC3: o passo “O dinheiro caiu na conta?” só vem em “Desde o começo”, 0 pagas e 1ª parcela depois de hoje. */
-export function needsDisbursement(state, today) {
-  return state.mode === "contract" && String(state.paidBeforeText ?? "").trim() === "0" && isRealDate(state.firstDue) && state.firstDue > today;
+/** R-CC3 (K6, SPEC-consignado §3.5): o passo “O dinheiro caiu na conta?” vem em todo “Desde o começo” com 0 parcelas pagas, qualquer que seja a data da 1ª parcela. */
+export function needsDisbursement(state, _today) {
+  return state.mode === "contract" && String(state.paidBeforeText ?? "").trim() === "0" && isRealDate(state.firstDue);
 }
 
 /** R-CC2 (+ recorrência candidata, R-CR6): os passos do completo. `terms` = completar termos do detalhe (E10): passos 2–5 + prévia. */
@@ -477,12 +487,14 @@ export function completeCreateBody(state, today) {
   const { currency = "BRL" } = state;
   const body = {
     ...completeBody(state),
-    payment_account_id: state.accountId,
-    settlement_mode: state.settlementMode === "confirm" ? "confirm" : "auto",
+    ...paymentFields(state),
   };
   if (state.currency) body.currency = state.currency;
   if (state.adoption) body.adopt_series_id = state.adoption;
-  if (needsDisbursement(state, today) && state.disbursed === "yes") {
+  if (needsDisbursement(state, today) && state.disbursed === "linked" && state.disbTransactionId) {
+    // Entrada já lançada: só o id vai (conta, data e valor vêm da transação; mandar junto o BE recusa).
+    body.disbursement = { transaction_id: state.disbTransactionId };
+  } else if (needsDisbursement(state, today) && state.disbursed === "yes") {
     body.disbursement = { account_id: state.disbAccountId, amount: moneyWire(readMoney(state.disbAmountText, currency).value, currency), occurred_on: state.disbDate };
   }
   return body;
@@ -549,7 +561,7 @@ export function validateCompleteStep(stepKey, state, today) {
     case "adoption":
       return state.adoption === undefined ? { adoption: VALIDATION.adoption } : {};
     case "disbursement":
-      if (state.disbursed == null) return { disbursed: VALIDATION.disbursement };
+      if (state.disbursed == null || (state.disbursed === "linked" && !state.disbTransactionId)) return { disbursed: VALIDATION.disbursement };
       if (state.disbursed === "yes") {
         if (!state.disbAccountId) out.disbAccount = COMPLETE_VALIDATION.disbursementAccount;
         if (!positiveMoney(state.disbAmountText, currency)) out.disbAmount = COMPLETE_VALIDATION.disbursementAmount;

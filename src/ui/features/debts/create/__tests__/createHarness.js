@@ -34,8 +34,8 @@ export const QUICK_PREVIEW_OFFER = {
 export const CREATED = (id = "debt-new") => ({ id, name: "Empréstimo pessoal", undo: { method: "DELETE", path: `/v1/debts/${id}`, body: null } });
 
 /** Rotas comuns; `over` troca/acrescenta rotas. */
-export function installCreateHttp({ candidates = { items: [] }, preview = QUICK_PREVIEW_DECLARED, accounts = [ACCOUNT, POUPANCA], created = CREATED(), over = [] } = {}) {
-  return recordRequests(installHttpRoutes({ candidates, preview, accounts, created, over }));
+export function installCreateHttp({ candidates = { items: [] }, disbursement = { items: [], account_anchors: {} }, preview = QUICK_PREVIEW_DECLARED, accounts = [ACCOUNT, POUPANCA], created = CREATED(), over = [] } = {}) {
+  return recordRequests(installHttpRoutes({ candidates, disbursement, preview, accounts, created, over }));
 }
 
 /** O dublê do foundation não guarda cabeçalhos: este envelope guarda, para provar a Idempotency-Key de cada escrita. */
@@ -51,12 +51,13 @@ export function recordRequests(http) {
   return Object.assign(http, { requests });
 }
 
-function installHttpRoutes({ candidates, preview, accounts, created, over }) {
+function installHttpRoutes({ candidates, disbursement, preview, accounts, created, over }) {
   return installHttp([
     ...over,
     { method: "GET", match: /^\/organizations\/org-1$/, reply: () => ok({ id: "org-1", base_currency: "BRL" }) },
     { method: "GET", match: /^\/accounts$/, reply: () => ok(accounts) },
     { method: "GET", match: /adoption-candidates$/, reply: () => ok(candidates) },
+    { method: "GET", match: /disbursement-candidates$/, reply: () => ok(disbursement) },
     { method: "POST", match: /^\/debts\/preview$/, reply: () => ok(preview) },
     { method: "POST", match: /^\/debts$/, reply: () => ({ status: 201, data: created }) },
     { method: "DELETE", match: /^\/debts\/[^/]+$/, reply: () => ok({ deleted: true }) },

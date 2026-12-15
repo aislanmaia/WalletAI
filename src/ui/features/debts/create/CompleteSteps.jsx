@@ -6,7 +6,7 @@ import { TYPE } from "../../../typography.js";
 import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SectionError } from "../../cardHome/HubTile.jsx";
 import { SkelBlock } from "../../../components/Skeleton.jsx";
-import { fmtEstimatedRate, fmtMoney, fmtRate } from "../model/debtFormat.js";
+import { ABSENT, fmtDayMonth, fmtEstimatedRate, fmtMoney, fmtRate } from "../model/debtFormat.js";
 import { CAPABILITIES_ERROR, COMPLETE_TYPES, isRateOmitted, rateConversion, systemOptions } from "./createModel.js";
 import { DateField, Field, InfoBox, MoneyField, OptionList, TextField } from "./fields.jsx";
 
@@ -197,25 +197,91 @@ export function FeesStep({ state, patch, errors, isMobile, currency, account }) 
   );
 }
 
-const DISBURSED_YES = "Sim, caiu na conta";
-const DISBURSED_NO = "Não, foi direto para o vendedor";
+/** Frases do passo “O dinheiro caiu na conta?” (SPEC-consignado §3.5). */
+export const DISBURSEMENT_COPY = Object.freeze({
+  helper: "Sai da renda e passa a ser o dinheiro do empréstimo. O saldo da conta não muda.",
+  notAny: "Não é nenhuma destas, registrar agora",
+  now: "Registrar agora",
+  later: "Lanço depois",
+  searchError: "Não foi possível procurar a entrada.",
+  anchor: (dayMonth) => `Já está no saldo que você informou em ${dayMonth}.`,
+});
 
-/** CC7: “O dinheiro caiu na sua conta?” (escolha obrigatória) e, no “sim”, conta, data e valor que caiu. */
-export function DisbursementStep({ state, patch, errors, accounts, isMobile, currency, today, debtLine }) {
-  const yes = state.disbursed === "yes";
+const CANDIDATE_PREFIX = "tx:";
+const NOW = "now";
+const LATER = "later";
+const VENDOR = "vendor";
+
+/** O valor do `OptionList` do passo: a entrada escolhida, “registrar agora” ou “lanço depois”. */
+export function disbursementChoice(state) {
+  if (state.disbursed === "linked" && state.disbTransactionId) return `${CANDIDATE_PREFIX}${state.disbTransactionId}`;
+  if (state.disbursed === "yes") return NOW;
+  if (state.disbursed === "no") return VENDOR;
+  if (state.disbursed === "later") return LATER;
+  return null;
+}
+
+/** Linha da candidata: computador numa linha só; celular em duas (descrição, depois “data · valor · conta”). */
+export function CandidateLabel({ item, currency, isMobile }) {
+  const meta = [fmtDayMonth(item.date), fmtMoney(item.amount, currency), item.account?.name ?? ABSENT];
+  if (isMobile) {
+    return (
+      <>
+        <span style={{ display: "block" }}>{item.description}</span>
+        <span style={{ display: "block", ...TYPE.rowMeta, color: T.inkLight }}>{meta.join(" · ")}</span>
+      </>
+    );
+  }
+  return `${item.description} · ${meta.join(" · ")}`;
+}
+
+/**
+ * CC7: “O dinheiro caiu na conta?”. Lista “É esta?” com as entradas do E32 (escolher manda `transaction_id`), depois
+ * “Não é nenhuma destas, registrar agora” e “Lanço depois”. Com “registrar agora”: conta, data e valor, e a linha da âncora
+ * quando o saldo informado da conta é posterior à data. Erro ou espera do E32 nunca travam as duas opções.
+ */
+export function DisbursementStep({ state, patch, errors, accounts, isMobile, currency, today, debtLine, candidates, onCreateAccount }) {
+  const items = candidates?.status === "ready" ? candidates.data?.items ?? [] : [];
+  const anchors = candidates?.status === "ready" ? candidates.data?.account_anchors ?? {} : {};
+  const searching = !candidates || candidates.status === "loading" || candidates.status === "idle";
+  const anchor = state.disbAccountId ? anchors[state.disbAccountId] ?? null : null;
+  const showAnchor = state.disbursed === "yes" && anchor && state.disbDate && anchor > state.disbDate;
+  const accountOptions = accounts.options ?? [];
+  const choose = (key) => {
+    // O id da transação é um inteiro do BE: guardo o do item (nunca o texto da chave), senão `===` com o item nunca bate.
+    const picked = items.find((item) => `${CANDIDATE_PREFIX}${item.id}` === key);
+    if (key === NOW) patch({ disbursed: "yes", disbTransactionId: null });
+    else if (key === VENDOR) patch({ disbursed: "no", disbTransactionId: null });
+    else if (key === LATER) patch({ disbursed: "later", disbTransactionId: null });
+    else if (picked) patch({ disbursed: "linked", disbTransactionId: picked.id });
+  };
+  const options = [
+    ...items.map((item) => ({ key: `${CANDIDATE_PREFIX}${item.id}`, label: <CandidateLabel item={item} currency={currency} isMobile={isMobile} />, hint: DISBURSEMENT_COPY.helper })),
+    { key: NOW, dataSpec: "K6-REGISTER-NOW", label: items.length ? DISBURSEMENT_COPY.notAny : DISBURSEMENT_COPY.now },
+    { key: VENDOR, label: "Não, foi direto para o vendedor", hint: "carro ou imóvel: o banco pagou a loja" },
+    { key: LATER, dataSpec: "K6-LATER", label: DISBURSEMENT_COPY.later },
+  ];
   return (
     <div data-spec="CC7" style={stack}>
       <span style={{ ...TYPE.support, color: T.inkGhost }}>{debtLine}</span>
-      <OptionList ariaLabel="O dinheiro caiu na conta?" value={state.disbursed} onChange={(disbursed) => patch({ disbursed })} options={[
-        { key: "yes", label: DISBURSED_YES, hint: "entra como “Empréstimo recebido”" },
-        { key: "no", label: DISBURSED_NO, hint: "carro ou imóvel: o banco pagou a loja" },
-      ]} />
+      {searching ? <div data-spec="K6-CANDIDATES" aria-busy="true" role="status" aria-label="Procurando a entrada" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}><SkelBlock height={SPACE[24] * 2} /></div> : null}
+      {candidates?.status === "error" ? <div data-spec="K6-CANDIDATES"><SectionError message={DISBURSEMENT_COPY.searchError} onRetry={candidates.retry} /></div> : null}
+      <OptionList dataSpec={items.length ? "K6-CANDIDATES" : undefined} ariaLabel="O dinheiro caiu na conta?" value={disbursementChoice(state)} onChange={choose} options={options} />
       {errors.disbursed ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{errors.disbursed}</span> : null}
-      {yes ? (
+      {state.disbursed === "no" ? <InfoBox>Só a dívida nasce; nenhuma conta muda. Se você deu entrada com dinheiro seu, lance à parte como um gasto comum.</InfoBox> : null}
+      {state.disbursed === "yes" ? (
         <>
           <Field label="Conta" error={errors.disbAccount}>
-            <OptionList ariaLabel="Conta onde o dinheiro caiu" value={state.disbAccountId} onChange={(id) => patch({ disbAccountId: id })} options={(accounts.options ?? []).map((a) => ({ key: a.id, label: a.name, hint: a.institution ?? null }))} />
+            {accountOptions.length === 0 ? (
+              <Btn variant="secondary" size="lg" data-spec="K6-NEW-ACCOUNT" onClick={onCreateAccount}>Criar conta</Btn>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[8] }}>
+                <OptionList ariaLabel="Conta onde o dinheiro caiu" value={state.disbAccountId} onChange={(id) => patch({ disbAccountId: id })} options={accountOptions.map((a) => ({ key: a.id, label: a.name, hint: a.institution ?? null }))} />
+                <Btn variant="ghost" size="lg" data-spec="K6-NEW-ACCOUNT" onClick={onCreateAccount}>Cadastrar outra conta</Btn>
+              </div>
+            )}
           </Field>
+          {showAnchor ? <span data-spec="K6-ANCHOR" style={{ ...TYPE.support, color: T.inkGhost }}>{DISBURSEMENT_COPY.anchor(fmtDayMonth(anchor))}</span> : null}
           <Field label="Data" htmlFor="debt-disb-date" error={errors.disbDate}>
             <DateField id="debt-disb-date" ariaLabel="Data em que o dinheiro caiu" isMobile={isMobile} value={state.disbDate} max={today} onChange={(v) => patch({ disbDate: v })} />
           </Field>
@@ -225,7 +291,6 @@ export function DisbursementStep({ state, patch, errors, accounts, isMobile, cur
           <InfoBox>O dinheiro do empréstimo aumenta o saldo da conta, mas não é renda: fica fora do “Entrou”, dos relatórios e da saúde financeira.</InfoBox>
         </>
       ) : null}
-      {state.disbursed === "no" ? <InfoBox>Só a dívida nasce; nenhuma conta muda. Se você deu entrada com dinheiro seu, lance à parte como um gasto comum.</InfoBox> : null}
     </div>
   );
 }

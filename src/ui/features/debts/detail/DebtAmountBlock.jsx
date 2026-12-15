@@ -78,8 +78,8 @@ function PayoffColumn({ debt, mode, isMobile, onAction, readOnly = false }) {
 }
 
 /** Quitada (D70–D74): dois blocos + detalhes + frase. */
-function SettledBlock({ debt, schedule = null, isMobile, readOnly = false }) {
-  const s = settledBlocks(debt, schedule, { readOnly });
+function SettledBlock({ debt, schedule = null, isMobile, thirdPerson = false }) {
+  const s = settledBlocks(debt, schedule, { thirdPerson });
   if (!s) return null;
   return (
     <Card data-spec="D71" style={{ padding: isMobile ? CARD_PAD.mainMobile : CARD_PAD.main, borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
@@ -91,7 +91,7 @@ function SettledBlock({ debt, schedule = null, isMobile, readOnly = false }) {
           {s.estimateNote ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{s.estimateNote}</span> : null}
         </div>
         {s.overdraft ? null : <div data-spec="D72" style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
-          <h3 style={label(isMobile)}>{readOnly ? "Juros que deixou de pagar" : "Juros que você deixou de pagar"}</h3>
+          <h3 style={label(isMobile)}>{thirdPerson ? "Juros que deixou de pagar" : "Juros que você deixou de pagar"}</h3>
           <span style={{ ...(isMobile ? MONEY_SIZES.display : MONEY_SIZES.invoice), color: T.greenDeep }}>{s.forgone}</span>
           {s.forgoneNote ? <span style={{ ...TYPE.support, color: T.inkLight }}>{s.forgoneNote}</span> : null}
         </div>}
@@ -114,12 +114,12 @@ function SettledBlock({ debt, schedule = null, isMobile, readOnly = false }) {
  * Bloco de números do detalhe (B3.1 D6–D9 · B3.6 D60–D63 · B3.7 D70–D74 · B3.8 D77). `schedule` pode ser `null`
  * (a última parcela só entra quando o cronograma chega). Dinheiro ausente é “—”, nunca zero (R-G1).
  */
-export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false, onAction, readOnly = false }) {
+export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false, onAction, readOnly = false, thirdPerson = false }) {
   const mode = detailMode(debt);
   // Dívida que foi quitada mostra o bloco de quitada também depois de arquivada (o marcador e as ações de arquivada seguem à parte).
-  if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} readOnly={readOnly} />;
+  if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} thirdPerson={thirdPerson} />;
   // Cheque especial: saldo único, sem parcelas nem progresso.
-  if (isOverdraft(debt)) return <OverdraftAmountBlock debt={debt} isMobile={isMobile} onAction={onAction} readOnly={readOnly} />;
+  if (isOverdraft(debt)) return <OverdraftAmountBlock debt={debt} isMobile={isMobile} onAction={onAction} readOnly={readOnly} thirdPerson={thirdPerson} />;
   const progress = progressLine(debt, today, { isMobile });
   const line = installmentsLine(debt, schedule);
   const pendingTag = (debt.pending_confirmations?.prepayment_applications?.length ?? 0) > 0;
@@ -137,7 +137,7 @@ export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false
           </h3>
           <span style={{ ...(isMobile ? MONEY_SIZES.display : MONEY_SIZES.invoice), color: T.ink }}>{remainingTotalText(debt)}</span>
           {line ? <span style={{ ...TYPE.support, color: T.inkLight }}>{line}</span> : null}
-          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{totalNote(debt, { readOnly })}</span>}
+          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{totalNote(debt, { thirdPerson })}</span>}
         </div>
         <PayoffColumn debt={debt} mode={mode} isMobile={isMobile} onAction={onAction} readOnly={readOnly} />
         <Details debt={debt} isMobile={isMobile} mode={mode} onAction={onAction} readOnly={readOnly} />

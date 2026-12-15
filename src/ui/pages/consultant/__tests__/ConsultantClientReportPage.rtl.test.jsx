@@ -125,7 +125,7 @@ describe("ConsultantClientReportPage", () => {
     renderPage();
     const tab = await screen.findByRole("tab", { name: "Dívidas" });
     expect(tab).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByText("Só leitura · quem edita é o cliente")).toBeInTheDocument();
+    expect(await screen.findByText("Parcelas ÷ renda")).toBeInTheDocument(); // the tab writes now (K8): no read-only badge
   });
 
   it("aba Dívidas: aparece, só busca quando ativa e usa a renda do card Renda mensal", async () => {
@@ -135,7 +135,7 @@ describe("ConsultantClientReportPage", () => {
     await waitFor(() => expect(screen.getByText("3 de 5")).toBeInTheDocument());
     expect(listDebts).not.toHaveBeenCalled();
     fireEvent.click(tab);
-    expect(await screen.findByText("Só leitura · quem edita é o cliente")).toBeInTheDocument();
+    expect(await screen.findByText("Parcelas ÷ renda")).toBeInTheDocument(); // the tab writes now (K8): no read-only badge
     expect(listDebts).toHaveBeenCalled();
     expect(vi.mocked(listDebts).mock.calls[0][0]).toBe("a");
     expect(vi.mocked(listDebts).mock.calls[0][1]).toMatchObject({ status: "active" });

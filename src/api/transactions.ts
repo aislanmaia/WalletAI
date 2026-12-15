@@ -33,11 +33,12 @@ import type { Money } from './debtsTypes';
 export interface TransactionDebtLink {
   debt_id: string;
   debt_name: string;
-  role: 'installment' | 'movement_cost' | string;
+  role: 'installment' | 'movement_cost' | 'payroll_offset' | string;
   installment_number: number | null;
   installments_total: number | null;
   part: number | null;
-  origin: string | null;
+  /** `linked` = vinculada depois a uma transação já lançada (K4). */
+  origin: 'materialized' | 'marked_paid' | 'adopted' | 'linked' | string | null;
   debt_status: 'active' | 'settled' | 'archived' | string;
 }
 

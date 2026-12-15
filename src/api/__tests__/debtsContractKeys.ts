@@ -24,10 +24,12 @@ import type {
   RevolvingPayoffResponse,
   DebtErrorDetail,
   DebtPaidSplitResponse,
+  DisbursementCandidatesResponse,
 } from "../debtsTypes";
 import actions from "../__fixtures__/debt_actions.example.json";
 import family from "../__fixtures__/debt_family.example.json";
 import simulation from "../__fixtures__/debt_simulation.example.json";
+import disbursementCandidates from "../__fixtures__/debt_disbursement_candidates.example.json";
 import paidSplit from "../__fixtures__/debt_paid_split.example.json";
 
 type KeysOf<T> = T extends unknown ? keyof T : never;
@@ -58,6 +60,8 @@ export type Checks = [
   Covered<Missing<typeof family.preview_complete_mismatch, DebtPreviewResponse, "DebtPreviewResponse(mismatch)">>,
   Covered<Missing<typeof family.preview_complete_from_today, DebtPreviewResponse, "DebtPreviewResponse(from_today)">>,
   Covered<Missing<typeof family.preview_p11, DebtPreviewResponse, "DebtPreviewResponse(p11)">>,
+  Covered<Missing<typeof family.preview_grace, DebtPreviewResponse, "DebtPreviewResponse(grace)">>,
+  Covered<Missing<typeof disbursementCandidates, DisbursementCandidatesResponse, "DisbursementCandidatesResponse">>,
   Covered<Missing<typeof family.preview_unsupported, DebtPreviewResponse, "DebtPreviewResponse(unsupported)">>,
   Covered<Missing<typeof family.detail_overdraft_declared, DebtDetail, "DebtDetail(overdraft declared)">>,
   Covered<Missing<typeof family.detail_overdraft_calculated, DebtDetail, "DebtDetail(overdraft calculated)">>,

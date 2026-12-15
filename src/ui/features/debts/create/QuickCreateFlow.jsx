@@ -18,11 +18,12 @@ import { AdoptionStep } from "./AdoptionStep.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
   hasBalance, QUICK_STEP_TITLES, QUICK_STEP_TITLES_MOBILE, QUICK_TYPES, dayOfMonth, isOverdraftType, moneyWire, overdraftMinDate, quickCreateBody, rangeFieldOf, quickPreviewBody, quickSteps,
-  quickTotals, readMoney, suggestedName, validateQuickStep,
+  paymentKindOf, quickTotals, readMoney, suggestedName, validateQuickStep,
 } from "./createModel.js";
 import { DateField, Field, InfoBox, MoneyField, OptionList, TextField } from "./fields.jsx";
 import { OverdraftReview } from "./OverdraftReview.jsx";
 import { QuickReview } from "./QuickReview.jsx";
+import { useNewAccountModal } from "./useNewAccountModal.jsx";
 import { useSaveDebt } from "./useSaveDebt.js";
 
 const FLOW = "Cadastro rápido";
@@ -30,7 +31,7 @@ const RATE_INPUTS = ["balanceText", "balanceDate", "dontKnowBalance", "installme
 
 const initialState = (today) => ({
   type: null, name: "", nameTouched: false, counterparty: "", balanceText: "", balanceDate: today, dontKnowBalance: false,
-  installmentText: "", remainingText: "", totalText: "", nextDue: "", accountId: null, settlementMode: "auto", adoption: undefined, useImpliedRate: false,
+  installmentText: "", remainingText: "", totalText: "", nextDue: "", accountId: null, settlementMode: "auto", paymentKind: null, adoption: undefined, useImpliedRate: false,
   rateText: "", dontKnowRate: false, // cheque especial: juros ao mês ou “Não sei”
 });
 
@@ -93,6 +94,8 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
 
   const accounts = useAccountsForPayment({ organizationId, card: { id: "debt", currency } });
   const accountName = accounts.options.find((a) => a.id === state.accountId)?.name ?? null;
+  // “Cadastrar conta” sem sair do cadastro: a conta nova vira a escolhida (se for da moeda da dívida); o resto do digitado não muda.
+  const newAccount = useNewAccountModal({ organizationId, reload: accounts.reload, currency, onCreated: (account) => { if (account.currency === currency) patch({ accountId: account.id }); } });
 
   const previewBody = useMemo(() => (current === "review" ? quickPreviewBody({ ...withCurrency, useImpliedRate: false }) : null), [current, withCurrency]);
   const preview = useKeyedResource({
@@ -224,7 +227,8 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   } else if (current === "account") {
     body = (
       <AccountStep accounts={accounts} accountId={state.accountId} onAccount={(id) => patch({ accountId: id })} settlementMode={state.settlementMode}
-        onSettlementMode={(m) => patch({ settlementMode: m })} isMobile={isMobile} error={errors.account} onCreateAccount={() => navigate("/accounts")} />
+        onSettlementMode={(m) => patch({ settlementMode: m })} isMobile={isMobile} error={errors.account} onCreateAccount={() => newAccount.open("payment")}
+        paymentKind={paymentKindOf(state)} onPaymentKind={(k) => patch({ paymentKind: k })} />
     );
   } else if (current === "adoption") {
     body = (
@@ -237,7 +241,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
     body = <OverdraftReview state={state} preview={preview} isMobile={isMobile} currency={currency} onGoTo={setStepKey} />;
   } else {
     body = (
-      <QuickReview state={{ ...state, useImpliedRate: useRate }} preview={preview} accountName={accountName} candidate={candidate} isMobile={isMobile} currency={currency}
+      <QuickReview state={{ ...state, paymentKind: paymentKindOf(state), useImpliedRate: useRate }} preview={preview} accountName={accountName} candidate={candidate} isMobile={isMobile} currency={currency}
         onGoTo={setStepKey} onUseRate={() => setState((s) => ({ ...s, useImpliedRate: true }))} onDropRate={() => setState((s) => ({ ...s, useImpliedRate: false }))} />
     );
   }
@@ -249,8 +253,9 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   return (
     <>
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={index + 1} total={steps.length} question={title} onBack={back} onClose={close}
-        primary={primary} busy={pending} error={isReview ? saveError : null}>
+        primary={primary} busy={pending || newAccount.isOpen} error={isReview ? saveError : null}>
         {body}
+        {newAccount.modal}
       </CreateShell>
       {leaving ? (
         <ConfirmShell title="Sair sem cadastrar?" isMobile={isMobile} onClose={() => setLeaving(false)}>

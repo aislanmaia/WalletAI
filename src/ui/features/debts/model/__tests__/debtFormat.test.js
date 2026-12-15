@@ -221,11 +221,11 @@ describe("R-G12 autoria", () => {
   const consultant = { created_by: { user_id: "u1", name: "Ricardo Mendes", role: "consultant" }, entry_mode: "complete", created_at: "2026-07-18T15:00:00Z" };
   const quick = { created_by: { user_id: "u2", name: "Camila Souza", role: "owner" }, entry_mode: "quick", created_at: "2026-12-05T12:00:00Z" };
   const complete = { ...quick, entry_mode: "complete" };
-  it("consultor no detalhe: nome completo + “consultor” + data", () => {
-    expect(authorshipLine(consultant)).toBe("Cadastrada por Ricardo Mendes · consultor · 18/07/2026");
+  it("consultora no detalhe: nome completo + “(consultora)” + data", () => {
+    expect(authorshipLine(consultant)).toBe("Cadastrada por Ricardo Mendes (consultora) · 18/07/2026");
   });
-  it("consultor na lista: primeiro nome", () => {
-    expect(authorshipListMeta(consultant)).toBe("cadastrada por Ricardo · consultor");
+  it("consultora na lista: primeiro nome", () => {
+    expect(authorshipListMeta(consultant)).toBe("cadastrada por Ricardo (consultora)");
   });
   it("dono pelo rápido e pelo completo", () => {
     expect(authorshipLine(quick)).toBe("Cadastrada por Camila · cadastro rápido · 05/12/2026");
