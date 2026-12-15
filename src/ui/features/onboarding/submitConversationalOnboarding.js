@@ -1,5 +1,6 @@
 import { createAccount, listAccounts } from "../../../api/accounts";
 import { createCreditCard, listCreditCards } from "../../../api/creditCards";
+import { confirmOrganizationTimezone, getOrganization, updateOrganizationTimezone } from "../../../api/organizations";
 import { createGoal, listGoals } from "../../../api/goals";
 import {
   createOrganizationInvitations,
@@ -12,6 +13,9 @@ import {
 } from "../../data/onboardingAdapter";
 import { buildCreateCreditCardPayload } from "../../data/creditCardsAdapter.js";
 import { moneyInputStatus } from "../../money/moneyInput.js";
+import { deviceTimezone } from "../../time/timezoneCatalog.js";
+import { userTodayYmd } from "../../time/useUserToday.js";
+import { initialOnboardingZone, saveOnboardingTimezone } from "../timezone/onboarding/onboardingTimezone.js";
 import {
   findEquivalentRecurringSeries,
   persistOnboardingCategoryPicks,
@@ -20,7 +24,6 @@ import {
 } from "./onboardingApi.js";
 import {
   buildOrganizationDescription,
-  formatLocalIsoDate,
   parseOnboardingMoney,
 } from "./onboardingValueUtils.js";
 
@@ -60,10 +63,15 @@ function buildOrganizationName(firstName) {
  * Só a organização e a marca `onboarding_completed` podem derrubar o fluxo; o resto vira `warnings`.
  */
 export async function submitConversationalOnboarding(data) {
+  // F-K1: o fuso escolhido no resumo (ou o do aparelho) viaja na criação; só ids IANA chegam à API.
+  const timezone = initialOnboardingZone(data?.timezone ?? deviceTimezone());
+  // §3.6 (U): a data sugerida do cadastro é o dia no fuso escolhido, nunca o do aparelho.
+  const suggestedDay = () => userTodayYmd({ now: new Date(), userTimezone: timezone });
   const createPayload = {
     name: buildOrganizationName(data?.firstName),
     description: buildOrganizationDescription("personal"),
     org_type: "personal",
+    timezone,
   };
 
   let organization;
@@ -115,7 +123,7 @@ export async function submitConversationalOnboarding(data) {
           name,
           type: accountInput.type || "checking",
           currency: BASE_CURRENCY,
-          initial_date: formatLocalIsoDate(new Date()),
+          initial_date: suggestedDay(),
         };
         if (balance != null) body.initial_balance = balance;
         created.account = await createAccount(orgId, body);
@@ -171,7 +179,7 @@ export async function submitConversationalOnboarding(data) {
           value,
           payment_method: "pix",
           frequency: "monthly",
-          start_date: formatLocalIsoDate(new Date()),
+          start_date: suggestedDay(),
           day_of_month: day,
           value_kind: "exact",
         };
@@ -231,6 +239,18 @@ export async function submitConversationalOnboarding(data) {
   } catch (error) {
     throw new Error(formatOnboardingApiError(error));
   }
+
+  // F-K2: depois de `onboarding_completed`, confirma o fuso (ou troca, se o escolhido não é o da organização).
+  // Falha vira aviso e não derruba o cadastro.
+  const timezoneResult = await saveOnboardingTimezone({
+    organization,
+    chosen: timezone,
+    confirm: confirmOrganizationTimezone,
+    change: updateOrganizationTimezone,
+    reload: getOrganization,
+  });
+  if (timezoneResult.ok) organization = timezoneResult.organization?.id ? timezoneResult.organization : organization;
+  else warnings.push(timezoneResult.notice);
 
   const organizationsResponse = await getMyOrganizations().catch(() => ({ organizations: [], total: 0 }));
 

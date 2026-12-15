@@ -6,6 +6,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FAKE_TODAY, dashboardApi } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Card "Próximos 14 dias" (#375): as ocorrências da projeção de recorrências na janela
@@ -30,7 +32,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
 });
 afterEach(() => {
@@ -178,7 +180,7 @@ describe("DashboardPage — Próximos 14 dias (#375)", () => {
   });
 
   it("virada de mês: de 25/01 a 08/02 as datas saem em ordem, com o mês certo", async () => {
-    vi.setSystemTime(new Date(2026, 0, 25, 10, 0, 0));
+    vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 0, 25, 10, 0, 0)));
     serve([
       item("c", "2026-02-08", "Borda", "3.00"),
       item("b", "2026-02-01", "Fevereiro", "2.00"),
@@ -196,7 +198,7 @@ describe("DashboardPage — Próximos 14 dias (#375)", () => {
     const prev = process.env.TZ;
     process.env.TZ = "America/Sao_Paulo";
     try {
-      vi.setSystemTime(new Date(2026, 3, 15, 23, 30, 0)); // 15/04 23:30 local = 16/04 02:30 UTC
+      vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 3, 15, 23, 30, 0))); // 15/04 23:30 local = 16/04 02:30 UTC
       serve([item("a", "2026-04-16", "Amanhã", "10.00"), item("b", "2026-04-29", "Borda", "5.00"), item("c", "2026-04-30", "Fora", "1.00")]);
       await renderDash();
       const el = await card();

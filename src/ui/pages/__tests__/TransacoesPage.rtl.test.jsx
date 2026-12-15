@@ -130,6 +130,7 @@ vi.mock("../../../api/accounts", () => ({
 }));
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   localStorage.clear();
@@ -819,13 +820,13 @@ describe("<TransacoesPage> — liquidação (S1)", () => {
       transactions: [
         { id: "tx-pend", date: "21/05", desc: "Boleto luz", cat: "Casa", val: -100, method: "Pix",
           type: "expense", icon: "💡", status: "confirmado", rec: false, tags: [],
-          settled: false, settleable: true, paidAt: null },
+          settled: false, settleable: true, paidOn: null },
         { id: "tx-paga", date: "22/05", desc: "Mercado", cat: "Alimentação", val: -50, method: "Pix",
           type: "expense", icon: "🍽", status: "confirmado", rec: false, tags: [],
-          settled: true, settleable: true, paidAt: "2026-05-22T12:00:00" },
+          settled: true, settleable: true, paidOn: "2026-05-22" },
         { id: "tx-cartao", date: "23/05", desc: "Notebook", cat: "Compras", val: -4299,
           method: "Cartão de crédito", paymentMethodKey: "credito", type: "expense", icon: "💳",
-          status: "confirmado", rec: false, tags: [], settled: false, settleable: false, paidAt: null },
+          status: "confirmado", rec: false, tags: [], settled: false, settleable: false, paidOn: null },
       ],
       total: 3,
       hasMore: false,
@@ -1120,7 +1121,7 @@ it("cancelar no modal NÃO liquida", async () => {
       transactions: [
         { id: "tx-sal", date: "21/05", desc: "Salário", cat: "Receita", val: 5000, method: "Pix",
           type: "income", icon: "💰", status: "confirmado", rec: false, tags: [],
-          settled, settleable: true, paidAt: settled ? "2026-05-21T12:00:00" : null },
+          settled, settleable: true, paidOn: settled ? "2026-05-21" : null },
       ],
       total: 1,
       hasMore: false,
@@ -1141,7 +1142,7 @@ it("cancelar no modal NÃO liquida", async () => {
       transactions: [
         { id: "tx-mob", date: "21/05", desc: "Padaria", cat: "Alimentação", val: -80, method: "Pix",
           type: "expense", icon: "🥖", status: "confirmado", rec: false, tags: [],
-          settled: false, settleable: true, paidAt: null },
+          settled: false, settleable: true, paidOn: null },
       ],
       total: 1,
       hasMore: false,
@@ -1490,7 +1491,7 @@ describe("<TransacoesPage> — desambiguação de nomes (S2)", () => {
       transactions: [
         { id: "t1", date: "21/05", desc: "Almoço", cat: "Alimentação", val: -40, method: "Pix",
           type: "expense", icon: "🍽", status: "confirmado", rec: false, tags: [],
-          settled: true, settleable: true, paidAt: "2026-05-21T12:00:00" },
+          settled: true, settleable: true, paidOn: "2026-05-21" },
       ],
       total: 1, hasMore: false, removeTransaction: vi.fn(), setTransactionSettled: vi.fn(),
     });
@@ -1509,7 +1510,7 @@ describe("<TransacoesPage> — desambiguação de nomes (S2)", () => {
       transactions: [
         { id: "t-pend", date: "21/05", desc: "Boleto luz", cat: "Casa", val: -100, method: "Pix",
           type: "expense", icon: "💡", status: "confirmado", rec: false, tags: [],
-          settled: false, settleable: true, paidAt: null },
+          settled: false, settleable: true, paidOn: null },
       ],
       total: 1, hasMore: false, removeTransaction: vi.fn(), setTransactionSettled: vi.fn(),
     });
@@ -1533,7 +1534,7 @@ describe("<TransacoesPage> — desambiguação de nomes (S2)", () => {
       transactions: [
         { id: "t-ok", date: "21/05", desc: "Almoço", cat: "Alimentação", val: -40, method: "Pix",
           type: "expense", icon: "🍽", status: "confirmado", rec: false, tags: [],
-          settled: true, settleable: true, paidAt: "2026-05-21T12:00:00" },
+          settled: true, settleable: true, paidOn: "2026-05-21" },
       ],
       total: 1, hasMore: false, removeTransaction: vi.fn(), setTransactionSettled: vi.fn(),
     });
@@ -1948,10 +1949,10 @@ describe("<TransacoesPage> — lançamentos cobertos por âncora (S4)", () => {
       transactions: [
         { id: "t-antigo", date: "10/08/2026", desc: "Compra antiga", cat: "Casa", val: -100,
           method: "Pix", type: "expense", icon: "🏠", status: "confirmado", rec: false, tags: [],
-          settled: true, settleable: true, paidAt: "2026-08-10T12:00:00", accountId: "acc-1" },
+          settled: true, settleable: true, paidOn: "2026-08-10", accountId: "acc-1" },
         { id: "t-novo", date: "20/08/2026", desc: "Compra nova", cat: "Casa", val: -50,
           method: "Pix", type: "expense", icon: "🏠", status: "confirmado", rec: false, tags: [],
-          settled: true, settleable: true, paidAt: "2026-08-20T12:00:00", accountId: "acc-1" },
+          settled: true, settleable: true, paidOn: "2026-08-20", accountId: "acc-1" },
       ],
       total: 2, hasMore: false, removeTransaction: vi.fn(), setTransactionSettled: vi.fn(),
     });
@@ -2030,10 +2031,10 @@ describe("<TransacoesPage> — estabilidade das linhas (issue #66)", () => {
       transactions: [
         { id: "row-a", date: "21/05", desc: "Almoço", cat: "Alimentação", val: -40, method: "Pix",
           type: "expense", icon: "🍽", status: "confirmado", rec: false, tags: [],
-          settled: true, settleable: true, paidAt: "2026-05-21T12:00:00" },
+          settled: true, settleable: true, paidOn: "2026-05-21" },
         { id: "row-b", date: "22/05", desc: "Salário", cat: "Receita", val: 5000,
           method: "Transferência", type: "income", icon: "💸", status: "confirmado", rec: false,
-          tags: [], settled: true, settleable: true, paidAt: "2026-05-22T12:00:00" },
+          tags: [], settled: true, settleable: true, paidOn: "2026-05-22" },
       ],
       total: 2,
       hasMore: false,
@@ -2067,7 +2068,7 @@ describe("<TransacoesPage> — estabilidade das linhas (issue #66)", () => {
       transactions: [
         { id: "row-a", date: "21/05", desc: "Almoço", cat: "Alimentação", val: -40, method: "Pix",
           type: "expense", icon: "🍽", status: "confirmado", rec: false, tags: [],
-          settled: false, settleable: true, paidAt: null },
+          settled: false, settleable: true, paidOn: null },
       ],
       total: 1, hasMore: false, removeTransaction: vi.fn(),
       setTransactionSettled: vi.fn().mockResolvedValue({ settled: true }),
@@ -2156,7 +2157,7 @@ describe("<TransacoesPage> — detalhe mostra a conta (#267)", () => {
       transactions: [
         { id: "tx-feira", date: "03/11", desc: "Feira", cat: "Alimentação", val: -100, method: "Pix",
           type: "expense", icon: "🍽", status: "confirmado", rec: false, tags: [],
-          settled: true, settleable: true, paidAt: "2026-11-03T12:00:00", accountId: "acc-b" },
+          settled: true, settleable: true, paidOn: "2026-11-03", accountId: "acc-b" },
       ],
       total: 1, hasMore: false, removeTransaction: vi.fn(), setTransactionSettled: vi.fn(),
     });

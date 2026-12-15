@@ -7,7 +7,7 @@ import { PageTitle, Btn } from "../../components/primitives";
 import { formatMoney } from "../../money/formatMoney.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
 import { moneyInputStatus, parseMoneyInputFor } from "../../money/moneyInput.js";
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { useUserToday } from "../../time/useUserToday.js";
 import { accountMeta } from "../accounts/accountMeta.js";
 import { listAccounts } from "../../../api/accounts";
 import { getOrgBalances } from "../../../api/balances";
@@ -96,7 +96,9 @@ export function ContributionModal({ goal, organizationId = null, live = false, o
   const ctx = useContributionContext(organizationId, currency, live);
 
   const [valor, setValor] = useState("");
-  const [date, setDate] = useState(() => todayLocalYmd());
+  // Data sugerida e teto do aporte = hoje do USUÁRIO (F-H3), nunca o relógio/fuso do aparelho.
+  const userToday = useUserToday();
+  const [date, setDate] = useState(userToday);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [source, setSource] = useState("");
@@ -122,7 +124,7 @@ export function ContributionModal({ goal, organizationId = null, live = false, o
 
   const status = moneyInputStatus(valor, currency);
   const amount = status === "ok" ? parseMoneyInputFor(valor, currency) : null;
-  const futureDate = !!date && date > todayLocalYmd();
+  const futureDate = !!date && date > userToday;
   const needsAccounts = live && !ctx.loading;
   const noAccount = needsAccounts && accounts.length === 0;
   const newOk = dest !== NEW || newName.trim().length > 0;
@@ -263,7 +265,7 @@ export function ContributionModal({ goal, organizationId = null, live = false, o
         ) : null}
 
         <Field label="Data do aporte" htmlFor="contrib-date">
-          <input id="contrib-date" type="date" style={inputStyle} value={date} max={todayLocalYmd()} onChange={(e) => setDate(e.target.value)} aria-invalid={futureDate || undefined} />
+          <input id="contrib-date" type="date" style={inputStyle} value={date} max={userToday} onChange={(e) => setDate(e.target.value)} aria-invalid={futureDate || undefined} />
           {futureDate ? <span role="alert" style={{ ...G, display: "block", fontSize: 11, color: T.red, marginTop: 4 }}>A data não pode ser no futuro</span> : null}
         </Field>
         <Field label="Observação (opcional)" htmlFor="contrib-note"><input id="contrib-note" style={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} placeholder="ex: sobra do mês" /></Field>

@@ -12,7 +12,8 @@ import { CONTROL_H, PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../..
 import { TYPE } from "../../../typography";
 import { useUrlChoice } from "../../../routing/useUrlChoice.js";
 import { familyColor } from "../model/debtFamilies.js";
-import { actionAvailability, authorshipLine, localToday } from "../model/debtFormat.js";
+import { actionAvailability, authorshipLine } from "../model/debtFormat.js";
+import { PendingToday, useBlockToday } from "../../cardHub/useToday.js";
 import { useDebt } from "../model/hooks/useDebt.js";
 import { useDebtEvents } from "../model/hooks/useDebtEvents.js";
 import { useDebtSchedule } from "../model/hooks/useDebtSchedule.js";
@@ -105,10 +106,16 @@ function Tabs({ tab, onChange, isMobile, tabs = TABS }) {
  * página. A aba ativa fica em estado local, `onBack` volta, o topo do celular é da página hospedeira e não há link para Transações
  * (a transação é da organização do cliente). Todo caminho que o piloto abriria por rota (`/debts`, `/debts/new/complete`) sai por `onNavigate`.
  */
-export function DebtDetailScreen({ organizationId, debtId, isMobile = false, today: todayProp = null, onNavigate = null, readOnly = false, embedded = false, audience = null, onBack = null, backLabel = "Dívidas" }) {
+export function DebtDetailScreen({ today: todayProp = null, ...props }) {
+  // F-H2: sem o hoje da organização (ou o do cliente, no relatório do consultor) o detalhe é Carregando/Erro; nunca o dia do aparelho.
+  const block = useBlockToday(todayProp);
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <DebtDetailContent {...props} today={block.today} />;
+}
+
+function DebtDetailContent({ organizationId, debtId, isMobile = false, today, onNavigate = null, readOnly = false, embedded = false, audience = null, onBack = null, backLabel = "Dívidas" }) {
   const router = useRouter({ warn: false });
   const go = onNavigate ?? ((to, search) => router?.navigate?.(search ? { to, search } : { to }));
-  const today = todayProp ?? localToday();
   const debtRes = useDebt({ organizationId, debtId });
   const [tabUrl, setTabUrl] = useUrlChoice("tab", ["schedule", "simulate", "terms"]);
   const [tabLocal, setTabLocal] = useState(null);

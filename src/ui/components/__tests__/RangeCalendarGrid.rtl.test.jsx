@@ -13,6 +13,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { RangeCalendarGrid } from "../RangeCalendarGrid.jsx";
 import { acaoDoClique } from "../LocaleDateRangePicker.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 

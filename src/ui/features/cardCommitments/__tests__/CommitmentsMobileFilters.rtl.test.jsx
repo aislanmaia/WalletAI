@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { TODAY_DATE, routesFor } from "./commitmentsFixture.js";
 import { mountMobile, text } from "./mobileMount.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let view;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });

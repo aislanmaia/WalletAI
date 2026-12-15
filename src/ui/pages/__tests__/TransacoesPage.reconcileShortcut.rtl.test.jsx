@@ -89,6 +89,7 @@ import { TransacoesPage } from "../TransacoesPage.jsx";
 import contract from "../../../api/__fixtures__/statement_import.example.json";
 import { normalizeStatementImport } from "../../../api/statementImports";
 import { passedStepsOf, stepProgress } from "../../features/statementImport/reconciliationSteps.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ACC_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ACC_B = "bbbbbbbb-0000-4000-8000-000000000002";

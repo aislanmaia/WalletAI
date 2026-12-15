@@ -327,6 +327,11 @@ export function useSession() {
     }));
   }, []);
 
+  /** Aplica à sessão a resposta de `PATCH /users/me` (ex.: o fuso próprio): o usuário muda sem recarregar. */
+  const updateUser = useCallback((patch) => {
+    setSession((current) => (current.user && patch ? { ...current, user: { ...current.user, ...patch } } : current));
+  }, []);
+
   const completeOnboarding = useCallback((onboardingResult) => {
     const nextSession = buildSessionAfterOnboarding({
       currentSession: session,
@@ -353,5 +358,6 @@ export function useSession() {
     requestPasswordReset,
     resetPasswordWithToken,
     setActiveOrganization,
+    updateUser,
   };
 }

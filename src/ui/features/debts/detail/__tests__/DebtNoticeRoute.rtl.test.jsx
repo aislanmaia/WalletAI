@@ -19,6 +19,7 @@ import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { finclaRootSearchSchema } from "../../../../routing/finclaRootSearchSchema.js";
 import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const ORG = "org-1";

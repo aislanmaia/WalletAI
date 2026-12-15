@@ -223,7 +223,7 @@ const comMoedaDeLeitura = (bruto: ConsultantSummaryResponse): ConsultantSummaryR
 
 export const getConsultantSummary = async (
   params?: ConsultantSummaryQuery
-): Promise<ConsultantSummaryResponse> => {
+): Promise<ConsultantSummaryResponse & TimezonesDiffer> => {
   const response = await apiClient.get<ConsultantSummaryResponse>(
     '/consultant/summary',
     { params }
@@ -231,7 +231,29 @@ export const getConsultantSummary = async (
   return comMoedaDeLeitura(response.data);
 };
 
-export const getConsultantClients = async (): Promise<ConsultantClientsResponse> => {
+/**
+ * O hoje e o fuso da organização de cada cliente (SPEC-backend §4.1, F-H4): o "hoje" de um cliente é o `today` do item,
+ * nunca o do consultor nem o do aparelho. Ausente = contrato antigo (o bloco do cliente fica em erro, nunca num dia inventado).
+ */
+export interface ConsultantClientDay {
+  /** "YYYY-MM-DD", o hoje da organização cliente pelo relógio do pedido. */
+  today?: string;
+  /** Fuso IANA da organização cliente. */
+  timezone?: string;
+}
+
+/**
+ * `timezones_differ`: as organizações da carteira não estão todas no mesmo fuso (SPEC-backend §4.1). Tipado e NÃO desenhado:
+ * nenhum elemento da SPEC-telas §2 o mostra (leitura do orquestrador de F-H4).
+ */
+export interface TimezonesDiffer {
+  timezones_differ?: boolean;
+}
+
+export type ConsultantClientsWithDay = Omit<ConsultantClientsResponse, 'clients'> &
+  TimezonesDiffer & { clients: Array<ConsultantClientsResponse['clients'][number] & ConsultantClientDay> };
+
+export const getConsultantClients = async (): Promise<ConsultantClientsWithDay> => {
   const response = await apiClient.get<ConsultantClientsResponse>(
     '/consultant/clients'
   );

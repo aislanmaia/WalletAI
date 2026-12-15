@@ -7,6 +7,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FAKE_TODAY, dashboardApi } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * "Ver todas" de Últimas transações: LINK de verdade (href, Ctrl/Cmd+clique abre nova aba, clique simples navega no app)

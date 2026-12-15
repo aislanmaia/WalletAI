@@ -14,6 +14,7 @@ import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { DebtsPage } from "../../../../pages/DebtsPage.jsx";
 import { fixtures, installCreateHttp, ok } from "./createHarness.js";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); NAVIGATE.mockClear(); });

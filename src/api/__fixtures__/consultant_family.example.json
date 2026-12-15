@@ -27,7 +27,8 @@
         }
       ],
       "unavailable": null
-    }
+    },
+    "timezones_differ": true
   },
   "financial_health_index": {
     "index": 61.0,
@@ -64,7 +65,8 @@
         }
       ],
       "unavailable": null
-    }
+    },
+    "timezones_differ": false
   },
   "total_credit_card_debt": {
     "total_debt": {
@@ -105,7 +107,8 @@
         }
       ],
       "unavailable": null
-    }
+    },
+    "timezones_differ": false
   },
   "cash_flow": {
     "monthly_data": [
@@ -157,7 +160,8 @@
         }
       ],
       "unavailable": null
-    }
+    },
+    "timezones_differ": false
   },
   "expenses_by_category": {
     "categories": [
@@ -203,7 +207,8 @@
         }
       ],
       "unavailable": null
-    }
+    },
+    "timezones_differ": false
   },
   "income_commitment": {
     "monthly_data": [
@@ -235,7 +240,8 @@
         }
       ],
       "unavailable": null
-    }
+    },
+    "timezones_differ": false
   },
   "clients": {
     "total": 2,
@@ -266,7 +272,9 @@
         "patrimonio_converted": {
           "amount": "82500.00",
           "currency": "BRL"
-        }
+        },
+        "timezone": "America/Sao_Paulo",
+        "today": "2026-06-30"
       },
       {
         "organization_id": "b18d6f04-9e77-42a3-a5c8-1d2e3f4a5b6c",
@@ -287,7 +295,9 @@
         "patrimonio": null,
         "health_computed_at": null,
         "pending_activation": true,
-        "patrimonio_converted": null
+        "patrimonio_converted": null,
+        "timezone": "Europe/Lisbon",
+        "today": "2026-07-01"
       }
     ],
     "patrimonio_consolidation": {
@@ -340,7 +350,8 @@
       }
     ],
     "total": 2,
-    "as_of_date": "2026-06-30"
+    "as_of_date": "2026-06-30",
+    "timezones_differ": false
   },
   "client_profile": {
     "organization_id": "3f7a1b2c-8d4e-4f10-9a55-2c6b7e0d1a33",
@@ -359,5 +370,143 @@
       "amount": "8000.00",
       "currency": "BRL"
     }
+  },
+  "active_goals_count": {
+    "active_goals_count": 4,
+    "organizations_count": 2,
+    "as_of_date": "2026-06-30",
+    "timezones_differ": true
+  },
+  "goals_progress_by_type": {
+    "by_type": [
+      {
+        "goal_name": "Reserva de emergência",
+        "avg_progress": 42.5,
+        "count": 2
+      }
+    ],
+    "organizations_count": 2,
+    "as_of_date": "2026-06-30",
+    "timezones_differ": true
+  },
+  "distribution": {
+    "timezones_differ": false,
+    "period_start": "2026-01-01",
+    "period_end": "2026-06-30",
+    "reading_currency": "BRL",
+    "total_expenses": {
+      "amount": "20600.00",
+      "currency": "BRL"
+    },
+    "client_count": 3,
+    "clients_with_expenses": 2,
+    "clients_without_expenses": 1,
+    "clients_converted": 2,
+    "clients_not_converted": 0,
+    "categories": [
+      {
+        "name": "Moradia",
+        "total": {
+          "amount": "12000.00",
+          "currency": "BRL"
+        },
+        "percentage": 58.25,
+        "client_count": 2
+      },
+      {
+        "name": "Alimentação",
+        "total": {
+          "amount": "8600.00",
+          "currency": "BRL"
+        },
+        "percentage": 41.75,
+        "client_count": 2
+      }
+    ],
+    "original_currency_slices": [
+      {
+        "organization_id": "b18d6f04-9e77-42a3-a5c8-1d2e3f4a5b6c",
+        "category_id": "housing",
+        "category_name": "Moradia",
+        "amount": {
+          "amount": "1000.00",
+          "currency": "EUR"
+        },
+        "included_in_converted_total": true
+      }
+    ],
+    "conversion_issues": [
+      {
+        "organization_id": "7c3f1a2e-5b40-4d9c-8e21-9a6f0b3d4c15",
+        "reason": "quotation_unavailable"
+      }
+    ],
+    "conversion_rates": [
+      {
+        "base": "EUR",
+        "quote": "BRL",
+        "rate": "6.1234000000",
+        "quoted_on": "2026-06-30"
+      }
+    ],
+    "converted_cohorts": [
+      {
+        "base_currency": "EUR",
+        "reading_currency": "BRL",
+        "client_count": 1,
+        "original_total": {
+          "amount": "1000.00",
+          "currency": "EUR"
+        },
+        "converted_total": {
+          "amount": "6123.40",
+          "currency": "BRL"
+        }
+      }
+    ],
+    "highlights": {
+      "top_categories": [
+        {
+          "name": "Moradia",
+          "percentage": 58.25,
+          "client_count": 2
+        }
+      ],
+      "combined_percentage": 58.25
+    }
+  },
+  "contributors": {
+    "timezones_differ": false,
+    "category_name": "Moradia",
+    "category_total": {
+      "amount": "12000.00",
+      "currency": "BRL"
+    },
+    "reading_currency": "BRL",
+    "period_start": "2026-01-01",
+    "period_end": "2026-06-30",
+    "client_count": 2,
+    "clients_not_converted": 0,
+    "clients": [
+      {
+        "organization_id": "b18d6f04-9e77-42a3-a5c8-1d2e3f4a5b6c",
+        "client_name": "Cliente Exemplo",
+        "total": {
+          "amount": "7000.00",
+          "currency": "BRL"
+        },
+        "percentage_of_category": 58.33
+      },
+      {
+        "organization_id": "7c3f1a2e-5b40-4d9c-8e21-9a6f0b3d4c15",
+        "client_name": "Outro Cliente",
+        "total": {
+          "amount": "5000.00",
+          "currency": "BRL"
+        },
+        "percentage_of_category": 41.67
+      }
+    ],
+    "truncated": false
   }
 }

@@ -9,6 +9,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import { mapApiTransactionToUi } from "../../../data/transactionsAdapter.js";
 import { TxRow } from "../../../pages/TransacoesPage.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 

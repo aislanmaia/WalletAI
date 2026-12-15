@@ -11,6 +11,8 @@ import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSum
 import { T } from "../../tokens";
 import { BALANCE_TONES } from "../../features/dashboard/overviewTones.js";
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Corpo de cada detalhe da gaveta de avisos (pacote 2b): A categoria em alta, B orçamento apertado, C orçamento
@@ -36,7 +38,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
   onNav.mockClear();
 });
@@ -537,7 +539,7 @@ describe("D · mesmos números da barra 'da sua renda'", () => {
   };
 
   async function compare({ now, expectedIncome, spent }) {
-    vi.setSystemTime(now);
+    vi.setSystemTime(deviceAheadOfOrg(now));
     serve({ alerts: [], summary: summaryWith({ expenses: spent }) });
     await renderDash();
     const bar = barNumbers();

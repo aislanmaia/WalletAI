@@ -8,6 +8,7 @@ vi.mock("../../../../api/transactions", () => ({
 
 import { getTransactionsFacets } from "../../../../api/transactions";
 import { useTransactionsFacetCounts } from "../useTransactionsFacetCounts.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 

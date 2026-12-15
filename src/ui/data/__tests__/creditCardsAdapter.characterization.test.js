@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCard, fakeInvoice, fakeItem, installFakeCardsApi } from "../../../test/fakeCardsApi.js";
 import { listCreditCardsForUi } from "../creditCardsAdapter.js";
 
+// O "hoje" é o da organização e chega como argumento: aqui, o dia do relógio fixado do teste.
+const todayYmd = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+
 /**
  * Caracterização de QUAL fatura a tela de Cartões trata como "atual".
  *
@@ -30,7 +34,7 @@ const item = (id, year, month, extra = {}) => fakeItem({ id, year, month, ...ext
 
 async function loadFirstCard({ card = fakeCard(), invoices, breakdownTotals }) {
   api = installFakeCardsApi({ cards: [card], invoices: { [card.id]: invoices }, breakdownTotals, today: TODAY });
-  const result = await listCreditCardsForUi("org-1");
+  const result = await listCreditCardsForUi("org-1", todayYmd());
   return result.cards[0];
 }
 

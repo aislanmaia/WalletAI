@@ -20,6 +20,7 @@ vi.mock("../../../../api/goals", () => ({
 }));
 
 import { useGoalsData } from "../useGoalsData.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const goal = (current, id = "g1") => ({
   id, name: "Viagem", description: null, target_amount: 6000, current_amount: current,

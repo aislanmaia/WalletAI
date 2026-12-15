@@ -83,6 +83,8 @@ export interface User {
   avatar_url: string | null;
   phone: string | null;
   onboarding_completed: boolean;
+  /** Fuso IANA do usuário; `null` = usa o da organização. Só muda data sugerida e hora de aviso. */
+  timezone?: string | null;
   /** Chaves estáveis dos motivos do onboarding (1 a 5); `null`/ausente = não informado. */
   onboarding_motives?: OnboardingMotive[] | null;
   created_at: string;
@@ -158,7 +160,6 @@ export interface Invoice {
   currency: string;
   status: InvoiceStatus;
   due_date: string;
-  paid_at: string | null;
   payment_method: InvoicePaymentMethod | null;
   invoice_url: string | null;
   pdf_url: string | null;
@@ -232,6 +233,8 @@ export interface UpdateProfileRequest {
   phone?: string | null;
   onboarding_completed?: boolean | null;
   onboarding_motives?: OnboardingMotive[] | null;
+  /** Fuso IANA próprio do usuário; `null` = usa o da organização (SPEC-backend §4.2). */
+  timezone?: string | null;
 }
 
 // ===== ORGANIZAÇÕES =====
@@ -259,6 +262,12 @@ export interface Organization {
    *  saúde compara o gasto. */
   monthly_income: number | null;
   avatar_url: string | null;
+  /** Fuso IANA da organização (relógio contábil). Ausente = contrato antigo: erro de contrato, não SP. */
+  timezone: string;
+  /** A dona já confirmou o fuso? Ausente = a pergunta única não aparece. */
+  timezone_confirmed: boolean;
+  /** Hoje da organização, `YYYY-MM-DD`, pelo relógio do pedido: a única fonte de "hoje" das regras de dinheiro. */
+  today: string;
   created_at: string;
   updated_at: string | null;
 }
@@ -590,8 +599,8 @@ export interface CreateTransactionRequest {
   refund_of_transaction_id?: number | null;
   /** Conta de liquidação (Fase 0). Omitido => conta default da org. */
   account_id?: string | null;
-  /** Quando preenchido, a transação nasce paga (status='paid'); omitir => compromisso pendente (confirmed). */
-  paid_at?: string | null;
+  /** Dia civil do pagamento ("YYYY-MM-DD", nunca instante). Preenchido, a transação nasce paga (status='paid'); omitir => compromisso pendente (confirmed). */
+  paid_on?: string | null;
 }
 
 export interface UpdateTransactionRequest {
@@ -633,8 +642,8 @@ export interface Transaction {
    * `'pending' | 'completed' | 'cancelled'`, que nunca correspondeu à resposta real.
    */
   status: 'paid' | 'confirmed' | 'pending' | 'cancelled';
-  /** Momento do caixa. `null` = não pago — e então fora do saldo da conta. */
-  paid_at?: string | null;
+  /** Dia do caixa ("YYYY-MM-DD", SPEC-backend §4.4). `null` = não pago — e então fora do saldo da conta. */
+  paid_on?: string | null;
   /** Conta de liquidação (Fase 0). */
   account_id?: string | null;
   recurring: boolean;

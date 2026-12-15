@@ -18,6 +18,7 @@ import { clearDebtNotice } from "../../debts/shared/debtNotice.jsx";
 import { hold } from "../../debts/model/hooks/__tests__/debtHttpDouble.js";
 import { ACCOUNT, CREATED, installCreateHttp, ok } from "../../debts/create/__tests__/createHarness.js";
 import { ConsultantClientDebtsTab, installmentsOverIncome } from "../ConsultantClientDebtsTab.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-05";

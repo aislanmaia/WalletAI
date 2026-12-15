@@ -40,6 +40,7 @@ import {
   getTotalCreditCardDebt,
 } from "../../../../api/consultant";
 import { ConsultantInsightsPage } from "../ConsultantInsightsPage.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => {
   navigate.mockReset();

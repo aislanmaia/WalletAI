@@ -10,6 +10,7 @@ import { moneyInputStatus, parseMoneyInputFor } from "../money/moneyInput.js";
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
 import { baseMoneyFormatters } from "../money/useBaseCurrencyMoney.js";
 import { MOEDA_PADRAO } from "../money/currencyRegistry.js";
+import { PendingToday, useBlockToday } from "../features/cardHub/useToday.js";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const parseBRL = (s) => Number(String(s ?? "").replace(/\s/g, "").replace(/\./g, "").replace(",", ".")) || 0;
@@ -18,7 +19,7 @@ const cap = { ...G, fontSize: 11, fontWeight: 700, letterSpacing: "0.09em", text
 const itemKey = (i) => `${i.kind}:${i.tag_id ?? "none"}`;
 
 const MOCK = {
-  year: new Date().getFullYear(), month: new Date().getMonth() + 1, has_plan: true, status: "active", notes: "",
+  has_plan: true, status: "active", notes: "",
   planned_income: 7000, planned_expense: 4500, actual_income: 7500, actual_expense: 5230,
   items: [
     { tag_id: "t1", tag_name: "Alimentação", kind: "expense", planned: 1200, actual: 1560, variance: 360, in_plan: true },
@@ -74,7 +75,14 @@ function CompareCard({ title, planned, actual, kind, fmt }) {
 }
 
 /** M5 — Planejado × Realizado. Sub-área "planned" do hub. */
-export function PlannedVsActualPage({ organizationId = null, dataMode = "live", isMobile = false }) {
+export function PlannedVsActualPage(props) {
+  // F-H2: o mês aberto é o de hoje da organização; sem o dia ainda, Carregando/Erro (nunca o mês do relógio do aparelho).
+  const block = useBlockToday();
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <PlannedVsActualContent {...props} today={block.today} />;
+}
+
+function PlannedVsActualContent({ organizationId = null, dataMode = "live", isMobile = false, today }) {
   const live = shouldUseRealData(organizationId, dataMode);
   // O plano é na moeda base (#284): numa organização em US$, "1,500" é 1500.
   const orgBase = useOrganizationBaseCurrency(organizationId, { enabled: live });
@@ -84,7 +92,7 @@ export function PlannedVsActualPage({ organizationId = null, dataMode = "live", 
   const moneyCurrency = live ? orgBase.currency : MOEDA_PADRAO;
   const fmt = useMemo(() => baseMoneyFormatters(moneyCurrency).fmtIntl, [moneyCurrency]);
   const isWide = useIsWide(1024);
-  const now = useMemo(() => ({ year: new Date().getFullYear(), month: new Date().getMonth() + 1 }), []);
+  const now = useMemo(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }), [today]);
   const [cursor, setCursor] = useState(now);
   const { data: liveData, loading, error, saving, save } = useMonthlyPlanData({ organizationId, year: cursor.year, month: cursor.month, enabled: live });
   const data = live ? liveData : MOCK;

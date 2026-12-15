@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import {
   buildTransactionsFacetsQuery,
   getTransactionsFacetsForUi,
@@ -46,10 +47,12 @@ export function useTransactionsFacetCounts({
     if (enabled) everEnabled.current = true;
   }, [enabled]);
 
+  // Os períodos relativos se contam do hoje da ORGANIZAÇÃO; sem o dia ainda nada é pedido.
+  const { today: orgToday } = useOrganizationToday();
   const query = useMemo(() => {
-    if (!organizationId) return null;
-    return buildTransactionsFacetsQuery({ organizationId, ...filters });
-  }, [organizationId, filters]);
+    if (!organizationId || !orgToday) return null;
+    return buildTransactionsFacetsQuery({ organizationId, ...filters, today: orgToday });
+  }, [organizationId, orgToday, filters]);
 
   // Assinatura por CONTEÚDO. `filters` é um objeto novo a cada quadro da
   // página (ela recalcula com `visible` maior no scroll infinito), então

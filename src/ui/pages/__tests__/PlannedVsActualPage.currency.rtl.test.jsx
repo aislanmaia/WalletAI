@@ -7,12 +7,13 @@
  * MSW), sem dublê de hook.
  */
 import React from "react";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse, delay } from "msw";
 import { setupServer } from "msw/node";
 
 import { PlannedVsActualPage } from "../PlannedVsActualPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "55555555-5555-4555-8555-555555555555";
 let baseCurrency;

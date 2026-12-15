@@ -42,7 +42,7 @@ export const CHANGED_FIELD_LABEL = {
   type: "tipo",
   date: "data",
   status: "situação",
-  paid_at: "data de pagamento",
+  paid_on: "data de pagamento",
   account: "conta",
   payment_method: "forma de pagamento",
   tags: "categoria ou etiquetas",

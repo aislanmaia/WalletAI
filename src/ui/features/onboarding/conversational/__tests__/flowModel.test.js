@@ -286,6 +286,17 @@ describe("summaryRows (R9)", () => {
   });
 });
 
+describe("toSubmitData: timezone (F-K1)", () => {
+  it("carries the chosen IANA zone when given, in the happy path and in skipAll", () => {
+    expect(toSubmitData(happy(), { timezone: "America/New_York" }).timezone).toBe("America/New_York");
+    const skipped = run(initialState("Marina"), { type: A.SKIP_ALL });
+    expect(toSubmitData(skipped, { timezone: "Asia/Tokyo" })).toMatchObject({ skipAll: true, timezone: "Asia/Tokyo" });
+  });
+  it("has no timezone key when none is given (the submit then applies the device or default)", () => {
+    expect(toSubmitData(happy())).not.toHaveProperty("timezone");
+  });
+});
+
 describe("toSubmitData (contract 00-contract.md)", () => {
   it("full journey", () => {
     expect(toSubmitData(happy())).toEqual({

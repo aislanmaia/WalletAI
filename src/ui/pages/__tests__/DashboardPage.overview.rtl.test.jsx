@@ -17,6 +17,8 @@ import {
   dashboardApi,
   defaultSummary,
 } from "../../../test/fakeDashboardApi.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Card principal e topo da Visão Geral (#369), com a API dublada pela rede (MSW) e o hook de
@@ -42,7 +44,7 @@ afterAll(() => server.close());
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
 });
 afterEach(() => {
@@ -256,7 +258,7 @@ describe("topo da Visão Geral — saudação e frase do estado", () => {
   });
 
   it("às 22:30 locais o pedido de avisos leva o dia LOCAL (o UTC já seria o dia seguinte)", async () => {
-    vi.setSystemTime(new Date(2026, 3, 15, 22, 30, 0));
+    vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 3, 15, 22, 30, 0)));
     serve({ alerts: [apiBudgetNearLimit({ name: "Lazer", usage: 86, daysRemaining: 10 })] });
     await renderDash();
     expect(screen.getByTestId("overview-greeting").textContent).toBe("Boa noite,");

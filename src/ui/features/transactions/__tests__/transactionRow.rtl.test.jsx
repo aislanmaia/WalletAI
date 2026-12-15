@@ -14,6 +14,7 @@ import {
   shortDateLabel,
 } from "../../../pages/TransacoesPage.jsx";
 import { transactionStatus } from "../shared/transactionFormat.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 

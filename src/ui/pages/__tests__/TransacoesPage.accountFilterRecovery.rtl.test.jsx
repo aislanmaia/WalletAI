@@ -83,6 +83,7 @@ vi.mock("../../../api/organizations", () => ({
 }));
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ACC_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ACC_B = "bbbbbbbb-0000-4000-8000-000000000002";

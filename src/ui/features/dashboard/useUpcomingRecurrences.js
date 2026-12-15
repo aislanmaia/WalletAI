@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 import { getRecurringProjection } from "../../../api/recurringSeries";
 import { buildUpcomingRows, upcomingWindow } from "./upcomingWindow.js";
 import { readCachedUpcoming, writeCachedUpcoming } from "./dashboardCache.js";
@@ -14,21 +15,23 @@ import { writeShape } from "./dashboardShape.js";
  * reservar, ou não, a coluna dele na grade.
  */
 export function useUpcomingRecurrences({ organizationId, refreshKey = 0 }) {
+  // A janela conta do hoje da ORGANIZAÇÃO; sem o dia ainda o card fica carregando e nada é pedido (nunca o relógio do aparelho).
+  const { today } = useOrganizationToday();
   // `org` junto: linhas de outra organização nunca aparecem enquanto as novas não chegam.
   const [state, setState] = useState(() => {
     // Ao voltar à tela valem as linhas da última leitura (do mesmo dia e da mesma versão) até a nova chegar.
-    const cached = organizationId ? readCachedUpcoming(organizationId, upcomingWindow().today, refreshKey) : null;
+    const cached = organizationId && today ? readCachedUpcoming(organizationId, upcomingWindow(today).today, refreshKey) : null;
     return cached ? { org: organizationId, status: "ready", rows: cached } : { org: null, status: "loading", rows: [] };
   });
   const [tick, setTick] = useState(0);
-  const today = upcomingWindow().today;
   useEffect(() => {
     if (!organizationId) {
       setState({ org: null, status: "ready", rows: [] });
       return undefined;
     }
+    if (!today) return undefined; // sem o dia da organização o card espera
     let cancelled = false;
-    const window = upcomingWindow();
+    const window = upcomingWindow(today);
     // Janela da API: desde hoje (ela só devolve o que é depois de hoje); o corte em amanhã é nosso.
     getRecurringProjection(organizationId, window.today, window.end)
       .then((res) => {

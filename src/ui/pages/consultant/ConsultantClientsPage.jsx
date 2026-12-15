@@ -20,6 +20,7 @@ import { ConsultantEvaluationDrawer } from "../../features/consultant/Consultant
 import { useEvaluationDrawer } from "../../features/consultant/useEvaluationDrawer.js";
 import { useCanEvaluateClientWithAi } from "../../features/consultant/consultantAiAccess.js";
 import { Icon } from "../../features/consultant/consultantUi";
+import { useUserToday } from "../../time/useUserToday.js";
 import { fmtMoney } from "../../features/consultant/consultantFormat";
 import { fmtTotals } from "../../features/consultant/consultantCurrency.js";
 import { buildClientsCsv, countClientsByBand, hasLateDebt, lateDebtSentence, riskSituationText, selectConsultantClients, totalPatrimonio } from "../../features/consultant/consultantClientsView";
@@ -154,18 +155,20 @@ export function ConsultantClientsPage() {
   const isFull = quota != null && quota.remaining <= 0;
 
   // Exportar a carteira (a lista visível, respeitando busca/filtro) como CSV.
+  // O dia do nome do arquivo é o hoje do consultor (F-H3), não o dia UTC do instante.
+  const userToday = useUserToday();
   const onExportCsv = React.useCallback(() => {
     const csv = buildClientsCsv(visible);
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `fincla-consultor-carteira-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `fincla-consultor-carteira-${userToday}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-  }, [visible]);
+  }, [visible, userToday]);
 
   return (
     <div style={{ ...G, width: "100%", boxSizing: "border-box", padding: "clamp(18px, 3.5vw, 32px) clamp(16px, 3.5vw, 40px) 48px", display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>

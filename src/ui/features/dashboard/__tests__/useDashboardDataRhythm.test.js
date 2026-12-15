@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildRhythmChart } from "../useDashboardData.js";
+import { buildRhythmChart as buildRhythmChartAt } from "../useDashboardData.js";
+
+// O "hoje" da curva é o da ORGANIZAÇÃO e chega como argumento (nunca o relógio do aparelho).
+let TODAY = "2026-12-13";
+const buildRhythmChart = (tx, summary, start, end, base = null, rates = null, upTo = null) => buildRhythmChartAt(tx, summary, start, end, base, rates, upTo, TODAY);
 
 /**
  * fincla-frontend#331: a forma da curva "real" do Ritmo de Gastos vinha da soma
@@ -57,8 +61,9 @@ describe("buildRhythmChart: gasto até hoje, líquido, estorno no dia dele", () 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 10, 10, 0, 0)); // 10/11/2026
+    TODAY = "2026-11-10";
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); TODAY = "2026-12-13"; });
 
   const tx = [
     exp("2026-11-02", 500, "BRL"),

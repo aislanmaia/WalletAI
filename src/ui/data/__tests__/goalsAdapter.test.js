@@ -119,4 +119,12 @@ describe("goalsAdapter", () => {
       annual_return_rate: 0.105,
     });
   });
+
+  it("o prazo derivado (curto/médio/longo) conta do hoje da organização; sem ele a meta fica sem prazo derivado", () => {
+    const goal = { id: "g3", name: "Carro", target_amount: 1000, current_amount: 0, deadline: "2027-06-01", status: "active", progress: 0 };
+    expect(mapGoalToUi(goal, "2026-12-12").term).toBe("short"); // 6 meses
+    expect(mapGoalToUi(goal, "2025-01-01").term).toBe("medium"); // 29 meses
+    expect(mapGoalToUi(goal).term).toBe("none");
+    expect(mapGoalToUi({ ...goal, term: "long" }).term).toBe("long"); // o prazo explícito vale sempre
+  });
 });

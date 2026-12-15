@@ -3,7 +3,7 @@ import { T } from "../../tokens";
 import { G } from "../../typography";
 import { Btn } from "../../components/primitives";
 import { ModalShell } from "./ModalShell.jsx";
-import { todayLocalYmd } from "../../data/transactionsAdapter.js";
+import { useUserToday } from "../../time/useUserToday.js";
 import { accountMeta, formatDay, formatMoney } from "./accountMeta.js";
 import { moneyInputStatus, parseMoneyInputFor, reformatMoneyInputOnBlur } from "../../money/moneyInput.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
@@ -29,7 +29,9 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
   const [fromId, setFromId] = useState(accounts[0]?.account_id || "");
   const [toId, setToId] = useState(accounts[1]?.account_id || accounts[0]?.account_id || "");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(todayLocalYmd());
+  // Data sugerida de um lançamento novo = hoje do USUÁRIO (F-H3), nunca o relógio/fuso do aparelho.
+  const userToday = useUserToday();
+  const [date, setDate] = useState(userToday);
   const [note, setNote] = useState("");
 
   const [toAmount, setToAmount] = useState("");

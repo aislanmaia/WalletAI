@@ -41,6 +41,7 @@ import {
 } from "./dashboardDateRange.js";
 import { readStoredActiveOrg } from "./dashboardShape.js";
 import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./dashboardPeriodStorage.js";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 
 /**
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
@@ -59,7 +60,15 @@ export function useDashboardModel({
   /** `{ firstName }` quando a conta em tela é a de um cliente do consultor; `null` = conta pessoal. */
   clientView = null,
 }) {
-  const apiDataEnabled = Boolean(organizationId);
+
+  // "Hoje" é o da ORGANIZAÇÃO (`OrganizationResponse.today`, F-H1): o período "Este mês" e todo número "até hoje" acompanham a virada
+  // do dia dela, não a do aparelho. Sem o dia a tela fica como "sessão por chegar" e nada é pedido.
+  const { today: orgToday } = useOrganizationToday();
+  const todayReady = Boolean(orgToday);
+  const todayYmd = orgToday ?? "";
+  const now = useMemo(() => parseLocalYmd(todayYmd) ?? new Date(0), [todayYmd]);
+
+  const apiDataEnabled = Boolean(organizationId) && todayReady;
   /**
    * Todo valor desta tela é um agregado que a API já devolve na moeda BASE da
    * organização — então é nela que ele se escreve, e não em real chapado (#310).
@@ -86,14 +95,10 @@ export function useDashboardModel({
     v == null ? UNKNOWN_MONEY : currency ? fmtAbsIn(v, currency) : fmtAbs(v);
   const fmtRowSgn = (v, currency) => (currency ? fmtSgnIn(v, currency) : fmtSgn(v));
 
-  // "Hoje" é a data LOCAL; o período "Este mês" e todo número "até hoje" acompanham a virada do dia.
-  const now = new Date();
-  const todayYmd = toIsoLocalDate(now);
-
   /** Primeira pintura já alinhada ao localStorage (evita useEffect gravar "este mês" antes da hidratação). */
   const periodBootstrapRef = useRef(null);
   if (periodBootstrapRef.current === null) {
-    periodBootstrapRef.current = getDashboardPeriodBootstrap(organizationId);
+    periodBootstrapRef.current = getDashboardPeriodBootstrap(organizationId, orgToday);
   }
   const b0 = periodBootstrapRef.current;
   const [periodPreset, setPeriodPreset] = useState(b0.periodPreset);
@@ -108,7 +113,7 @@ export function useDashboardModel({
       periodPersistFingerprintRef.current = "";
       return;
     }
-    const row = getDashboardPeriodBootstrap(organizationId);
+    const row = getDashboardPeriodBootstrap(organizationId, orgToday);
     periodPersistFingerprintRef.current = JSON.stringify({
       org: organizationId,
       p: row.periodPreset,
@@ -119,6 +124,14 @@ export function useDashboardModel({
     setCustomStart(row.customStart);
     setCustomEnd(row.customEnd);
   }, [organizationId]);
+
+  // O dia da organização chegou depois do primeiro quadro: o período "Período…" parte do mês dele (nada gravado ainda).
+  useEffect(() => {
+    if (!todayReady || (customStart && customEnd)) return;
+    const r = rangeForDashboardPreset("este_mes", now);
+    setCustomStart(r.start);
+    setCustomEnd(r.end);
+  }, [todayReady, now, customStart, customEnd]);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -148,8 +161,8 @@ export function useDashboardModel({
       }
       return { start: s, end: e };
     }
-    return rangeForDashboardPreset(periodPreset, new Date());
-  }, [periodPreset, customStart, customEnd, todayYmd]);
+    return rangeForDashboardPreset(periodPreset, now);
+  }, [periodPreset, customStart, customEnd, now]);
 
   const onCustomDatesChange = useCallback(({ start, end }) => {
     setCustomStart(start);
@@ -554,7 +567,7 @@ export function useDashboardModel({
     ? overviewVerdict({ statement: null, balanceNegative, totalsKnown: accountBalances.list?.length > 0 })
     : overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list?.length > 0 });
   const tone = balanceTone({ balanceNegative, verdict, balanceKnown: accountBalances.list?.length > 0 });
-  const greeting = greetingFor(now);
+  const greeting = greetingFor(new Date()); // a saudação é a hora de quem olha a tela, não o dia da organização
 
   // Troca de período para um encerrado: o saldo do último dia ainda não chegou. Na MESMA organização, o que já estava
   // na tela (Saldo total, contas, etiqueta, frase do topo) fica, esmaecido, até o novo chegar: nunca esqueleto (pacote 1).
@@ -624,7 +637,7 @@ export function useDashboardModel({
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, periodBadge, kpiPeriodPhrase,
-    balance, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
+    balance, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: (!organizationId && !sessionSettled) || (Boolean(organizationId) && !todayReady), retry, isRefreshing, dimStyle, labelRange,
     // #369
     now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances: shown.accountBalances, cardProjection: cardProjectionValue, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement: shown.statement, verdict: shown.verdict, tone: shown.tone, statementMonth, openingBalance,

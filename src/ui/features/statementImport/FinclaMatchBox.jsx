@@ -136,7 +136,7 @@ function MatchRows({ entry, match, highlight }) {
     rows.push(["Categoria", match.category_name ?? "Sem categoria"]);
     if (match.tag_names?.length) rows.push(["Etiquetas", match.tag_names.join(", ")]);
     // Movimentação de dívida: a situação (paga/em aberto) é da transação, não dela; não há o que dizer.
-    if (match.kind !== "debt_movement") rows.push(["Situação", match.paid_at ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(match.paid_at))}` : "Em aberto"]);
+    if (match.kind !== "debt_movement") rows.push(["Situação", match.paid_on ? `${match.type === "expense" ? "Paga" : "Recebida"} em ${bankDateLabel(dayOf(match.paid_on))}` : "Em aberto"]);
   }
   if (compact) {
     // Compacta (fincla-api#517): data, descrição e valor numa linha; o resto na segunda.

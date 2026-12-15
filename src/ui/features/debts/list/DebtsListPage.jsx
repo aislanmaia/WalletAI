@@ -10,7 +10,7 @@ import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
 import { notifyDebtChanged, useRefetchOnDebtChange } from "../model/hooks/debtInvalidation.js";
 import { showDebtNotice } from "../shared/debtNotice.jsx";
 import { errorMessage } from "../model/debtMessages.js";
-import { localToday } from "../model/debtFormat.js";
+import { PendingToday, useBlockToday } from "../../cardHub/useToday.js";
 import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
 import { useDebts } from "../model/hooks/useDebts.js";
 import { ClosedDebtsPanel } from "./ClosedDebtsPanel.jsx";
@@ -50,7 +50,14 @@ const SORT_OPTIONS = [{ value: SORT_FAMILY, label: "Tipo" }, { value: SORT_RATE,
  * Lista de dívidas (B1) e Vazio (B2). Erro nunca vira Vazio (R-G2); o Vazio só vem com `totals = null` (R-V4).
  * `navigate(path)` é injetável para testes; sem ele usa o roteador.
  */
-export function DebtsListPage({ isMobile = false, organizationId, navigate: navigateProp = null, today = localToday() }) {
+export function DebtsListPage({ today: todayProp = null, ...props }) {
+  // F-H2: sem o hoje da organização a lista é o estado Carregando/Erro do bloco; nunca o dia do aparelho.
+  const block = useBlockToday(todayProp);
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <DebtsListContent {...props} today={block.today} />;
+}
+
+function DebtsListContent({ isMobile = false, organizationId, navigate: navigateProp = null, today }) {
   const router = useRouter({ warn: false });
   const go = useCallback((path) => {
     if (navigateProp) { navigateProp(path); return; }

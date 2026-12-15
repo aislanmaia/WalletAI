@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { getCurrentCreditCardInvoice, getFutureCommitments, getOverdueInvoices } from "../../../../../api/creditCards";
-import { toCents, localToday } from "../format.js";
+import { toCents } from "../format.js";
 import { toInvoice } from "../invoiceStatus.js";
 import { focusInvoice } from "../payable.js";
 import { isActiveCard } from "../wallet.js";
@@ -18,11 +18,11 @@ const FUTURE_MONTHS = 24;
  * - Fonte que falhou nunca vira "sem aviso": o aviso daquela fonte simplesmente não existe e `partial` avisa.
  * `cards` = cartões da organização (os ativos entram); a ordem é a da carteira.
  */
-export function useCardAlerts({ organizationId, cards, today = localToday(), enabled = true }) {
+export function useCardAlerts({ organizationId, cards, today, enabled = true }) {
   const active = useMemo(() => (cards ?? []).filter(isActiveCard), [cards]);
   const ids = active.map((c) => c.id).join(",");
   const resource = useKeyedResource({
-    key: organizationId && cards && enabled ? requestKey("alerts", organizationId, ids, today) : null,
+    key: organizationId && cards && enabled && today ? requestKey("alerts", organizationId, ids, today) : null,
     load: async () => {
       const tasks = [
         { source: "overdue", run: () => getOverdueInvoices(organizationId) },
@@ -63,5 +63,7 @@ export function useCardAlerts({ organizationId, cards, today = localToday(), ena
     },
   });
   const failedSources = resource.data?.failedSources ?? [];
+  // F-H2: sem o hoje da organização o aviso não é calculado: Carregando (nunca o dia do aparelho).
+  if (enabled && organizationId && cards && !today) return { ...resource, status: "loading", alerts: [], failedSources: [], partial: false, isEmpty: false };
   return { ...resource, alerts: resource.data?.alerts ?? [], failedSources, partial: failedSources.length > 0, isEmpty: resource.status === "ready" && failedSources.length === 0 && (resource.data?.alerts ?? []).length === 0 };
 }

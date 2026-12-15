@@ -21,6 +21,7 @@ import { DebtDetailScreen } from "../../detail/DebtDetailScreen.jsx";
 import { DebtActionsHost } from "../DebtActionsHost.jsx";
 import { eventText } from "../../detail/debtHistoryModel.js";
 import { useUrlChoice } from "../../../../routing/useUrlChoice.js";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-05";

@@ -62,6 +62,7 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
 }));
 
 import { OrcamentosPage } from "../OrcamentosPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => { budgets = []; releaseBudgets = null; releaseAlerts = null; alertsResponse = { alerts: [] }; });
 afterEach(() => { cleanup(); vi.clearAllMocks(); router.search = {}; router.calls = []; });

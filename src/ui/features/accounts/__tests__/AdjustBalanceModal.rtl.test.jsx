@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AdjustBalanceModal } from "../AdjustBalanceModal.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 
@@ -43,6 +44,17 @@ function renderModal(props = {}) {
 }
 
 describe("<AdjustBalanceModal>", () => {
+  it("does not apply an adjustment typed with a date after the organization's today", () => {
+    const { getByPlaceholderText, getByText, container, onSubmit } = setup();
+    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    fireEvent.change(getByPlaceholderText(/conciliação/i), { target: { value: "reconc extrato" } });
+    const input = container.querySelector('input[type="date"]');
+    fireEvent.change(input, { target: { value: "2999-01-01" } });
+    fireEvent.click(getByText("Depois"));
+    fireEvent.click(getByText("Aplicar ajuste"));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("mostra saldo atual e calcula o delta a partir do saldo desejado", () => {
     const { getByPlaceholderText, container } = setup();
     expect(container.textContent).toContain("Saldo atual");

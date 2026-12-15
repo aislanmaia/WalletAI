@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, X } from "lucide-react";
 
@@ -38,6 +38,12 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Fecha por arrasto, fundo, Esc ou ✕. A saída anima e o desmontar vem por TIMER —
  * nunca por `onAnimationEnd`, que não é garantido e deixaria a camada presa.
  */
+/** Para o conteúdo da folha fechar como Esc/véu/arrasto (com a saída animada). Fora de uma folha, não faz nada. */
+const BottomSheetCloseContext = createContext(() => {});
+export function useBottomSheetClose() {
+  return useContext(BottomSheetCloseContext);
+}
+
 export function BottomSheet({
   title, ariaLabel = title, role = "dialog", closeLabel = "Fechar", testIdPrefix = "bottom-sheet", footer = null, onClose, children,
   /** `false` = nada fecha (Esc, ✕, fundo, arrasto) — ex.: enquanto um lote está em voo. */
@@ -79,6 +85,15 @@ export function BottomSheet({
   panel = false,
   /** `"entry"` | `"change"`: a folha GRAVA; na visão do cliente mostra a faixa de identificação (R11). */
   writes = null,
+  /** `true` (com `native`) = sem a linha do título e do "Fechar": só o puxador (a pergunta única do fuso). Esc, fundo e arrasto seguem fechando. */
+  hideHeader = false,
+  /**
+   * `true` (com `trapFocus`) = a armadilha de foco dorme sem devolver o foco a ninguém: há outra folha ou janela empilhada por cima
+   * (ex.: o seletor de fuso sobre "Seu fuso") e é ela quem prende o Tab. Padrão `false`: nada muda para os outros usos.
+   */
+  trapSuspended = false,
+  /** `true` = sem o teto de 85dvh: `sheetHeight` vale inteiro (ex.: o seletor de fuso, 100dvh - 64px). */
+  uncapped = false,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -101,7 +116,11 @@ export function BottomSheet({
     window.clearTimeout(timerRef.current);
     listenersCleanupRef.current?.();
   }, []);
-  useFocusTrap(sheetRef, trapFocus);
+  // Suspensa, a armadilha não encontra o contêiner e deixa o Tab passar; ligar/desligar não mexe no foco (o cleanup só roda ao desmontar).
+  const trapSuspendedRef = useRef(trapSuspended);
+  trapSuspendedRef.current = trapSuspended;
+  const trapRef = useMemo(() => ({ get current() { return trapSuspendedRef.current ? null : sheetRef.current; } }), []);
+  useFocusTrap(trapRef, trapFocus);
   const returnFocusRef = useRef(returnFocusTo);
   returnFocusRef.current = returnFocusTo;
   const bodyRef = useRef(null);
@@ -262,7 +281,7 @@ export function BottomSheet({
         style={{ position: "absolute", inset: 0, background: panel ? "rgba(15,23,35,0.5)" : "rgba(0,0,0,0.45)", animation: closing === "animated" ? `backdropOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : "backdropIn 0.22s ease-out both" }} />
       {/* Entra e sai SÓLIDA pela borda (sem fade): `finclaSheetIn/Out` são exclusivos da primitiva. */}
       <div ref={sheetRef} className="fincla-sheet" role={role} aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
-        style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
+        style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall || uncapped ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
           // Aparelho deitado: a folha sangra até as bordas, mas o conteúdo recua do entalhe.
           paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box",
           animation: closing === "animated" ? `finclaSheetOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `finclaSheetIn 0.5s ${SHEET_EASE} backwards`,
@@ -305,7 +324,7 @@ export function BottomSheet({
                 : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
             </div>
           )}
-          {panel ? null : native ? (
+          {panel || (native && hideHeader && !back) ? null : native ? (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px", ...(back ? { borderBottom: `1px solid ${T.border}`, paddingBottom: 4 } : {}) }}>
                 {back ? (
@@ -336,7 +355,7 @@ export function BottomSheet({
         </div>
         {writes ? <ClientAccountStrip kind={writes} isMobile /> : null}
         <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, display: native ? "flex" : "block", flexDirection: "column", padding: panel ? "18px 20px 0" : native ? `${back ? 12 : 0}px 20px 0` : "8px 18px", paddingBottom: native ? "calc(28px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
-          {children}
+          <BottomSheetCloseContext.Provider value={requestClose}>{children}</BottomSheetCloseContext.Provider>
         </div>
         {footer ? (
           <div style={{ padding: "12px 18px", paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))", borderTop: `1px solid ${T.border}`, background: T.surface, flex: "none" }}>

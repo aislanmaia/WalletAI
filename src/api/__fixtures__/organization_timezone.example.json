@@ -1,0 +1,95 @@
+{
+  "organization": {
+    "id": "5b6f0f0c-6a7d-4d0e-9a41-3c0d2f5e1a10",
+    "name": "Casa da Camila",
+    "description": null,
+    "base_currency": "BRL",
+    "org_type": "personal",
+    "monthly_income": {
+      "amount": "8500.00",
+      "currency": "BRL"
+    },
+    "avatar_url": null,
+    "created_at": "2026-12-01T12:00:00",
+    "updated_at": "2026-12-01T12:00:00",
+    "timezone": "America/Sao_Paulo",
+    "timezone_confirmed": false,
+    "today": "2026-12-12"
+  },
+  "my_organizations_item": {
+    "organization": {
+      "id": "7c1e2d9a-1b8f-4c33-8f55-0a6b9d4e2b21",
+      "name": "Apartamento em Lisboa",
+      "description": null,
+      "base_currency": "EUR",
+      "org_type": "couple",
+      "monthly_income": null,
+      "avatar_url": null,
+      "created_at": "2026-12-02T09:30:00",
+      "updated_at": "2026-12-02T09:30:00",
+      "timezone": "Europe/Lisbon",
+      "timezone_confirmed": true,
+      "today": "2026-12-13"
+    },
+    "membership": {
+      "id": "0d4f7a52-93c1-4e2a-b0c6-6d1f3a8e7c02",
+      "role": "owner",
+      "created_at": "2026-12-02T09:30:00"
+    }
+  },
+  "patch_success": {
+    "id": "5b6f0f0c-6a7d-4d0e-9a41-3c0d2f5e1a10",
+    "name": "Casa da Camila",
+    "description": null,
+    "base_currency": "BRL",
+    "org_type": "personal",
+    "monthly_income": {
+      "amount": "8500.00",
+      "currency": "BRL"
+    },
+    "avatar_url": null,
+    "created_at": "2026-12-01T12:00:00",
+    "updated_at": "2026-12-12T22:00:00",
+    "timezone": "Asia/Tokyo",
+    "timezone_confirmed": true,
+    "today": "2026-12-13"
+  },
+  "confirm_success": {
+    "id": "5b6f0f0c-6a7d-4d0e-9a41-3c0d2f5e1a10",
+    "name": "Casa da Camila",
+    "description": null,
+    "base_currency": "BRL",
+    "org_type": "personal",
+    "monthly_income": {
+      "amount": "8500.00",
+      "currency": "BRL"
+    },
+    "avatar_url": null,
+    "created_at": "2026-12-01T12:00:00",
+    "updated_at": "2026-12-12T22:00:00",
+    "timezone": "America/Sao_Paulo",
+    "timezone_confirmed": true,
+    "today": "2026-12-12"
+  },
+  "error_403": {
+    "detail": {
+      "error": "ACCESS_DENIED",
+      "message": "Somente a dona da organização altera ou confirma o fuso horário",
+      "type": "authorization_error"
+    }
+  },
+  "error_409_timezone_already_confirmed": {
+    "detail": {
+      "error": "TIMEZONE_ALREADY_CONFIRMED",
+      "message": "O fuso horário desta organização já foi confirmado; use PATCH para trocá-lo",
+      "type": "conflict"
+    }
+  },
+  "error_422_invalid_timezone": {
+    "detail": {
+      "error": "INVALID_TIMEZONE",
+      "message": "Fuso horário inválido: use um nome IANA como America/Sao_Paulo (recebido: '-05:00')",
+      "type": "domain_validation"
+    }
+  }
+}

@@ -41,6 +41,7 @@ vi.mock("../../../api/accounts", () => ({ listAccounts: (...a) => listAccountsMo
 beforeAll(() => { globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} }; });
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const CATALOG = { categories: [
   { id: LEISURE_ID, label: "Lazer e entretenimento", system_key: "leisure_entertainment", icon_key: "party-popper", details: [] },

@@ -50,6 +50,12 @@ describe('API Client Configuration', () => {
 });
 
 describe('handleApiError — envelope seguro e UX', () => {
+  it('translates the balance adjustment future-date refusal to Portuguese', () => {
+    const err = new axios.AxiosError('fail');
+    err.response = { status: 400, data: { detail: 'Adjustment date cannot be in the future' } } as typeof err.response;
+    expect(handleApiError(err)).toBe('A data do ajuste não pode ser depois de hoje (dia da organização).');
+  });
+
   it('traduz a falha genérica recebida ao pedir recuperação de senha', () => {
     const err = new axios.AxiosError('fail');
     err.response = {

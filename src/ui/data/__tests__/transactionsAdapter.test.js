@@ -431,13 +431,12 @@ describe("transactionsAdapter", () => {
   });
 
   it("período Este mês: do dia 1 ao último dia do mês civil (não só até hoje)", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-04-05T12:00:00"));
     expect(
       buildTransactionsQuery({
         organizationId: "org-1",
         period: "mes",
         limit: 10,
+        today: "2026-04-05",
       }),
     ).toEqual(
       expect.objectContaining({
@@ -445,17 +444,37 @@ describe("transactionsAdapter", () => {
         date_end: "2026-04-30",
       }),
     );
+  });
+
+  it("os períodos relativos contam do hoje da ORGANIZAÇÃO (30/04), não do aparelho (já em 01/05)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 1, 12, 0, 0));
+    const range = (period) => {
+      const q = buildTransactionsQuery({ organizationId: "org-1", period, limit: 10, today: "2026-04-30" });
+      return [q.date_start, q.date_end];
+    };
+    expect(range("hoje")).toEqual(["2026-04-30", "2026-04-30"]);
+    expect(range("mes")).toEqual(["2026-04-01", "2026-04-30"]);
+    expect(range("semana")).toEqual(["2026-04-23", "2026-04-30"]);
     vi.useRealTimers();
   });
 
+  it("sem o dia da organização um período relativo não tem recorte, e 'tudo' e as datas escolhidas seguem como estão", () => {
+    const q = buildTransactionsQuery({ organizationId: "org-1", period: "mes", limit: 10 });
+    expect(q.date_start).toBeUndefined();
+    expect(q.date_end).toBeUndefined();
+    expect(buildTransactionsQuery({ organizationId: "org-1", period: "custom", customFrom: "2026-01-01", customTo: "2026-01-31", limit: 10 })).toEqual(
+      expect.objectContaining({ date_start: "2026-01-01", date_end: "2026-01-31" }),
+    );
+  });
+
   it("período Este mês em fevereiro bissexto termina em 29", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2024-02-15T12:00:00"));
     expect(
       buildTransactionsQuery({
         organizationId: "org-1",
         period: "mes",
         limit: 10,
+        today: "2024-02-15",
       }),
     ).toEqual(
       expect.objectContaining({
@@ -463,7 +482,6 @@ describe("transactionsAdapter", () => {
         date_end: "2024-02-29",
       }),
     );
-    vi.useRealTimers();
   });
 
   it("gera query de summary sem paginação nem ordenação", () => {

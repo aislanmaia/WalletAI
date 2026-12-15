@@ -97,7 +97,7 @@ export function yearMonthOfOpenInvoiceByClosingDay(refDate, closingDayRaw) {
   return result;
 }
 
-function isInvoiceClosingBeforeToday(invoice, today = new Date()) {
+function isInvoiceClosingBeforeToday(invoice, today) {
   if (!invoice?.closing_date) return false;
   const close = startOfLocalDay(new Date(`${invoice.closing_date}T12:00:00`));
   return close < startOfLocalDay(today);
@@ -220,8 +220,11 @@ function syntheticInvoiceForMonth(futureCommitments, year, month) {
  * Caso comum: 1 consulta (o detalhe da fatura mostrada). Sem lançamento nenhum:
  * 1 consulta com 404 e cai no sintético do breakdown.
  */
-async function resolveCurrentInvoice({ card, organizationId, history, futureCommitments }) {
-  const now = new Date();
+async function resolveCurrentInvoice({ card, organizationId, history, futureCommitments, todayYmd }) {
+  // "Hoje" = o dia da organização do cartão (`OrganizationResponse.today`; o do cliente no relatório do consultor), nunca o do aparelho.
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(todayYmd));
+  if (!parts) throw new Error("resolveCurrentInvoice: sem o dia da organização");
+  const now = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
   const known = knownInvoiceMonths(history, futureCommitments);
   const observed = new Map();
   const fetched = new Map();
@@ -871,7 +874,7 @@ export async function listCreditCardsBasicForUi(organizationId) {
  * Detalhe de UM cartão: histórico + compromissos futuros (em paralelo) e a fatura
  * atual. Custo fixo, independente de quantos meses o cartão tem de histórico.
  */
-export async function loadCreditCardDetailForUi(card, organizationId) {
+export async function loadCreditCardDetailForUi(card, organizationId, todayYmd) {
   const [history, futureCommitments] = await Promise.all([
     getInvoiceHistory(card.id, organizationId).catch(() => emptyHistoryFor(card)),
     getFutureCommitments(card.id, organizationId).catch(() => emptyFutureCommitmentsFor(card)),
@@ -881,6 +884,7 @@ export async function loadCreditCardDetailForUi(card, organizationId) {
     organizationId,
     history,
     futureCommitments,
+    todayYmd,
   });
   return {
     ...mapCreditCardToUi({ card, currentInvoice, history, futureCommitments }),
@@ -893,10 +897,10 @@ export async function loadCreditCardDetailForUi(card, organizationId) {
  * quem precisa de todos de uma vez (relatório do consultor), nunca à tela de
  * Cartões, que carrega o detalhe só do cartão selecionado.
  */
-export async function listCreditCardsForUi(organizationId) {
+export async function listCreditCardsForUi(organizationId, todayYmd) {
   const { rawCards } = await listCreditCardsBasicForUi(organizationId);
   const cards = await Promise.all(
-    rawCards.map((card) => loadCreditCardDetailForUi(card, organizationId)),
+    rawCards.map((card) => loadCreditCardDetailForUi(card, organizationId, todayYmd)),
   );
   return { cards, consolidatedCommitments: null };
 }

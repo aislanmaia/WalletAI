@@ -85,9 +85,9 @@ export function buildCalendarEvents(transactions, year, month, adjustments = [])
       }
       continue;
     }
-    const day = (tx.paid_at || tx.date || "").slice(0, 10);
+    const day = (tx.paid_on || tx.date || "").slice(0, 10);
     if (!inMonth(day)) continue;
-    const paid = Boolean(tx.paid_at) || tx.status === "paid" || tx.status === "completed";
+    const paid = tx.status === "paid" || tx.status === "completed";
     const kind = tx.type === "income" ? "income" : tx.type === "refund" ? "refund" : "expense";
     const sign = kind === "expense" ? -1 : 1;
     add(day, { id: tx.id ?? null, kind, type: kind, desc: tx.description, value: sign * Math.abs(Number(tx.value) || 0), currency: tx.value_currency ?? null, paid, paymentMethod: tx.payment_method || null, category: txCategoryName(tx) });
@@ -158,7 +158,7 @@ export function dayLongLabel(ymdStr) {
   return `${DOW_PT[d.getDay()]}, ${d.getDate()} de ${MONTHS_PT[d.getMonth()].toLowerCase()}`;
 }
 
-export function todayParts() {
-  const n = new Date();
-  return { year: n.getFullYear(), month: n.getMonth() + 1, ymd: ymd(n.getFullYear(), n.getMonth() + 1, n.getDate()) };
+/** `{year, month, ymd}` de um dia civil "YYYY-MM-DD" (o hoje da organização); nunca lê o relógio do aparelho. */
+export function partsOfYmd(day) {
+  return { year: Number(day.slice(0, 4)), month: Number(day.slice(5, 7)), ymd: day };
 }

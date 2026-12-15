@@ -19,6 +19,7 @@ const navigate = vi.fn();
 let params = {};
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate, useParams: () => params }));
 import { StatementReconciliationPage } from "../StatementReconciliationPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "org";
 const ACCOUNT = contract.draft.account_id;
@@ -60,7 +61,7 @@ const server = setupServer(
     Object.assign(entry, body);
     // Como o backend: a resposta "Sim, é esta" mostra a transação do par; desfeita, nenhuma.
     if (body.answer === "pair") {
-      Object.assign(entry, { fincla_match: { kind: "transaction", transaction_id: body.paired_transaction_id, transfer_id: null, description: "Conta de luz", type: "expense", value: { amount: "120.00", currency: "BRL" }, date: "2026-10-15T00:00:00", day: "2026-10-15", status: "paid", paid_at: "2026-10-15T00:00:00", payment_method: "boleto", category_name: "Moradia", tag_names: [], account_id: ACCOUNT, account_name: "Itaú", from_account_name: null, to_account_name: null, differences: ["date"], taken_by_entry_id: null } });
+      Object.assign(entry, { fincla_match: { kind: "transaction", transaction_id: body.paired_transaction_id, transfer_id: null, description: "Conta de luz", type: "expense", value: { amount: "120.00", currency: "BRL" }, date: "2026-10-15T00:00:00", day: "2026-10-15", status: "paid", paid_on: "2026-10-15", payment_method: "boleto", category_name: "Moradia", tag_names: [], account_id: ACCOUNT, account_name: "Itaú", from_account_name: null, to_account_name: null, differences: ["date"], taken_by_entry_id: null } });
     } else {
       Object.assign(entry, { fincla_match: null, paired_transaction_id: null });
     }

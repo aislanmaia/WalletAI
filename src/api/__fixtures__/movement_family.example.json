@@ -1,0 +1,744 @@
+{
+  "transactions_page": {
+    "data": [
+      {
+        "id": 4821,
+        "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+        "type": "expense",
+        "description": "Notebook Dell",
+        "tags": {
+          "categoria": [
+            {
+              "id": "6d1f0a73-2b58-4c9e-a4d1-8e37f2b1c904",
+              "name": "Tecnologia",
+              "tag_type": {
+                "id": "0f9b1d2e-1c44-4a5e-8f10-6b7c9d2e3a55",
+                "name": "categoria"
+              },
+              "color": "#5B8DEF",
+              "is_default": false,
+              "is_active": true,
+              "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+              "sort_order": 3,
+              "is_onboarding_highlight": false,
+              "icon_key": "shopping-bag",
+              "parent_category_tag_id": null,
+              "label": "Tecnologia",
+              "system_key": null,
+              "custom_name": null,
+              "custom_icon_key": null,
+              "allowed_transaction_types": null,
+              "is_fallback": false
+            }
+          ]
+        },
+        "value": {
+          "amount": "450.00",
+          "currency": "BRL"
+        },
+        "payment_method": "credit_card",
+        "date": "2026-06-10T00:00:00Z",
+        "recurring": false,
+        "created_at": "2026-04-10T19:22:45Z",
+        "updated_at": "2026-06-22T14:03:11Z",
+        "credit_card_id": 7,
+        "series_id": "9a3d5f61-7c02-4e88-b1a9-3d4e5f60c712",
+        "account_id": "1c8f5a20-4e63-4b7d-9a10-2f5c6e8b3d71",
+        "status": "confirmed",
+        "paid_at": null,
+        "paid_on": null,
+        "installment_info": [
+          {
+            "installment_number": 3,
+            "total_installments": 10,
+            "due_date": "2026-06-10",
+            "amount": {
+              "amount": "450.00",
+              "currency": "BRL"
+            },
+            "purchase_date": "2026-04-02"
+          }
+        ],
+        "category": null,
+        "refund_of_transaction_id": null,
+        "refunds_summary": {
+          "count": 1,
+          "total_value": {
+            "amount": "120.00",
+            "currency": "BRL"
+          },
+          "by_currency": [
+            {
+              "amount": "120.00",
+              "currency": "BRL"
+            }
+          ]
+        },
+        "refunds": [
+          {
+            "id": 4902,
+            "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+            "type": "refund",
+            "description": "Estorno parcial — Notebook Dell",
+            "tags": {
+              "categoria": [
+                {
+                  "id": "6d1f0a73-2b58-4c9e-a4d1-8e37f2b1c904",
+                  "name": "Tecnologia",
+                  "tag_type": {
+                    "id": "0f9b1d2e-1c44-4a5e-8f10-6b7c9d2e3a55",
+                    "name": "categoria"
+                  },
+                  "color": "#5B8DEF",
+                  "is_default": false,
+                  "is_active": true,
+                  "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+                  "sort_order": 3,
+                  "is_onboarding_highlight": false,
+                  "icon_key": "shopping-bag",
+                  "parent_category_tag_id": null,
+                  "label": "Tecnologia",
+                  "system_key": null,
+                  "custom_name": null,
+                  "custom_icon_key": null,
+                  "allowed_transaction_types": null,
+                  "is_fallback": false
+                }
+              ]
+            },
+            "value": {
+              "amount": "120.00",
+              "currency": "BRL"
+            },
+            "payment_method": "credit_card",
+            "date": "2026-06-22T00:00:00Z",
+            "recurring": false,
+            "created_at": "2026-06-22T14:03:11Z",
+            "updated_at": "2026-06-22T14:03:11Z",
+            "credit_card_id": 7,
+            "series_id": null,
+            "account_id": "1c8f5a20-4e63-4b7d-9a10-2f5c6e8b3d71",
+            "status": "paid",
+            "paid_at": "2026-06-22T14:03:11Z",
+            "paid_on": "2026-06-22",
+            "installment_info": null,
+            "category": null,
+            "refund_of_transaction_id": 4821,
+            "refunds_summary": null,
+            "refunds": null,
+            "invoice": { "id": 77, "year": 2026, "month": 7 },
+            "debt_link": null
+          }
+        ],
+        "invoice": { "id": 76, "year": 2026, "month": 6 },
+        "debt_link": null
+      },
+      {
+        "id": 4902,
+        "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+        "type": "refund",
+        "description": "Estorno parcial — Notebook Dell",
+        "tags": {
+          "categoria": [
+            {
+              "id": "6d1f0a73-2b58-4c9e-a4d1-8e37f2b1c904",
+              "name": "Tecnologia",
+              "tag_type": {
+                "id": "0f9b1d2e-1c44-4a5e-8f10-6b7c9d2e3a55",
+                "name": "categoria"
+              },
+              "color": "#5B8DEF",
+              "is_default": false,
+              "is_active": true,
+              "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+              "sort_order": 3,
+              "is_onboarding_highlight": false,
+              "icon_key": "shopping-bag",
+              "parent_category_tag_id": null,
+              "label": "Tecnologia",
+              "system_key": null,
+              "custom_name": null,
+              "custom_icon_key": null,
+              "allowed_transaction_types": null,
+              "is_fallback": false
+            }
+          ]
+        },
+        "value": {
+          "amount": "120.00",
+          "currency": "BRL"
+        },
+        "payment_method": "credit_card",
+        "date": "2026-06-22T00:00:00Z",
+        "recurring": false,
+        "created_at": "2026-06-22T14:03:11Z",
+        "updated_at": "2026-06-22T14:03:11Z",
+        "credit_card_id": 7,
+        "series_id": null,
+        "account_id": "1c8f5a20-4e63-4b7d-9a10-2f5c6e8b3d71",
+        "status": "paid",
+        "paid_at": "2026-06-22T14:03:11Z",
+        "paid_on": "2026-06-22",
+        "installment_info": null,
+        "category": null,
+        "refund_of_transaction_id": 4821,
+        "refunds_summary": null,
+        "refunds": null,
+        "invoice": { "id": 77, "year": 2026, "month": 7 },
+        "debt_link": null
+      },
+      {
+        "id": 4815,
+        "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+        "type": "income",
+        "description": "Salário",
+        "tags": {},
+        "value": {
+          "amount": "7500.00",
+          "currency": "BRL"
+        },
+        "payment_method": "pix",
+        "date": "2026-06-05T00:00:00Z",
+        "recurring": true,
+        "created_at": "2026-06-05T08:00:02Z",
+        "updated_at": "2026-06-05T08:00:02Z",
+        "credit_card_id": null,
+        "series_id": null,
+        "account_id": "1c8f5a20-4e63-4b7d-9a10-2f5c6e8b3d71",
+        "status": "paid",
+        "paid_at": "2026-06-05T08:00:02Z",
+        "paid_on": "2026-06-05",
+        "installment_info": null,
+        "category": null,
+        "refund_of_transaction_id": null,
+        "refunds_summary": null,
+        "refunds": null,
+        "invoice": null,
+        "debt_link": null
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 24,
+      "pages": 3,
+      "has_next": true,
+      "has_prev": false
+    }
+  },
+  "transactions_facets": {
+    "type": [
+      {
+        "value": "expense",
+        "label": "Despesa",
+        "count": 18
+      },
+      {
+        "value": "income",
+        "label": "Receita",
+        "count": 3
+      },
+      {
+        "value": "refund",
+        "label": "Estorno",
+        "count": 3
+      }
+    ],
+    "category": [
+      {
+        "value": "Alimentação",
+        "label": null,
+        "count": 7
+      },
+      {
+        "value": "Moradia",
+        "label": null,
+        "count": 4
+      },
+      {
+        "value": "mercado",
+        "label": null,
+        "count": 3
+      },
+      {
+        "value": "Transporte",
+        "label": null,
+        "count": 3
+      }
+    ],
+    "tag": [
+      {
+        "value": "3f1b8c2a-77d4-4a1e-9f0b-2c5a6d8e1b40",
+        "label": "Alimentação",
+        "count": 7
+      },
+      {
+        "value": "a4c9e5d1-0b6f-4e83-8a27-91d3b7c4f206",
+        "label": "Moradia",
+        "count": 4
+      },
+      {
+        "value": "6d1f0a73-2b58-4c9e-a4d1-8e37f2b1c904",
+        "label": "Tecnologia",
+        "count": 4
+      },
+      {
+        "value": "c7e2f018-4d5a-49b6-b3c1-6e8f2a90d5b3",
+        "label": "Transporte",
+        "count": 3
+      }
+    ],
+    "payment_method": [
+      {
+        "value": "credit_card",
+        "label": null,
+        "count": 12
+      },
+      {
+        "value": "pix",
+        "label": null,
+        "count": 6
+      },
+      {
+        "value": "cash",
+        "label": null,
+        "count": 3
+      },
+      {
+        "value": "debit_card",
+        "label": null,
+        "count": 3
+      }
+    ],
+    "settlement": {
+      "paid": 15,
+      "pending": 9,
+      "yes": null,
+      "no": null
+    },
+    "recurring": {
+      "paid": null,
+      "pending": null,
+      "yes": 5,
+      "no": 19
+    },
+    "value_bucket": [
+      {
+        "currency": "BRL",
+        "from": null,
+        "to": {
+          "amount": "49.99",
+          "currency": "BRL"
+        },
+        "count": 6
+      },
+      {
+        "currency": "BRL",
+        "from": {
+          "amount": "50.00",
+          "currency": "BRL"
+        },
+        "to": {
+          "amount": "99.99",
+          "currency": "BRL"
+        },
+        "count": 4
+      },
+      {
+        "currency": "BRL",
+        "from": {
+          "amount": "100.00",
+          "currency": "BRL"
+        },
+        "to": {
+          "amount": "249.99",
+          "currency": "BRL"
+        },
+        "count": 5
+      },
+      {
+        "currency": "BRL",
+        "from": {
+          "amount": "250.00",
+          "currency": "BRL"
+        },
+        "to": {
+          "amount": "499.99",
+          "currency": "BRL"
+        },
+        "count": 4
+      },
+      {
+        "currency": "BRL",
+        "from": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "to": {
+          "amount": "999.99",
+          "currency": "BRL"
+        },
+        "count": 2
+      },
+      {
+        "currency": "BRL",
+        "from": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "to": null,
+        "count": 1
+      },
+      {
+        "currency": "EUR",
+        "from": null,
+        "to": {
+          "amount": "49.99",
+          "currency": "EUR"
+        },
+        "count": 0
+      },
+      {
+        "currency": "EUR",
+        "from": {
+          "amount": "50.00",
+          "currency": "EUR"
+        },
+        "to": {
+          "amount": "99.99",
+          "currency": "EUR"
+        },
+        "count": 1
+      },
+      {
+        "currency": "EUR",
+        "from": {
+          "amount": "100.00",
+          "currency": "EUR"
+        },
+        "to": {
+          "amount": "249.99",
+          "currency": "EUR"
+        },
+        "count": 0
+      },
+      {
+        "currency": "EUR",
+        "from": {
+          "amount": "250.00",
+          "currency": "EUR"
+        },
+        "to": {
+          "amount": "499.99",
+          "currency": "EUR"
+        },
+        "count": 0
+      },
+      {
+        "currency": "EUR",
+        "from": {
+          "amount": "500.00",
+          "currency": "EUR"
+        },
+        "to": {
+          "amount": "999.99",
+          "currency": "EUR"
+        },
+        "count": 1
+      },
+      {
+        "currency": "EUR",
+        "from": {
+          "amount": "1000.00",
+          "currency": "EUR"
+        },
+        "to": null,
+        "count": 0
+      }
+    ],
+    "total": 24
+  },
+  "transfer_same_currency": {
+    "id": "7e2a1b04-53cf-4d19-9b6a-8c0d1e2f3a45",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "from_account_id": "1c8f5a20-4e63-4b7d-9a10-2f5c6e8b3d71",
+    "to_account_id": "d4b7e916-3a02-4c58-b1ef-7095c2a4d836",
+    "amount": {
+      "amount": "500.00",
+      "currency": "BRL"
+    },
+    "to_amount": {
+      "amount": "500.00",
+      "currency": "BRL"
+    },
+    "date": "2026-06-12T00:00:00Z",
+    "day": "2026-06-12",
+    "created_at": "2026-06-12T11:47:30Z",
+    "note": "Reserva do mês"
+  },
+  "transfer_cross_currency": {
+    "id": "0b5c8d31-64ae-4f27-95d0-3e1a7c2b9f60",
+    "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+    "from_account_id": "1c8f5a20-4e63-4b7d-9a10-2f5c6e8b3d71",
+    "to_account_id": "5a9e0c42-71bd-4836-a2f4-6b8d0e1c7359",
+    "amount": {
+      "amount": "1000.00",
+      "currency": "BRL"
+    },
+    "to_amount": {
+      "amount": "158.42",
+      "currency": "EUR"
+    },
+    "date": "2026-06-18T00:00:00Z",
+    "day": "2026-06-18",
+    "created_at": "2026-06-18T09:15:04Z",
+    "note": "Remessa para a conta em euro — spread e IOF já descontados"
+  },
+  "recurring_series_list": {
+    "series": [
+      {
+        "id": "2f7b9c10-4d83-4a6e-b025-7c1e9f3a8d46",
+        "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+        "type": "income",
+        "description": "Salário",
+        "value": {
+          "amount": "7000.00",
+          "currency": "BRL"
+        },
+        "value_kind": "exact",
+        "category": "",
+        "payment_method": "pix",
+        "frequency": "monthly",
+        "start_date": "2026-01-05",
+        "next_occurrence": "2026-01-05",
+        "is_active": true,
+        "is_low_usage": false,
+        "created_at": "2026-01-02T10:00:00Z",
+        "updated_at": "2026-01-02T10:00:00Z",
+        "tags": [],
+        "day_of_month": 5,
+        "day_of_week": null,
+        "end_date": null,
+        "credit_card_id": null,
+        "notes": null,
+        "interval": 1,
+        "interval_unit": null
+      },
+      {
+        "id": "8c0e3a54-19fb-4d27-8635-2a7d4e0c9b18",
+        "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+        "type": "expense",
+        "description": "Seguro do carro",
+        "value": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "value_kind": "exact",
+        "category": "",
+        "payment_method": "pix",
+        "frequency": "yearly",
+        "start_date": "2026-09-20",
+        "next_occurrence": "2026-09-20",
+        "is_active": true,
+        "is_low_usage": false,
+        "created_at": "2026-01-02T10:00:00Z",
+        "updated_at": "2026-01-02T10:00:00Z",
+        "tags": [
+          {
+            "id": "c7e2f018-4d5a-49b6-b3c1-6e8f2a90d5b3",
+            "name": "Transporte",
+            "color": "#3DAF7A",
+            "is_default": false,
+            "is_active": true,
+            "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+            "tag_type": {
+              "id": "0f9b1d2e-1c44-4a5e-8f10-6b7c9d2e3a55",
+              "name": "categoria"
+            }
+          }
+        ],
+        "day_of_month": null,
+        "day_of_week": null,
+        "end_date": null,
+        "credit_card_id": null,
+        "notes": null,
+        "interval": 1,
+        "interval_unit": null
+      },
+      {
+        "id": "41d6f8b2-0a73-4e95-9c8d-5f2b6a1e0473",
+        "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+        "type": "expense",
+        "description": "IPVA",
+        "value": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "value_kind": "exact",
+        "category": "",
+        "payment_method": "pix",
+        "frequency": "yearly",
+        "start_date": "2026-11-15",
+        "next_occurrence": "2026-11-15",
+        "is_active": true,
+        "is_low_usage": false,
+        "created_at": "2026-01-02T10:00:00Z",
+        "updated_at": "2026-01-02T10:00:00Z",
+        "tags": [
+          {
+            "id": "c7e2f018-4d5a-49b6-b3c1-6e8f2a90d5b3",
+            "name": "Transporte",
+            "color": "#3DAF7A",
+            "is_default": false,
+            "is_active": true,
+            "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+            "tag_type": {
+              "id": "0f9b1d2e-1c44-4a5e-8f10-6b7c9d2e3a55",
+              "name": "categoria"
+            }
+          }
+        ],
+        "day_of_month": null,
+        "day_of_week": null,
+        "end_date": null,
+        "credit_card_id": null,
+        "notes": null,
+        "interval": 1,
+        "interval_unit": null
+      },
+      {
+        "id": "bd35c907-6e18-42fa-b7c3-90d4e1f8a625",
+        "organization_id": "123e4567-e89b-12d3-a456-426614174000",
+        "type": "expense",
+        "description": "Academia",
+        "value": {
+          "amount": "89.90",
+          "currency": "BRL"
+        },
+        "value_kind": "exact",
+        "category": "",
+        "payment_method": "pix",
+        "frequency": "monthly",
+        "start_date": "2025-03-10",
+        "next_occurrence": "2025-03-10",
+        "is_active": false,
+        "is_low_usage": false,
+        "created_at": "2026-01-02T10:00:00Z",
+        "updated_at": "2026-01-02T10:00:00Z",
+        "tags": [],
+        "day_of_month": 10,
+        "day_of_week": null,
+        "end_date": null,
+        "credit_card_id": null,
+        "notes": null,
+        "interval": 1,
+        "interval_unit": null
+      }
+    ],
+    "summary": {
+      "total_monthly_income": {
+        "amount": "7000.00",
+        "currency": "BRL"
+      },
+      "total_monthly_expense": {
+        "amount": "166.67",
+        "currency": "BRL"
+      },
+      "active_count": 3,
+      "paused_count": 1,
+      "by_currency": [
+        {
+          "currency": "BRL",
+          "total_monthly_income": {
+            "amount": "7000.00",
+            "currency": "BRL"
+          },
+          "total_monthly_expense": {
+            "amount": "166.67",
+            "currency": "BRL"
+          },
+          "active_count": 3
+        }
+      ]
+    },
+    "summary_for_period": {
+      "total_expense": {
+        "amount": "2000.00",
+        "currency": "BRL"
+      },
+      "total_income": {
+        "amount": "42000.00",
+        "currency": "BRL"
+      },
+      "period": {
+        "start_date": "2026-07-01",
+        "end_date": "2026-12-31"
+      },
+      "series_count_expense": 2,
+      "series_count_income": 1,
+      "by_currency": [
+        {
+          "currency": "BRL",
+          "total_expense": {
+            "amount": "2000.00",
+            "currency": "BRL"
+          },
+          "total_income": {
+            "amount": "42000.00",
+            "currency": "BRL"
+          },
+          "series_count_expense": 2,
+          "series_count_income": 1
+        }
+      ]
+    }
+  },
+  "recurring_projection": {
+    "items": [
+      {
+        "series_id": "2f7b9c10-4d83-4a6e-b025-7c1e9f3a8d46",
+        "date": "2026-07-05",
+        "value": {
+          "amount": "7000.00",
+          "currency": "BRL"
+        },
+        "type": "income",
+        "description": "Salário",
+        "category": ""
+      },
+      {
+        "series_id": "2f7b9c10-4d83-4a6e-b025-7c1e9f3a8d46",
+        "date": "2026-08-05",
+        "value": {
+          "amount": "7000.00",
+          "currency": "BRL"
+        },
+        "type": "income",
+        "description": "Salário",
+        "category": ""
+      },
+      {
+        "series_id": "8c0e3a54-19fb-4d27-8635-2a7d4e0c9b18",
+        "date": "2026-09-20",
+        "value": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "type": "expense",
+        "description": "Seguro do carro",
+        "category": ""
+      },
+      {
+        "series_id": "41d6f8b2-0a73-4e95-9c8d-5f2b6a1e0473",
+        "date": "2026-11-15",
+        "value": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "type": "expense",
+        "description": "IPVA",
+        "category": ""
+      }
+    ]
+  }
+}

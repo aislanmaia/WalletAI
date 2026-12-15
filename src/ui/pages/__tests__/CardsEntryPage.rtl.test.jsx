@@ -12,6 +12,7 @@ import { CardHomePage } from "../../features/cardHome/CardHomePage.jsx";
 import { CardDetailFrame } from "../../features/cardDetail/CardDetailPage.jsx";
 import { cardTabFromPathname } from "../../routing/cardNav.js";
 import { CardsEntryPage } from "../CardsEntryPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const PRINCIPAL = "d1a50000-0000-4000-8000-000000000001";
 let initialAdapter;

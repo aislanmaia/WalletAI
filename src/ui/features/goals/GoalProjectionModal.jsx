@@ -7,14 +7,16 @@ import { getGoalProjection } from "../../../api/goals";
 import { goalTypeMeta } from "./goalMeta.js";
 import { baseMoneyFormatters } from "../../money/useBaseCurrencyMoney.js";
 import { MOEDA_PADRAO } from "../../money/currencyRegistry.js";
+import { useOrganizationToday } from "../../time/useOrganizationToday.js";
 const cap = { ...G, fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: T.inkLight };
 const ghost = { ...G, fontSize: 11, color: T.inkGhost };
 
-function monthsUntil(iso) {
-  if (!iso) return null;
+/** Meses de hoje (da organização, `todayIso`) até `iso`; sem o hoje, `null` (sem a marca do prazo): nunca o relógio do aparelho. */
+function monthsUntil(iso, todayIso) {
+  if (!iso || !todayIso) return null;
   const d = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  const now = new Date();
+  const now = new Date(`${todayIso}T00:00:00`);
+  if (Number.isNaN(d.getTime()) || Number.isNaN(now.getTime())) return null;
   return Math.max(0, (d.getFullYear() - now.getFullYear()) * 12 + (d.getMonth() - now.getMonth()));
 }
 
@@ -70,7 +72,8 @@ export function GoalProjectionModal({ goal, organizationId, onClose }) {
   const late = sum && sum.on_track === false;
   const reached = sum && sum.months_to_target != null;
   const verdictColor = late ? T.amber : T.green;
-  const monthsToDeadline = monthsUntil(goal.deadline);
+  const { today: orgToday } = useOrganizationToday();
+  const monthsToDeadline = monthsUntil(goal.deadline, orgToday);
 
   return (
     <div onClick={onClose} className="fincla-scroll" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 60, display: "flex", alignItems: "safe center", justifyContent: "center", padding: "40px 16px", overflowY: "auto" }}>

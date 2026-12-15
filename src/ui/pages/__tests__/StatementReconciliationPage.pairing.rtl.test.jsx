@@ -10,15 +10,18 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
-import contract from "../../../api/__fixtures__/statement_import.example.json";
+import rawContract from "../../../api/__fixtures__/statement_import.example.json";
+import { withPaidOn } from "../../features/statementImport/__tests__/paidOnDraft.js";
 import { smallTouchTargets } from "../../../test/touchTargets.js";
 
 const navigate = vi.fn();
 let params = {};
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate, useParams: () => params }));
 import { StatementReconciliationPage } from "../StatementReconciliationPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ORG = "org";
+const contract = withPaidOn(rawContract); // pendente BE-2: fixture ainda com o campo antigo
 const ACCOUNT = contract.suggested_draft.account_id;
 const IMPORT = contract.suggested_draft.id;
 const BASE = `*/v1/accounts/${ACCOUNT}/statement-imports`;

@@ -181,10 +181,10 @@ export interface FinclaMatch {
   currency: string | null;
   /** Data de competência; a tela lê os 10 primeiros caracteres. */
   date: string;
-  /** Dia em que o dinheiro se moveu no Fincla (`paid_at`, senão `date`), "YYYY-MM-DD". */
+  /** Dia em que o dinheiro se moveu no Fincla (`paid_on`, senão `date`), "YYYY-MM-DD". */
   day: string;
   status: 'pending' | 'confirmed' | 'paid' | null;
-  paid_at: string | null;
+  paid_on: string | null;
   payment_method: string | null;
   category_name: string | null;
   tag_names: string[];
@@ -210,7 +210,7 @@ export interface FinclaTransaction {
   /** Data de competência; a tela lê os 10 primeiros caracteres. */
   date: string;
   status: 'pending' | 'confirmed' | 'paid';
-  paid_at: string | null;
+  paid_on: string | null;
   payment_method: string;
   category_name: string | null;
   tag_names: string[];
@@ -701,7 +701,7 @@ export type UndoRefusalCode =
   | 'in_recurring_series'
   | 'unsupported_change';
 export type UndoChangedField =
-  | 'description' | 'value' | 'type' | 'date' | 'status' | 'paid_at' | 'account' | 'payment_method' | 'tags' | 'credit_card'
+  | 'description' | 'value' | 'type' | 'date' | 'status' | 'paid_on' | 'account' | 'payment_method' | 'tags' | 'credit_card'
   | 'paid_date';
 
 export interface UndoDeletedTransaction {

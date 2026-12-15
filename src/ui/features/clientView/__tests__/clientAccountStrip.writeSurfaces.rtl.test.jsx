@@ -29,6 +29,7 @@ import { WRITERS as CARD_COMMITMENTS_WRITERS } from "./writeSurfaces/cardCommitm
 import { WRITERS as CARD_DETAIL_WRITERS } from "./writeSurfaces/cardDetail.js";
 import { WRITERS as CARD_HOME_WRITERS } from "./writeSurfaces/cardHome.js";
 import { WRITERS as CARD_TRANSACTIONS_WRITERS } from "./writeSurfaces/cardTransactions.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * R11 acceptance: every place where a consultant SAVES inside a client's panel shows whose account it changes
@@ -398,6 +399,8 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..
 const UI = path.join(SRC, "ui");
 
 const HIDDEN = "Perfil: the client view hides it (SPEC section 3), nobody reaches it with a client chosen";
+/** The timezone question is never shown with a client chosen (F-Q4, timezoneQuestionRule.js). */
+const NEVER_IN_CLIENT_VIEW = "never shown in the client view: the timezone question is off while a client is chosen (F-Q4, timezoneQuestionRule.js)";
 const ONE_CLICK = "one click, covered by the top band";
 /** Surfaces proven by another test file (it must contain the id). */
 const PROVEN_ELSEWHERE = {};
@@ -416,6 +419,8 @@ const WRITERS = {
   "features/novaTransacao/NovaTransacaoModal.jsx": { strip: ["transaction-desktop", "transaction-mobile", "recurrence-new"] },
   "features/organization/baseCurrencyChange/BaseCurrencyChangeDialog.jsx": { exempt: HIDDEN },
   "features/settings/CategoriesTagsSettingsPanel.jsx": { strip: ["category-new"] },
+  "features/timezone/profile/OrganizationTimezoneSetting.jsx": { exempt: HIDDEN }, // Perfil redirects the consultant to their own profile (useClientViewState.js:128-130)
+  "features/timezone/question/TimezoneQuestion.jsx": { exempt: NEVER_IN_CLIENT_VIEW },
   "features/statementImport/ImportedStatements.jsx": { strip: ["statement-reconciliation-page"] },
   "features/transactions/bulkMove/BulkMoveDialog.jsx": { strip: ["bulk-move-desktop", "bulk-move-mobile"] },
   "pages/AccountsPage.jsx": { strip: ["account-form", "account-deactivate-confirm", "account-transfer", "account-adjust-balance"] },

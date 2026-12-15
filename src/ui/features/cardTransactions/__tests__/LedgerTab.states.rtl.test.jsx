@@ -7,6 +7,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { hold, installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { ORG, PUB, ROWS, TODAY_DATE, filterRows, ledgerRoutes, money, summaryOf } from "./ledgerFixture.js";
 import { mountLedger, text } from "./ledgerHarness.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let ctx;
 beforeEach(() => { clearRequestMemory(); localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });

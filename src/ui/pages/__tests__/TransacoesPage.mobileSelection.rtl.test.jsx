@@ -51,6 +51,7 @@ import { TransacoesPage } from "../TransacoesPage.jsx";
 import { MobileTopBar } from "../../layouts/MobileTopBar.jsx";
 import { BottomTabBar } from "../../layouts/BottomTabBar.jsx";
 import { MobileChromeContext, useMobileChromeStore } from "../../layouts/mobileChrome.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ACC_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ACC_B = "bbbbbbbb-0000-4000-8000-000000000002";

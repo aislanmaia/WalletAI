@@ -150,7 +150,7 @@ describe("<ExportPanel>", () => {
       title: "Transações",
       filters_text: ["Período: Este mês", "Busca: padaria"],
       file_prefix: "transacoes",
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: undefined,
       locale: "pt-BR",
     });
     expect(onClose).toHaveBeenCalled();
@@ -269,7 +269,7 @@ describe("<ExportPanel>", () => {
       title: "Transações",
       filters_text: ["Período: Este mês", "Busca: padaria"],
       file_prefix: "transacoes",
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: undefined,
       locale: "pt-BR",
     });
   });

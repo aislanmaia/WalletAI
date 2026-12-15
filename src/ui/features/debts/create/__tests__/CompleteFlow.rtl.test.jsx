@@ -8,6 +8,7 @@ import { CompleteFlow } from "../CompleteFlow.jsx";
 import { CompleteTermsFlow } from "../CompleteTermsFlow.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { ACCOUNT, CREATED, fail, fixtures, installCreateHttp, ok } from "./createHarness.js";
+vi.mock("../../../../time/useOrganizationToday.js", async () => (await import("../../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => clearRequestMemory());

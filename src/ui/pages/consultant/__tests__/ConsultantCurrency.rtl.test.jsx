@@ -52,12 +52,14 @@ import { ConsultantInsightsPage } from "../ConsultantInsightsPage.jsx";
 import { ConsultantProfilePage } from "../ConsultantProfilePage.jsx";
 import { ConsultantCopilotoPage } from "../ConsultantCopilotoPage.jsx";
 import { __resetStore } from "../../../features/consultant/copilotoStore.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const money = (amount, currency) => ({ amount, currency });
 const NBSP = " ";
 
 const clientRow = ({ id, name, currency, patrimonio = "12500.00", balance = "4200.00" }) => ({
   organization_id: id,
+  today: "2026-06-30",
   organization_name: `Org ${name}`,
   role: "consultant",
   membership_created_at: "2026-01-01T00:00:00",
@@ -159,7 +161,7 @@ const server = setupServer(
     const currency = clients.find((x) => x.organization_id === org)?.balance.currency ?? "BRL";
     const row = (id, type, value, description) => ({
       id, type, description, value: money(value, currency), date: "2026-06-10T12:00:00",
-      paid_at: "2026-06-10T12:00:00", status: "paid", payment_method: "pix", tags: {},
+      paid_on: "2026-06-10", status: "paid", payment_method: "pix", tags: {},
     });
     const data = [row(1, "income", "5000.00", "Salário"), row(2, "expense", "1234.00", "Aluguel")];
     return HttpResponse.json({ data, pagination: { page: 1, limit: 100, total: data.length, has_next: false } });

@@ -30,7 +30,7 @@ const page = { data: [], pagination: { has_next: false } };
 describe("useSpendingPaceData — falha noutro mês e volta", () => {
   it("voltar ao mês A depois do B falhar: carregando, sem o erro do B", async () => {
     fetchTxMock.mockResolvedValueOnce(page);
-    const { result, rerender } = renderHook(({ month }) => useSpendingPaceData({ organizationId: "org-1", enabled: true, year: 2026, month }), {
+    const { result, rerender } = renderHook(({ month }) => useSpendingPaceData({ organizationId: "org-1", enabled: true, year: 2026, month, today: "2026-09-15" }), {
       initialProps: { month: 10 },
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));

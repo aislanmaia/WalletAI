@@ -433,23 +433,23 @@ export const restoreTrash = async (
  * Marca uma transação como paga (liquidada).
  *
  * Liquidar é o que faz a transação entrar no saldo da conta: o backend só soma
- * `status='paid'`. Sem `paidAt` o backend usa "agora".
+ * `status='paid'`. `paidOn` = o dia civil do pagamento ("YYYY-MM-DD"; nunca instante). Sem ele o backend usa o hoje da organização.
  */
 export const settleTransaction = async (
   transactionId: string | number,
   organizationId: string,
-  paidAt?: string
+  paidOn?: string
 ): Promise<Transaction> => {
   const response = await apiClient.patch<Transaction>(
     `/transactions/${transactionId}/settle`,
-    paidAt ? { paid_at: paidAt } : {},
+    paidOn ? { paid_on: paidOn } : {},
     { params: { organization_id: organizationId } }
   );
   return unwrapMoney(response.data);
 };
 
 /**
- * Volta uma transação para pendente (`status='confirmed'`, `paid_at=null`),
+ * Volta uma transação para pendente (`status='confirmed'`, sem dia de pagamento),
  * tirando-a do saldo da conta.
  */
 export const unsettleTransaction = async (

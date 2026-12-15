@@ -9,7 +9,8 @@ import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { useKeyedResource } from "../../cards/model/hooks/requestKey.js";
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
 import { afterWrite, useAction } from "../../cards/model/hooks/useUndoNotice.js";
-import { debtRequestKey, fmtMoney, localToday } from "../model/debtFormat.js";
+import { debtRequestKey, fmtMoney } from "../model/debtFormat.js";
+import { PendingToday, useBlockToday } from "../../cardHub/useToday.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
 import { AccountStep } from "./AccountStep.jsx";
@@ -48,7 +49,14 @@ const BALANCE_FIELDS = { balanceText: "", remainingText: "", nextDue: "" };
  * Cadastro completo (B5) e, com `terms`, “completar termos” do detalhe (E10): a mesma máquina de passos.
  * Entrada por modo (R-CC1), sistemas de E9, aviso P12 só com o código do BE, prévia com “não bate” que trava o cadastro (R-CC5).
  */
-export function CompleteFlow({ organizationId, isMobile = false, navigate, router = null, today = localToday(), terms = null, onClose = null, onSaved = null, onUndone = null }) {
+export function CompleteFlow({ today: todayProp = null, ...props }) {
+  // F-H2: o início sugerido é o hoje da organização; sem ele, Carregando/Erro (nunca o dia do aparelho).
+  const block = useBlockToday(todayProp);
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <CompleteContent {...props} today={block.today} />;
+}
+
+function CompleteContent({ organizationId, isMobile = false, navigate, router = null, today, terms = null, onClose = null, onSaved = null, onUndone = null }) {
   const base = useOrganizationBaseCurrency(organizationId);
   const currency = terms?.debt?.currency ?? base.currency ?? "BRL";
   const [state, setState] = useState(() => initialState(today, terms?.debt ?? null));

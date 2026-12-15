@@ -37,7 +37,6 @@ import {
   installmentsSummary,
   isCalculationUnavailable,
   localDateOf,
-  localToday,
   monthlyFromAnnual,
   ordinal,
   ordinalOf,
@@ -168,7 +167,7 @@ describe("R-G7 datas locais (nunca UTC)", () => {
   it("virada de ano: 31/12 às 23h30 em Fortaleza ainda é 31/12 (toISOString daria 01/01)", () => {
     const night = new Date(2026, 11, 31, 23, 30);
     expect(night.toISOString().slice(0, 10)).toBe("2027-01-01");
-    expect(localToday(night)).toBe("2026-12-31");
+    expect(localDateOf(night.toISOString())).toBe("2026-12-31");
   });
   it("instante do BE (UTC) vira a data local de quem vê", () => {
     expect(localDateOf("2027-01-01T01:00:00Z")).toBe("2026-12-31");

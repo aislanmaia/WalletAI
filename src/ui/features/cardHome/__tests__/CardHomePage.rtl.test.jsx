@@ -7,6 +7,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp, ok, fail, money, card, invoiceWire } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import futuros from "../../../../api/__fixtures__/card_future_commitments.example.json";
 import { CardHomePage } from "../CardHomePage.jsx";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => {

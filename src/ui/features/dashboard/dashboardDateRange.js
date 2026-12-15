@@ -126,10 +126,10 @@ export const DASHBOARD_PERIOD_PRESETS = [
 
 /**
  * @param {string} presetId
- * @param {Date} [anchor]
+ * @param {Date} anchor o hoje da organização (`parseLocalYmd(OrganizationResponse.today)`): obrigatório, nunca o relógio do aparelho
  * @returns {{ start: string; end: string }}
  */
-export function rangeForDashboardPreset(presetId, anchor = new Date()) {
+export function rangeForDashboardPreset(presetId, anchor) {
   const y = anchor.getFullYear();
   const m = anchor.getMonth();
   const d = anchor.getDate();

@@ -21,6 +21,7 @@ vi.mock("../../data/transactionsAdapter.js", async (importOriginal) => ({
 vi.mock("../../../api/balances", () => ({ getAccountBalance: vi.fn().mockResolvedValue({ balance: 0 }) }));
 
 import { AccountsPage } from "../AccountsPage.jsx";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
 

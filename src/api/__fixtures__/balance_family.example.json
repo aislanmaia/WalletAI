@@ -20,7 +20,10 @@
     "updated_at": "2025-01-10T09:00:00"
   },
   "org_balances": {
-    "as_of": "2025-01-31T23:59:59",
+    "as_of": "2025-01-31",
+    "as_of_instant": "2025-01-31T23:59:59",
+    "today": "2025-01-31",
+    "timezone": "America/Sao_Paulo",
     "total": {
       "amount": "1243.32",
       "currency": "BRL"
@@ -69,7 +72,10 @@
     }
   },
   "balance_summary": {
-    "as_of": "2025-01-31T23:59:59",
+    "as_of": "2025-01-31",
+    "as_of_instant": "2025-01-31T23:59:59",
+    "today": "2025-01-31",
+    "timezone": "America/Sao_Paulo",
     "total_available": {
       "amount": "1243.32",
       "currency": "BRL"
@@ -115,6 +121,7 @@
     },
     "includes_same_day": true,
     "date": "2025-01-31T12:00:00",
+    "day": "2025-01-31",
     "reason": "Conferi o extrato",
     "created_by": "3f0e1d2c-5b4a-4938-8271-6a5b4c3d2e10",
     "created_at": "2025-01-31T12:05:00",

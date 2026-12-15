@@ -223,11 +223,11 @@ function numeroOuNulo(valor) {
   return Number.isFinite(n) ? n : null;
 }
 
+/** `todayIso` = o hoje da ORGANIZAÇÃO. Sem ele (ainda não chegou) nada vence "nos próximos 7 dias": nunca o relógio do aparelho. */
 export function buildUpcomingRecurringSummary(list, todayIso = null) {
-  const base = todayIso ? new Date(`${todayIso}T00:00:00`) : new Date();
-  const today = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  const today = todayIso ? new Date(`${todayIso}T00:00:00`) : null;
   const items = list.filter((item) => {
-    if (!item.ativa || item.tipo !== "despesa" || !item.nextOccurrenceIso) return false;
+    if (!today || !item.ativa || item.tipo !== "despesa" || !item.nextOccurrenceIso) return false;
     const target = new Date(`${item.nextOccurrenceIso}T00:00:00`);
     if (Number.isNaN(target.getTime())) return false;
     const diff = Math.ceil((target.getTime() - today.getTime()) / 86400000);

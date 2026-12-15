@@ -7,9 +7,10 @@ import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../../cardDetail/CardDetailPage.jsx";
 import contrato from "../../../../api/__fixtures__/recurring_charges.example.json";
 import { ALERTS, ITEMS, ORG, PUB, TODAY_DATE, fail, money, ok, recurringWire, routesFor } from "./commitmentsFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
-beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });
+beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(TODAY_DATE.getTime() + 86400000)); /* aparelho um dia à frente da organização (T22) */ });
 afterEach(() => { cleanup(); http?.uninstall(); vi.useRealTimers(); });
 
 function mount({ routes = routesFor(), props = {} } = {}) {

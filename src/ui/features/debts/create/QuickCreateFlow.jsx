@@ -9,7 +9,8 @@ import { TYPE } from "../../../typography.js";
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { useKeyedResource } from "../../cards/model/hooks/requestKey.js";
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
-import { debtRequestKey, fmtDate, fmtMoney, localToday } from "../model/debtFormat.js";
+import { debtRequestKey, fmtDate, fmtMoney } from "../model/debtFormat.js";
+import { PendingToday, useBlockToday } from "../../cardHub/useToday.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
 import { AccountStep } from "./AccountStep.jsx";
@@ -38,7 +39,14 @@ const initialState = (today) => ({
  * Cadastro rápido (B4): 7 passos, 6 sem recorrência candidata. Computador em janela, celular em página (CreateShell).
  * `navigate(path)` leva ao detalhe da dívida nova (ou volta à lista); `router` deixa o aviso sair na próxima rota.
  */
-export function QuickCreateFlow({ organizationId, isMobile = false, navigate, router = null, today = localToday() }) {
+export function QuickCreateFlow({ today: todayProp = null, ...props }) {
+  // F-H2: o início sugerido é o hoje da organização; sem ele, Carregando/Erro (nunca o dia do aparelho).
+  const block = useBlockToday(todayProp);
+  if (!block.today) return <PendingToday state={block.state} onRetry={block.retry} />;
+  return <QuickCreateContent {...props} today={block.today} />;
+}
+
+function QuickCreateContent({ organizationId, isMobile = false, navigate, router = null, today }) {
   const base = useOrganizationBaseCurrency(organizationId);
   const currency = base.currency ?? "BRL";
   const [state, setState] = useState(() => initialState(today));

@@ -10,6 +10,7 @@ import { cardInvoiceReconciliationPath } from "../../../routing/cardInvoiceImpor
 import futuros from "../../../../api/__fixtures__/card_future_commitments.example.json";
 import { CardHomePage } from "../CardHomePage.jsx";
 import { TODAY, loja, massRoutes, principal, travel } from "./homeMass.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); window.innerWidth = 1440; window.innerHeight = 900; });

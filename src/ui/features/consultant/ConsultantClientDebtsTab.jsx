@@ -13,9 +13,11 @@ import { CompleteTermsFlow } from "../debts/create/CompleteTermsFlow.jsx";
 import { QuickCreateFlow } from "../debts/create/QuickCreateFlow.jsx";
 import { DebtDetailScreen } from "../debts/detail/DebtDetailScreen.jsx";
 import { DEBT_FAMILY_COLOR, familyLabel } from "../debts/model/debtFamilies.js";
-import { ABSENT, amortizationLabel, fmtDate, fmtDayMonth, fmtMoney, fmtMonthName, localToday } from "../debts/model/debtFormat.js";
+import { ABSENT, amortizationLabel, fmtDate, fmtDayMonth, fmtMoney, fmtMonthName } from "../debts/model/debtFormat.js";
 import { errorMessage } from "../debts/model/debtMessages.js";
 import { notifyDebtChanged, useRefetchOnDebtChange } from "../debts/model/hooks/debtInvalidation.js";
+import { PendingToday } from "../cardHub/useToday.js";
+import { useConsultantClients } from "./useConsultantClients.js";
 import { useDebts } from "../debts/model/hooks/useDebts.js";
 import { CreateMenuButton, MobileCreateMenuButton } from "../debts/list/CreateMenu.jsx";
 import { clearDebtNotice, showDebtNotice } from "../debts/shared/debtNotice.jsx";
@@ -250,7 +252,20 @@ function MobileList({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onRet
  * Os números não dependem do período do relatório (por isso o "Visto em"). `monthlyIncome` é a renda do card "Renda mensal" do relatório.
  * `period` `{start, end}` é o período do relatório: só o card "Dívidas no período" (juros × abatimento do que o cliente pagou) o usa.
  */
-export function ConsultantClientDebtsTab({ organizationId, clientName = "", currency = null, monthlyIncome = null, narrow = false, today = localToday(), onOpenCards, period = null }) {
+export function ConsultantClientDebtsTab({ today: todayProp = null, ...props }) {
+  // F-H4: cada cliente tem o hoje da própria organização (`today` do item de `GET /v1/consultant/clients`), nunca o do consultor
+  // nem o do aparelho. Sem ele (ainda não chegou, falhou, contrato antigo) a aba é Carregando/Erro (F-H2, SPEC-telas §4).
+  const roster = useConsultantClients({ enabled: !todayProp });
+  const client = roster.clients.find((c) => c.organization_id === props.organizationId);
+  const clientToday = todayProp ?? (typeof client?.today === "string" ? client.today : null);
+  if (!clientToday) {
+    const failed = roster.hasLoaded && !roster.isLoading; // chegou sem o dia deste cliente (falha, ou contrato antigo): erro do bloco
+    return <PendingToday state={failed ? "error" : "loading"} onRetry={roster.refresh} />;
+  }
+  return <ConsultantClientDebtsContent {...props} today={clientToday} />;
+}
+
+function ConsultantClientDebtsContent({ organizationId, clientName = "", currency = null, monthlyIncome = null, narrow = false, today, onOpenCards, period = null }) {
   // O estado da aba pertence a UM cliente (`org`): numa renderização com outro `organizationId` ele já vale como vazio, sem esperar um
   // efeito (senão a tela do novo cliente pediria o detalhe do cliente anterior por um instante).
   const EMPTY_UI = { openId: null, create: null, drawer: false }; // create: null | "quick" | "complete" | { terms: debtId }

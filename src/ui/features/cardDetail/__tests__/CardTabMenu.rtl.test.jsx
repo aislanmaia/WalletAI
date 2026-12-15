@@ -9,6 +9,7 @@ import { CardDetailHeader } from "../CardDetailHeader.jsx";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { CardTabMenuContext, useCardTabMenu, useCardTabMenuHost } from "../CardTabMenuContext.jsx";
 import { ORG, PUB, TODAY_DATE, cardWire, routesFor } from "./cardDetailFixture.js";
+vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });
