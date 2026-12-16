@@ -69,7 +69,7 @@ const fullData = () => ({
   account: { name: "Conta principal", type: "checking", balance: "2.450,00" },
   card: { nickname: "Nubank", brand: "mastercard", last4: "7728", closingDay: 3, dueDay: 10, limit: "5.000" },
   income: { kind: "fixed", amount: "4.800,00", day: 5 },
-  goal: { name: "Reserva de emergência", amount: "18.000" },
+  goal: { name: "Reserva de emergência", amount: "18.000", deadline: "2027-12-31" },
   categories: [
     { key: "moradia", name: "Moradia", flowId: "moradia" },
     { key: "c:pet", name: "Pet", flowId: null },
@@ -149,6 +149,7 @@ describe("submitConversationalOnboarding", () => {
       organization_id: "org-1",
       name: "Reserva de emergência",
       target_amount: 18000,
+      deadline: "2027-12-31",
     });
     expect(mocks.updateTag).toHaveBeenCalledWith("t-home", expect.objectContaining({ is_onboarding_highlight: true, sort_order: 0 }));
     expect(profileCalls()).toEqual([

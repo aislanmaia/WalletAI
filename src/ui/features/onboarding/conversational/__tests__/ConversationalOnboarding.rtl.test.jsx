@@ -62,9 +62,20 @@ function fillIncome() {
 
 function fillGoal() {
   click("Reserva de emergência");
-  type("Valor da meta (opcional)", "18.000");
+  type("Quanto você quer juntar?", "18.000");
+  chip("Em quanto tempo?", "1 ano");
   click("Continuar");
 }
+
+/** Prazo "1 ano" a partir de hoje (data local), como a tela calcula. Chamado dentro do teste. */
+const oneYearAhead = () => {
+  const d = new Date();
+  const y = d.getFullYear() + 1;
+  const m = d.getMonth() + 1;
+  const last = new Date(y, m, 0).getDate();
+  const short = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][m - 1];
+  return { iso: `${y}-${String(m).padStart(2, "0")}-${String(last).padStart(2, "0")}`, label: `${short}/${y}` };
+};
 
 function goToStep(n) {
   click("Controlar o cartão de crédito");
@@ -155,7 +166,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     const summary = within(screen.getByRole("list", { name: "Resumo" }));
     expect(summary.getByText("Nubank · Corrente")).toBeTruthy();
     expect(summary.getByText("Roxinho · final 7728")).toBeTruthy();
-    expect(summary.getByText("Reserva de emergência: R$ 18.000,00")).toBeTruthy();
+    expect(summary.getByText(`Reserva de emergência: R$ 18.000,00 até ${oneYearAhead().label}`)).toBeTruthy();
     expect(summary.getByText("WhatsApp").nextSibling.textContent).toBe("Configurar depois");
 
     click("Ver meu Fincla");
@@ -168,7 +179,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
       account: { name: "Nubank", type: "checking", balance: "2.450,00" },
       card: { nickname: "Roxinho", brand: "visa", last4: "7728", closingDay: 3, dueDay: 10, limit: "" },
       income: { kind: "fixed", amount: "4.800,00", day: 5 },
-      goal: { name: "Reserva de emergência", amount: "18.000" },
+      goal: { name: "Reserva de emergência", amount: "18.000", deadline: oneYearAhead().iso },
       categories: [
         { key: "assinaturas", name: "Assinaturas", flowId: "assinaturas" },
         { key: "c:pet", name: "Pet", flowId: null },
@@ -513,7 +524,7 @@ describe("ConversationalOnboarding — layout e movimento", () => {
   });
 });
 
-describe("ConversationalOnboarding — meta é uma etapa própria e nunca obrigatória", () => {
+describe("ConversationalOnboarding — meta é opcional, mas a escolhida exige valor e prazo", () => {
   it("sem escolher nada o botão fica travado; 'Nenhuma por enquanto' e 'Pular esta etapa' liberam", () => {
     mount();
     goToStep(5);
@@ -526,21 +537,60 @@ describe("ConversationalOnboarding — meta é uma etapa própria e nunca obriga
     expect(screen.getByText("6/9")).toBeTruthy();
   });
 
-  it("meta sem valor não cria meta (só fica guardada) e o valor digitado errado trava", () => {
+  it("escolhida a meta, 'Continuar' só libera com valor e prazo, e mostra quanto dá por mês", () => {
     const { onComplete } = mount();
     goToStep(5);
     click("Viagem");
-    expect(btn("Continuar").disabled).toBe(false); // valor é opcional
-    type("Valor da meta (opcional)", "xx");
     expect(btn("Continuar").disabled).toBe(true);
-    type("Valor da meta (opcional)", "");
+    expect(said(/Informe o valor e o prazo para continuar/)).toBe(true);
+    type("Quanto você quer juntar?", "6.000");
+    expect(btn("Continuar").disabled).toBe(true); // falta o prazo
+    chip("Em quanto tempo?", "6 meses");
+    expect(btn("Continuar").disabled).toBe(false);
+    expect(screen.getByTestId("goal-monthly").textContent.replace(/\s+/g, " ")).toMatch(/Dá cerca de R\$ 1\.000 por mês, até /);
+    type("Quanto você quer juntar?", "xx");
+    expect(btn("Continuar").disabled).toBe(true);
+    expect(screen.queryByTestId("goal-monthly")).toBeNull();
+    expect(said(/Informe o valor e o prazo para continuar/)).toBe(false); // o erro do campo já explica
+    type("Quanto você quer juntar?", "0");
+    expect(btn("Continuar").disabled).toBe(true);
+    expect(said(/Informe um valor maior que zero/)).toBe(true);
+    type("Quanto você quer juntar?", "6.000");
     click("Continuar");
     click("Montar minhas categorias");
     click("Ficou ótimo");
     click("Conectar depois");
-    expect(within(screen.getByRole("list", { name: "Resumo" })).getByText("Viagem · valor a definir")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Resumo" })).getByText(/^Viagem: R\$ 6\.000,00 até [a-z]{3}\/\d{4}$/)).toBeTruthy();
     click("Ver meu Fincla");
-    expect(onComplete.mock.calls[0][0].goal).toBeNull();
+    expect(onComplete.mock.calls[0][0].goal).toMatchObject({ name: "Viagem", amount: "6.000" });
+    expect(onComplete.mock.calls[0][0].goal.deadline).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("'Outra data' pede mês e ano, e recusa um mês que já passou", () => {
+    mount();
+    goToStep(5);
+    click("Quitar dívidas");
+    type("Quanto você quer juntar?", "2.000");
+    chip("Em quanto tempo?", "Outra data");
+    const year = new Date().getFullYear();
+    fireEvent.change(screen.getByLabelText("Mês do prazo"), { target: { value: String(new Date().getMonth() + 1) } });
+    fireEvent.change(screen.getByLabelText("Ano do prazo"), { target: { value: String(year) } });
+    expect(btn("Continuar").disabled).toBe(true);
+    expect(screen.getByRole("alert").textContent).toBe("Escolha um mês depois deste.");
+    fireEvent.change(screen.getByLabelText("Ano do prazo"), { target: { value: String(year + 1) } });
+    expect(btn("Continuar").disabled).toBe(false);
+  });
+
+  it("'Mudar resposta' limpa valor e prazo", () => {
+    mount();
+    goToStep(5);
+    click("Viagem");
+    type("Quanto você quer juntar?", "6.000");
+    chip("Em quanto tempo?", "1 ano");
+    click("Mudar resposta");
+    click("Viagem");
+    expect(screen.getByLabelText("Quanto você quer juntar?").value).toBe("");
+    expect(btn("Continuar").disabled).toBe(true);
   });
 });
 

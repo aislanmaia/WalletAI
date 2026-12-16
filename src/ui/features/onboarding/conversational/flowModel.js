@@ -17,7 +17,6 @@ export const SKIPPABLE_STEPS = Object.freeze(["account", "card", "income", "goal
 
 export const LATER_TEXT = "Configurar depois";
 export const NO_GOAL_TEXT = "Sem meta por enquanto";
-export const GOAL_AMOUNT_LATER_TEXT = "valor a definir";
 export const DEFAULT_CATEGORIES_TEXT = "Padrão (ajustar depois)";
 
 /* ─── Mapas UI → API (spec §9) ─────────────────────────────── */
@@ -111,6 +110,17 @@ export const GOAL_OPTIONS = Object.freeze([
   "Investir todo mês",
 ]);
 
+/** Prazo da meta em botões; "other" abre mês e ano. */
+export const GOAL_TERMS = Object.freeze([
+  { value: "6", label: "6 meses" },
+  { value: "12", label: "1 ano" },
+  { value: "24", label: "2 anos" },
+  { value: "60", label: "5 anos" },
+  { value: "other", label: "Outra data" },
+]);
+const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+export const MONTHS_LONG = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
 export const INCOME_DAY_CHIPS = Object.freeze([1, 5, 10, 15, 20]);
 export const CLOSING_DAY_CHIPS = Object.freeze([1, 2, 3, 4, 5, 6, 7]);
 export const DUE_DAY_CHIPS = Object.freeze([7, 8, 9, 10, 11, 12, 13]);
@@ -133,8 +143,9 @@ export function initialState(firstName = "") {
     card: { hasCard: null, nickname: "", brand: "", last4: "", closingDay: "", dueDay: "", limit: "" },
     // kind: null | "fixed" | "varies" | "skip"
     income: { kind: null, amount: "", day: "" },
-    // none: "Nenhuma por enquanto" (resposta dada). Sem valor, a meta não é criada: só fica guardada na tela.
-    goal: { name: "", amount: "", none: false },
+    // none: "Nenhuma por enquanto" (resposta dada). Escolhida uma meta, valor e prazo são obrigatórios.
+    // term: chave de GOAL_TERMS; "other" usa otherMonth (1–12) e otherYear.
+    goal: { name: "", amount: "", none: false, term: "", otherMonth: "", otherYear: "" },
     life: [], // ids de LIFE_OPTIONS
     customCategories: [], // nomes que a pessoa criou
     categoriesOff: [], // sugeridas que ela desligou
@@ -269,10 +280,61 @@ export function incomeErrors(s) {
   }
   return errors;
 }
-/** Valor da meta é opcional; se digitado, precisa ser legível. */
-export function goalErrors(s) {
+/** Mês corrente na data local (nunca UTC): índice absoluto ano*12 + mês(0–11). */
+const monthIndex = (today) => today.getFullYear() * 12 + today.getMonth();
+
+/** Prazo escolhido como índice absoluto de mês, ou null se ainda não dá para saber. */
+function goalDeadlineIndex(g, today = new Date()) {
+  if (g.term === "other") {
+    const m = Number(g.otherMonth);
+    const y = Number(g.otherYear);
+    if (!Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(y) || y < 1) return null;
+    return y * 12 + (m - 1);
+  }
+  const n = Number(g.term);
+  return g.term && Number.isInteger(n) && n > 0 ? monthIndex(today) + n : null;
+}
+
+/** Prazo da meta, se escolhido e depois do mês atual: { year, month (1–12), months (até lá) }. */
+export function goalDeadline(s, today = new Date()) {
+  const idx = goalDeadlineIndex(s.goal, today);
+  if (idx === null || idx <= monthIndex(today)) return null;
+  return { year: Math.floor(idx / 12), month: (idx % 12) + 1, months: idx - monthIndex(today) };
+}
+
+/** "dez/2027" */
+export const goalDeadlineLabel = (d) => (d ? `${MONTHS_SHORT[d.month - 1]}/${d.year}` : "");
+
+/** Último dia do mês do prazo, "YYYY-MM-DD" (data, sem fuso). */
+export const goalDeadlineISO = (d) => {
+  const last = new Date(d.year, d.month, 0).getDate();
+  return `${d.year}-${String(d.month).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
+};
+
+/** Quanto guardar por mês até o prazo, arredondado para cima em reais; null se faltar valor ou prazo. */
+export function goalMonthly(s, today = new Date()) {
+  const d = goalDeadline(s, today);
+  if (!d || moneyStatus(s.goal.amount) !== "ok") return null;
+  const amount = parseMoneyInputFor(s.goal.amount.trim(), BASE_CURRENCY);
+  if (amount === null || !(amount > 0)) return null;
+  return { perMonth: Math.ceil(amount / d.months), deadline: d };
+}
+
+export const GOAL_AMOUNT_MISSING = "Informe o valor da meta.";
+
+/** Escolhida uma meta, valor e prazo são obrigatórios (R7). */
+export function goalErrors(s, today = new Date()) {
   const errors = {};
-  if (s.goal.name && moneyStatus(s.goal.amount) === "invalid") errors.amount = "Confira o valor da meta.";
+  if (!s.goal.name) return errors;
+  const amount = moneyStatus(s.goal.amount);
+  if (amount === "invalid") errors.amount = "Confira o valor da meta.";
+  else if (amount !== "ok") errors.amount = GOAL_AMOUNT_MISSING;
+  else if (!(parseMoneyInputFor(s.goal.amount.trim(), BASE_CURRENCY) > 0)) errors.amount = "Informe um valor maior que zero.";
+  if (!s.goal.term) errors.term = "Escolha o prazo.";
+  else if (s.goal.term === "other") {
+    if (!s.goal.otherMonth || !s.goal.otherYear) errors.deadline = "Escolha o mês e o ano.";
+    else if (!goalDeadline(s, today)) errors.deadline = "Escolha um mês depois deste.";
+  }
   return errors;
 }
 /** A etapa da meta foi respondida (escolheu uma ou "Nenhuma por enquanto"). */
@@ -313,12 +375,15 @@ const accountIncluded = (s) => !s.skipAll && !s.skipped.account && isAccountVali
 const cardIncluded = (s) => accountIncluded(s) && !s.skipped.card && s.card.hasCard === true && isCardValid(s);
 const incomeIncluded = (s) =>
   !s.skipAll && !s.skipped.income && s.income.kind === "fixed" && Object.keys(incomeErrors(s)).length === 0;
-/** A meta só é criada com nome e valor; sem valor ela fica só guardada na tela. */
+/** A meta só é criada com nome, valor e prazo. */
 const goalIncluded = (s) =>
   !s.skipAll &&
   !s.skipped.goal &&
   Boolean(s.goal.name) &&
-  moneyStatus(s.goal.amount) === "ok";
+  Object.keys(goalErrors(s)).length === 0;
+
+/** Texto da meta pronta: "Viagem: R$ 5.000,00 até dez/2027". */
+export const goalText = (s) => `${s.goal.name}: ${brl(s.goal.amount)} até ${goalDeadlineLabel(goalDeadline(s))}`;
 const categoriesIncluded = (s) => !s.skipAll && !s.skipped.categories && selectedCategories(s).length >= 1;
 
 /* ─── Resumo (passo 7) ─────────────────────────────────────── */
@@ -352,9 +417,7 @@ export function summaryRows(state) {
   } else rows.push({ key: "income", label: "Renda", value: LATER_TEXT, done: false });
 
   if (goalIncluded(state)) {
-    rows.push({ key: "goal", label: "Meta", value: `${state.goal.name}: ${brl(state.goal.amount)}`, done: true });
-  } else if (!state.skipAll && !state.skipped.goal && state.goal.name) {
-    rows.push({ key: "goal", label: "Meta", value: `${state.goal.name} · ${GOAL_AMOUNT_LATER_TEXT}`, done: true });
+    rows.push({ key: "goal", label: "Meta", value: goalText(state), done: true });
   } else if (!state.skipAll && !state.skipped.goal && state.goal.none) {
     rows.push({ key: "goal", label: "Meta", value: NO_GOAL_TEXT, done: false });
   } else rows.push({ key: "goal", label: "Meta", value: LATER_TEXT, done: false });
@@ -402,7 +465,9 @@ export function toSubmitData(state, { timezone } = {}) {
     }
   }
 
-  const goal = goalIncluded(state) ? { name: state.goal.name, amount: state.goal.amount.trim() } : null;
+  const goal = goalIncluded(state)
+    ? { name: state.goal.name, amount: state.goal.amount.trim(), deadline: goalDeadlineISO(goalDeadline(state)) }
+    : null;
 
   return {
     firstName: state.firstName,
