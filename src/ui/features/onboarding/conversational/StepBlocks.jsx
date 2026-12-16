@@ -4,7 +4,7 @@ import { OnboardingTimezoneSummary } from "../../timezone/onboarding/OnboardingT
 import { G, NUM } from "../../../typography";
 import { AnaBubble, Em, Hint, UserBubble } from "./ChatBubbles.jsx";
 import { ChoiceBubbles } from "./ChoiceBubbles.jsx";
-import { ChipSelect, DayPicker, FormCard, TextField } from "./OnboardingFields.jsx";
+import { ChipSelect, DayPicker, FormCard, SelectField, TextField } from "./OnboardingFields.jsx";
 import { WhatsAppStep } from "./WhatsAppStep.jsx";
 import {
   ACCOUNT_TYPES,
@@ -21,7 +21,10 @@ import {
   LATER_TEXT,
   MOTIVES,
   NO_GOAL_TEXT,
-  GOAL_AMOUNT_LATER_TEXT,
+  GOAL_TERMS,
+  MONTHS_LONG,
+  goalMonthly,
+  goalText,
   accountErrors,
   cardErrors,
   incomeErrors,
@@ -67,7 +70,7 @@ export function answersFor(stepId, state) {
     case "goal": {
       if (state.skipped.goal) return [LATER_TEXT];
       if (state.goal.none) return [NO_GOAL_TEXT];
-      if (state.goal.name) return [state.goal.amount.trim() ? `${state.goal.name}: ${brl(state.goal.amount)}` : `${state.goal.name} · ${GOAL_AMOUNT_LATER_TEXT}`];
+      if (state.goal.name) return [Object.keys(goalErrors(state)).length === 0 ? goalText(state) : state.goal.name];
       return [];
     }
     case "life":
@@ -292,6 +295,8 @@ export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
   }
   const options = [...GOAL_OPTIONS.map((x) => ({ value: x, label: x })), { value: "__none", label: "Nenhuma por enquanto" }];
   const value = g.none ? "__none" : g.name || null;
+  const cleared = { name: "", amount: "", term: "", otherMonth: "", otherYear: "" };
+  const monthly = goalMonthly(state);
   return (
     <>
       <AnaBubble>{GOAL_Q}</AnaBubble>
@@ -301,15 +306,43 @@ export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
         isMobile={isMobile}
         options={options}
         value={value}
-        onChange={(v) => (v === "__none" ? patchGoal({ none: true, name: "", amount: "" }) : patchGoal({ none: false, name: v }))}
+        onChange={(v) => (v === "__none" ? patchGoal({ ...cleared, none: true }) : patchGoal({ none: false, name: v }))}
       />
-      {value !== null ? <ChangeLink onClick={() => patchGoal({ name: "", amount: "", none: false })} /> : null}
+      {value !== null ? <ChangeLink onClick={() => patchGoal({ ...cleared, none: false })} /> : null}
       {g.name ? (
-        <FormCard label="Resposta: valor da meta">
-          <TextField id="ob-goal-amount" label="Valor da meta (opcional)" value={g.amount} onChange={(v) => patchGoal({ amount: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={g.amount.trim() ? gErr.amount : ""} onEnter={onEnter} />
+        <FormCard label="Resposta: valor e prazo da meta">
+          <TextField id="ob-goal-amount" label="Quanto você quer juntar?" value={g.amount} onChange={(v) => patchGoal({ amount: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={g.amount.trim() ? gErr.amount : ""} onEnter={onEnter} />
+          <ChipSelect label="Em quanto tempo?" isMobile={isMobile} options={GOAL_TERMS} value={g.term} onChange={(term) => patchGoal({ term })} />
+          {g.term === "other" ? <GoalOtherDate goal={g} patchGoal={patchGoal} error={gErr.deadline && g.otherMonth && g.otherYear ? gErr.deadline : ""} /> : null}
+          {monthly ? (
+            <p data-testid="goal-monthly" style={{ ...G, margin: 0, padding: "10px 12px", borderRadius: 10, background: T.blueLight, color: T.blueDeep, fontSize: "var(--ob-fs-hint, 13px)", lineHeight: 1.45 }}>
+              Dá cerca de <strong>{fmtPerMonth(monthly.perMonth)} por mês</strong>, até {MONTHS_LONG[monthly.deadline.month - 1]} de {monthly.deadline.year}.
+            </p>
+          ) : (
+            <span style={{ ...G, fontSize: "var(--ob-fs-hint, 12px)", color: T.inkLight }}>Informe o valor e o prazo para continuar.</span>
+          )}
         </FormCard>
       ) : null}
     </>
+  );
+}
+
+/** Valor por mês sem centavos: "R$ 834". */
+const fmtPerMonth = (n) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(n);
+
+/** "Outra data": mês e ano do prazo. */
+function GoalOtherDate({ goal, patchGoal, error }) {
+  const year = new Date().getFullYear();
+  const months = [{ value: "", label: "Mês" }, ...MONTHS_LONG.map((m, i) => ({ value: String(i + 1), label: m[0].toUpperCase() + m.slice(1) }))];
+  const years = [{ value: "", label: "Ano" }, ...Array.from({ length: 31 }, (_, i) => ({ value: String(year + i), label: String(year + i) }))];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
+        <SelectField id="ob-goal-month" label="Mês do prazo" value={goal.otherMonth} onChange={(v) => patchGoal({ otherMonth: v })} options={months} />
+        <SelectField id="ob-goal-year" label="Ano do prazo" value={goal.otherYear} onChange={(v) => patchGoal({ otherYear: v })} options={years} />
+      </div>
+      {error ? <span role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</span> : null}
+    </div>
   );
 }
 

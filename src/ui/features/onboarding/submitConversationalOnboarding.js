@@ -203,7 +203,7 @@ export async function submitConversationalOnboarding(data) {
     if (goalInput) {
       await runOptionalStep("Não foi possível criar a meta.", async () => {
         const amount = readMoney(goalInput.amount);
-        if (amount == null) return; // sem valor = sem meta (spec §9.6)
+        if (amount == null) return; // sem valor = sem meta (o onboarding já exige valor e prazo)
         if (Number.isNaN(amount) || amount <= 0) throw new Error("invalid goal amount");
         const name = String(goalInput.name ?? "").trim() || "Minha meta";
         if (reused) {
@@ -215,7 +215,8 @@ export async function submitConversationalOnboarding(data) {
             return;
           }
         }
-        created.goal = await createGoal({ organization_id: orgId, name, target_amount: amount });
+        const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(goalInput.deadline ?? "")) ? goalInput.deadline : undefined;
+        created.goal = await createGoal({ organization_id: orgId, name, target_amount: amount, ...(deadline ? { deadline } : {}) });
       });
     }
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { T } from "../../../tokens";
 import { G, S } from "../../../typography";
-import { MOTIVES, LIFE_OPTIONS, STEPS, summaryRows, LATER_TEXT, NO_GOAL_TEXT, GOAL_AMOUNT_LATER_TEXT, brl } from "./flowModel.js";
+import { MOTIVES, LIFE_OPTIONS, STEPS, summaryRows, LATER_TEXT, NO_GOAL_TEXT, brl, goalDeadline, goalDeadlineLabel } from "./flowModel.js";
 import { ux } from "./uiScale.js";
 
 const WAITING_TEXT = "Aguardando sua resposta";
@@ -39,7 +39,7 @@ function chipsFor(key, state, row) {
     case "income":
       return state.income.kind === "fixed" ? [`${brl(state.income.amount)}/mês`, `dia ${Number(state.income.day)}`] : [row.value];
     case "goal":
-      return state.goal.amount.trim() ? [state.goal.name, brl(state.goal.amount)] : [state.goal.name, GOAL_AMOUNT_LATER_TEXT];
+      return [state.goal.name, brl(state.goal.amount), `até ${goalDeadlineLabel(goalDeadline(state))}`];
     case "categories":
       return row.value.split(", ");
     default:

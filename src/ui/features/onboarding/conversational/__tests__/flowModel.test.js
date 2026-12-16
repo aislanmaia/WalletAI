@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   ACCOUNT_TYPES, ACTIONS, CARD_BRANDS, CATEGORY_OPTIONS, FACTORY_CATEGORIES, LIFE_OPTIONS, MOTIVES, OPEN_FINANCE_ENABLED, STEPS,
-  accountErrors, canAdvance, cardErrors, initialState, reducer, selectedCategories, stepCounterLabel, summaryRows, toSubmitData,
+  accountErrors, canAdvance, cardErrors, goalErrors, goalMonthly, initialState, reducer, selectedCategories, stepCounterLabel, summaryRows, toSubmitData,
 } from "../flowModel.js";
+
+// "Hoje" fixo (data local) para o prazo da meta: 16/12/2026.
+beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 16, 12)); });
+afterAll(() => { vi.useRealTimers(); });
 
 const run = (state, ...actions) => actions.reduce(reducer, state);
 const A = ACTIONS;
@@ -19,7 +23,7 @@ function happy() {
   s = run(
     s,
     { type: A.PATCH_INCOME, patch: { kind: "fixed", amount: "4.800,00", day: "5" } },
-    { type: A.PATCH_GOAL, patch: { name: "Reserva de emergência", amount: "18.000" } },
+    { type: A.PATCH_GOAL, patch: { name: "Reserva de emergência", amount: "18.000", term: "12" } },
     { type: A.SET_WHATSAPP_ACTIVE, active: true },
   );
   return s;
@@ -132,27 +136,46 @@ describe("income and goal (R6, R7)", () => {
   });
 });
 
-describe("goal is its own step and never mandatory", () => {
+describe("goal is its own step: optional, but a chosen goal needs amount and deadline", () => {
   const at = (goal) => ({ ...run(initialState(), { type: A.PATCH_GOAL, patch: goal }), step: 4 });
   it("needs an answer: a goal or 'Nenhuma por enquanto'", () => {
     expect(canAdvance(at({}))).toBe(false);
     expect(canAdvance(at({ none: true }))).toBe(true);
-    expect(canAdvance(at({ name: "Viagem" }))).toBe(true);
+    expect(canAdvance(at({ name: "Viagem", amount: "3.000,00", term: "6" }))).toBe(true);
   });
-  it("amount is optional but, when typed, must be readable", () => {
-    expect(canAdvance(at({ name: "Viagem", amount: "" }))).toBe(true);
-    expect(canAdvance(at({ name: "Viagem", amount: "3.000,00" }))).toBe(true);
-    expect(canAdvance(at({ name: "Viagem", amount: "xx" }))).toBe(false);
+  it("a chosen goal needs a readable amount and a deadline", () => {
+    expect(canAdvance(at({ name: "Viagem" }))).toBe(false);
+    expect(canAdvance(at({ name: "Viagem", amount: "3.000,00" }))).toBe(false);
+    expect(canAdvance(at({ name: "Viagem", term: "12" }))).toBe(false);
+    expect(canAdvance(at({ name: "Viagem", amount: "xx", term: "12" }))).toBe(false);
+    expect(goalErrors(at({ name: "Viagem", amount: "xx", term: "12" })).amount).toBe("Confira o valor da meta.");
+  });
+  it("'Outra data' needs a month after the current one", () => {
+    const other = (otherMonth, otherYear) => at({ name: "Viagem", amount: "3.000", term: "other", otherMonth, otherYear });
+    expect(canAdvance(other("", "2027"))).toBe(false);
+    expect(canAdvance(other("12", "2026"))).toBe(false); // mês atual
+    expect(goalErrors(other("11", "2026")).deadline).toBe("Escolha um mês depois deste.");
+    expect(canAdvance(other("1", "2027"))).toBe(true);
+  });
+  it("monthly line: amount ÷ months until the deadline, rounded up", () => {
+    expect(goalMonthly(at({ name: "Viagem", amount: "10.000", term: "12" }))).toEqual({ perMonth: 834, deadline: { year: 2027, month: 12, months: 12 } });
+    expect(goalMonthly(at({ name: "Viagem", amount: "3.000", term: "other", otherMonth: "3", otherYear: "2027" })).perMonth).toBe(1000);
+    expect(goalMonthly(at({ name: "Viagem", amount: "", term: "12" }))).toBeNull();
   });
   it("can be skipped", () => {
     const s = run({ ...initialState(), step: 4 }, { type: A.SKIP_STEP });
     expect(s.skipped.goal).toBe(true);
     expect(s.step).toBe(5);
   });
-  it("without an amount the goal is kept on screen but not created", () => {
-    const s = run(initialState(), { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "" } });
+  it("is created with amount and the deadline's last day", () => {
+    const s = run(initialState(), { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "5.000", term: "other", otherMonth: "2", otherYear: "2028" } });
+    expect(toSubmitData(s).goal).toEqual({ name: "Viagem", amount: "5.000", deadline: "2028-02-29" });
+    expect(summaryRows(s).find((r) => r.key === "goal")).toMatchObject({ value: "Viagem: R$ 5.000,00 até fev/2028", done: true });
+  });
+  it("an incomplete goal is never created nor shown as done", () => {
+    const s = run(initialState(), { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "5.000" } });
     expect(toSubmitData(s).goal).toBeNull();
-    expect(summaryRows(s).find((r) => r.key === "goal")).toMatchObject({ value: "Viagem · valor a definir", done: true });
+    expect(summaryRows(s).find((r) => r.key === "goal")).toMatchObject({ value: "Configurar depois", done: false });
   });
   it("'Nenhuma por enquanto' reads as such and is not 'done'", () => {
     const s = run(initialState(), { type: A.PATCH_GOAL, patch: { none: true } });
@@ -255,7 +278,7 @@ describe("summaryRows (R9)", () => {
     expect(rows.account.value).toBe("Conta principal · Corrente");
     expect(rows.card.value).toBe("Nubank · final 7728");
     expect(rows.income.value).toBe("R$ 4.800,00 por mês, dia 5");
-    expect(rows.goal.value).toBe("Reserva de emergência: R$ 18.000,00");
+    expect(rows.goal.value).toBe("Reserva de emergência: R$ 18.000,00 até dez/2027");
     expect(rows.categories.value).toBe("Alimentação, Moradia, Saúde, Lazer");
     expect(rows.whatsapp.value).toBe("Conectado");
     expect(Object.values(rows).every((r) => r.done)).toBe(true);
@@ -306,7 +329,7 @@ describe("toSubmitData (contract 00-contract.md)", () => {
       account: { name: "Conta principal", type: "checking", balance: "2.450,00" },
       card: { nickname: "Nubank", brand: "mastercard", last4: "7728", closingDay: 3, dueDay: 10, limit: "5.000" },
       income: { kind: "fixed", amount: "4.800,00", day: 5 },
-      goal: { name: "Reserva de emergência", amount: "18.000" },
+      goal: { name: "Reserva de emergência", amount: "18.000", deadline: "2027-12-31" },
       categories: [
         { key: "alimentacao", name: "Alimentação", flowId: "alimentacao" },
         { key: "moradia", name: "Moradia", flowId: "moradia" },
@@ -346,7 +369,7 @@ describe("toSubmitData (contract 00-contract.md)", () => {
     expect(d.motives).toEqual([]);
   });
   it("never leaks an invalid goal amount as a goal", () => {
-    const s = run(initialState(), { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "xx" } });
+    const s = run(initialState(), { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "xx", term: "12" } });
     expect(toSubmitData(s).goal).toBeNull();
   });
 });
