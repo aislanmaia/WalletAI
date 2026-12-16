@@ -7,14 +7,14 @@ export const ACCOUNT_TYPES = [
   { value: "checking", label: "Corrente" },
   { value: "savings", label: "Poupança" },
   { value: "investment", label: "Investimento" },
-  { value: "wallet", label: "Carteira" },
+  { value: "wallet", label: "Dinheiro em espécie" },
 ];
 
 const META = {
   checking: { label: "corrente", emoji: "🏦", tint: T.purpleLight },
   savings: { label: "poupança", emoji: "🐷", tint: T.greenLight },
   investment: { label: "investimento", emoji: "📈", tint: T.amberLight },
-  wallet: { label: "carteira", emoji: "👛", tint: T.grayLight },
+  wallet: { label: "dinheiro em espécie", emoji: "👛", tint: T.grayLight },
   crypto: { label: "cripto", emoji: "🪙", tint: T.purpleLight },
 };
 

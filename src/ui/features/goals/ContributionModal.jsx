@@ -32,7 +32,7 @@ const NEW = "new";
 const NEW_ACCOUNT_TYPES = [
   { value: "savings", label: "Poupança" },
   { value: "investment", label: "Investimento" },
-  { value: "wallet", label: "Carteira" },
+  { value: "wallet", label: "Dinheiro em espécie" },
 ];
 
 const fmt = (v, moeda) => formatMoney(Number(v || 0), moeda || "BRL") ?? "";
@@ -244,7 +244,7 @@ export function ContributionModal({ goal, organizationId = null, live = false, o
                       {NEW_ACCOUNT_TYPES.map((t) => {
                         const on = newType === t.value;
                         return (
-                          <button key={t.value} type="button" role="radio" aria-checked={on} onClick={() => setNewType(t.value)} style={{ ...G, flex: 1, fontSize: 12, fontWeight: 600, borderRadius: 8, padding: "6px 0", cursor: "pointer", border: `1.5px solid ${on ? T.ink : T.border}`, background: on ? T.ink : T.surface, color: on ? "#fff" : T.inkMid }}>{t.label}</button>
+                          <button key={t.value} type="button" role="radio" aria-checked={on} onClick={() => setNewType(t.value)} style={{ ...G, flex: 1, fontSize: 12, fontWeight: 600, borderRadius: 8, padding: "6px 4px", cursor: "pointer", border: `1.5px solid ${on ? T.ink : T.border}`, background: on ? T.ink : T.surface, color: on ? "#fff" : T.inkMid }}>{t.label}</button>
                         );
                       })}
                     </div>
