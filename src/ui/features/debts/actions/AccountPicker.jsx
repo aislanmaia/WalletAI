@@ -11,7 +11,7 @@ import { APP_UI_LOCALE } from "../../../appLocale.js";
 import { fmtMoney } from "../model/debtFormat.js";
 import { Field, MoneyField, Note, fieldStyle, moneyWire } from "./actionsCommon.jsx";
 
-const TYPE_LABEL = { checking: "conta corrente", savings: "poupança", investment: "investimento", wallet: "carteira", crypto: "cripto" };
+const TYPE_LABEL = { checking: "conta corrente", savings: "poupança", investment: "investimento", wallet: "dinheiro em espécie", crypto: "cripto" };
 
 /** Contas de “De onde saiu”: só ativas, na moeda da dívida e abertas até a data (A20). */
 export function useAccountsForDebt({ organizationId, currency, date, enabled = true }) {

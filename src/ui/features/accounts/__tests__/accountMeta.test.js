@@ -8,8 +8,8 @@ describe("accountMeta", () => {
     expect(accountMeta("investment").label).toBe("investimento");
   });
 
-  it("usa fallback (carteira) para tipo desconhecido", () => {
-    expect(accountMeta("xyz").label).toBe("carteira");
+  it("usa fallback (dinheiro em espécie) para tipo desconhecido", () => {
+    expect(accountMeta("xyz").label).toBe("dinheiro em espécie");
   });
 
   it("ACCOUNT_TYPES expõe os 4 tipos do seletor", () => {

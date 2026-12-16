@@ -34,7 +34,7 @@ export const ACCOUNT_TYPES = Object.freeze([
   { value: "checking", label: "Corrente" },
   { value: "savings", label: "Poupança" },
   { value: "investment", label: "Investimento" },
-  { value: "wallet", label: "Carteira" },
+  { value: "wallet", label: "Dinheiro em espécie" },
 ]);
 
 export const CARD_BRANDS = Object.freeze([

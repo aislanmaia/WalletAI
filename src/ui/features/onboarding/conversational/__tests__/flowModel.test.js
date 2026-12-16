@@ -41,7 +41,7 @@ describe("constants", () => {
   });
   it("maps account types, brands and categories", () => {
     expect(Object.fromEntries(ACCOUNT_TYPES.map((t) => [t.label, t.value]))).toEqual({
-      Corrente: "checking", Poupança: "savings", Investimento: "investment", Carteira: "wallet",
+      Corrente: "checking", Poupança: "savings", Investimento: "investment", "Dinheiro em espécie": "wallet",
     });
     expect(Object.fromEntries(CARD_BRANDS.map((b) => [b.label, b.value]))).toEqual({
       Mastercard: "mastercard", Visa: "visa", Elo: "elo", Outro: "other",
