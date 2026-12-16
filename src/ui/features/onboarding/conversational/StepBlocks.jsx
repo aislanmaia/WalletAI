@@ -393,7 +393,11 @@ export function CategoriesStep({ state, dispatch, active, isMobile, onEnter }) {
 export function WhatsAppBlock({ state, dispatch, active, isMobile, ensureOrganization, onGrow }) {
   return (
     <>
-      <AnaBubble>Quer registrar gastos conversando comigo no <Em>WhatsApp</Em>? Me diga o seu <Em>número</Em> e eu te mando um <Em>código</Em> para confirmar.</AnaBubble>
+      {state.whatsappActive === true ? (
+        <AnaBubble>Recebi o seu código! Seu <Em>WhatsApp</Em> está conectado. Agora é só me mandar seus gastos por lá.</AnaBubble>
+      ) : (
+        <AnaBubble>Quer registrar gastos conversando comigo no <Em>WhatsApp</Em>? Me diga o seu <Em>número</Em>. Eu te mostro um <Em>código</Em>, e você me envia ele pelo WhatsApp para confirmar.</AnaBubble>
+      )}
       {active ? (
         <WhatsAppStep
           ensureOrganization={ensureOrganization}

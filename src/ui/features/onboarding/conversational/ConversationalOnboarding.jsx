@@ -239,7 +239,11 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       footer.primary = { label: "Ficou ótimo", disabled: !canAdvance(state), onClick: next };
       break;
     case "whatsapp":
-      footer = { primary: { label: "Concluir", disabled: !state.whatsappActive, onClick: next }, secondary: { label: "Conectar depois", onClick: () => dispatch({ type: ACTIONS.SKIP_STEP }) } };
+      // Já conectado: "Conectar depois" contradiz a tela, só sobra Concluir.
+      footer = {
+        primary: { label: "Concluir", disabled: !state.whatsappActive, onClick: next },
+        secondary: state.whatsappActive ? null : { label: "Conectar depois", onClick: () => dispatch({ type: ACTIONS.SKIP_STEP }) },
+      };
       break;
     case "done":
       footer = {
