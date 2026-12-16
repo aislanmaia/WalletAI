@@ -630,3 +630,18 @@ it("never offers the reset link on a plain sign-in or on the create-account step
   render(<CheckoutAccount session={session} signInPasswordReset />);
   expect(screen.queryByRole("button", { name: "Esqueci minha senha" })).toBeNull();
 });
+
+it("keeps polling while the confirmation answer repeats the same status, until access is granted", async () => {
+  // A slow confirmation answers "pending_payment" several times in a row: polling must not stop on a repeated status.
+  const quote = {selection:{persona:"personal",billing_cycle:"monthly"},total_cents:2990,capacity:null};
+  let polls = 0;
+  vi.stubGlobal("fetch", vi.fn(async url => ({ok:true,json:async()=>{
+    if (url.includes('checkout-quote')) return quote;
+    polls += 1;
+    return polls < 4 ? {id:"attempt",status:"pending_payment",has_access:false,quote} : {id:"attempt",status:"active",has_access:true,quote};
+  }})));
+  render(<CheckoutPage search="?persona=personal&billing_cycle=monthly" session={{isAuthenticated:true,user:{email:"pessoal@example.com",subscription:{status:"pending_payment"}},signOut:vi.fn()}} />);
+  expect(await screen.findByRole("heading",{name:"Estamos confirmando seu pagamento"})).toBeTruthy();
+  expect(await screen.findByText(/Sua assinatura está ativa/, {}, { timeout: 15000 })).toBeTruthy();
+  expect(polls).toBeGreaterThanOrEqual(4);
+}, 20000);
