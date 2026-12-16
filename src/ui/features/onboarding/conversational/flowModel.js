@@ -320,13 +320,16 @@ export function goalMonthly(s, today = new Date()) {
   return { perMonth: Math.ceil(amount / d.months), deadline: d };
 }
 
+export const GOAL_AMOUNT_MISSING = "Informe o valor da meta.";
+
 /** Escolhida uma meta, valor e prazo são obrigatórios (R7). */
 export function goalErrors(s, today = new Date()) {
   const errors = {};
   if (!s.goal.name) return errors;
   const amount = moneyStatus(s.goal.amount);
   if (amount === "invalid") errors.amount = "Confira o valor da meta.";
-  else if (amount !== "ok") errors.amount = "Informe o valor da meta.";
+  else if (amount !== "ok") errors.amount = GOAL_AMOUNT_MISSING;
+  else if (!(parseMoneyInputFor(s.goal.amount.trim(), BASE_CURRENCY) > 0)) errors.amount = "Informe um valor maior que zero.";
   if (!s.goal.term) errors.term = "Escolha o prazo.";
   else if (s.goal.term === "other") {
     if (!s.goal.otherMonth || !s.goal.otherYear) errors.deadline = "Escolha o mês e o ano.";

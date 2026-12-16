@@ -67,15 +67,15 @@ function fillGoal() {
   click("Continuar");
 }
 
-/** Prazo "1 ano" a partir de hoje (data local), como a tela calcula. */
-const inOneYear = (() => {
+/** Prazo "1 ano" a partir de hoje (data local), como a tela calcula. Chamado dentro do teste. */
+const oneYearAhead = () => {
   const d = new Date();
   const y = d.getFullYear() + 1;
   const m = d.getMonth() + 1;
   const last = new Date(y, m, 0).getDate();
   const short = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][m - 1];
   return { iso: `${y}-${String(m).padStart(2, "0")}-${String(last).padStart(2, "0")}`, label: `${short}/${y}` };
-})();
+};
 
 function goToStep(n) {
   click("Controlar o cartão de crédito");
@@ -166,7 +166,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     const summary = within(screen.getByRole("list", { name: "Resumo" }));
     expect(summary.getByText("Nubank · Corrente")).toBeTruthy();
     expect(summary.getByText("Roxinho · final 7728")).toBeTruthy();
-    expect(summary.getByText(`Reserva de emergência: R$ 18.000,00 até ${inOneYear.label}`)).toBeTruthy();
+    expect(summary.getByText(`Reserva de emergência: R$ 18.000,00 até ${oneYearAhead().label}`)).toBeTruthy();
     expect(summary.getByText("WhatsApp").nextSibling.textContent).toBe("Configurar depois");
 
     click("Ver meu Fincla");
@@ -179,7 +179,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
       account: { name: "Nubank", type: "checking", balance: "2.450,00" },
       card: { nickname: "Roxinho", brand: "visa", last4: "7728", closingDay: 3, dueDay: 10, limit: "" },
       income: { kind: "fixed", amount: "4.800,00", day: 5 },
-      goal: { name: "Reserva de emergência", amount: "18.000", deadline: inOneYear.iso },
+      goal: { name: "Reserva de emergência", amount: "18.000", deadline: oneYearAhead().iso },
       categories: [
         { key: "assinaturas", name: "Assinaturas", flowId: "assinaturas" },
         { key: "c:pet", name: "Pet", flowId: null },
@@ -551,6 +551,10 @@ describe("ConversationalOnboarding — meta é opcional, mas a escolhida exige v
     type("Quanto você quer juntar?", "xx");
     expect(btn("Continuar").disabled).toBe(true);
     expect(screen.queryByTestId("goal-monthly")).toBeNull();
+    expect(said(/Informe o valor e o prazo para continuar/)).toBe(false); // o erro do campo já explica
+    type("Quanto você quer juntar?", "0");
+    expect(btn("Continuar").disabled).toBe(true);
+    expect(said(/Informe um valor maior que zero/)).toBe(true);
     type("Quanto você quer juntar?", "6.000");
     click("Continuar");
     click("Montar minhas categorias");

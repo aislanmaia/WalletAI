@@ -21,6 +21,7 @@ import {
   LATER_TEXT,
   MOTIVES,
   NO_GOAL_TEXT,
+  GOAL_AMOUNT_MISSING,
   GOAL_TERMS,
   MONTHS_LONG,
   goalMonthly,
@@ -318,9 +319,9 @@ export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
             <p data-testid="goal-monthly" style={{ ...G, margin: 0, padding: "10px 12px", borderRadius: 10, background: T.blueLight, color: T.blueDeep, fontSize: "var(--ob-fs-hint, 13px)", lineHeight: 1.45 }}>
               Dá cerca de <strong>{fmtPerMonth(monthly.perMonth)} por mês</strong>, até {MONTHS_LONG[monthly.deadline.month - 1]} de {monthly.deadline.year}.
             </p>
-          ) : (
+          ) : gErr.amount === GOAL_AMOUNT_MISSING || gErr.term ? (
             <span style={{ ...G, fontSize: "var(--ob-fs-hint, 12px)", color: T.inkLight }}>Informe o valor e o prazo para continuar.</span>
-          )}
+          ) : null}
         </FormCard>
       ) : null}
     </>

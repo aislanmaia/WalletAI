@@ -149,6 +149,8 @@ describe("goal is its own step: optional, but a chosen goal needs amount and dea
     expect(canAdvance(at({ name: "Viagem", term: "12" }))).toBe(false);
     expect(canAdvance(at({ name: "Viagem", amount: "xx", term: "12" }))).toBe(false);
     expect(goalErrors(at({ name: "Viagem", amount: "xx", term: "12" })).amount).toBe("Confira o valor da meta.");
+    expect(canAdvance(at({ name: "Viagem", amount: "0,00", term: "12" }))).toBe(false);
+    expect(goalErrors(at({ name: "Viagem", amount: "0", term: "12" })).amount).toBe("Informe um valor maior que zero.");
   });
   it("'Outra data' needs a month after the current one", () => {
     const other = (otherMonth, otherYear) => at({ name: "Viagem", amount: "3.000", term: "other", otherMonth, otherYear });
