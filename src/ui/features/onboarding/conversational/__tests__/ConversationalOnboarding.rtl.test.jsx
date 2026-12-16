@@ -430,15 +430,23 @@ describe("ConversationalOnboarding — conclusão e WhatsApp", () => {
     goToStep(8);
     expect(mocks.resolveOnboardingOrganization).not.toHaveBeenCalled();
     expect(btn("Concluir").disabled).toBe(true);
+    // A pessoa é quem envia o código: a Ana não pode prometer mandar um.
+    expect(screen.getByText(/você me envia ele pelo WhatsApp/)).toBeTruthy();
+    expect(screen.queryByText(/eu te mando um/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Conectar depois" })).toBeTruthy();
     type("Número do WhatsApp", "11 98765-4321");
     click("Gerar código");
     expect(await screen.findByText("654321")).toBeTruthy();
+    expect(screen.getByText(/para a assistente no WhatsApp/)).toBeTruthy();
     expect(mocks.resolveOnboardingOrganization).toHaveBeenCalledWith({ name: "Finanças de Marina", description: expect.any(String), org_type: "personal", timezone: "America/Sao_Paulo" });
     expect(mocks.linkWhatsAppPhone).toHaveBeenCalledWith({ organization_id: "org-1", phone_number: "+5511987654321" });
 
     mocks.listWhatsAppConnections.mockResolvedValue({ connections: [{ id: "c1", phone_number: "+5511987654321", is_active: true }] });
     expect(await screen.findByText("Pronto, o WhatsApp está conectado", {}, { timeout: 5000 })).toBeTruthy();
     expect(btn("Concluir").disabled).toBe(false);
+    // Já conectado: a Ana confirma e "Conectar depois" some.
+    expect(screen.getByText(/Recebi o seu código!/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Conectar depois" })).toBeNull();
     click("Concluir");
     expect(within(screen.getByRole("list", { name: "Resumo" })).getByText("Conectado")).toBeTruthy();
     click("Ver meu Fincla");

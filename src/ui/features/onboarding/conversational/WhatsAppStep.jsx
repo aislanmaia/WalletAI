@@ -146,7 +146,7 @@ export function WhatsAppStep({ ensureOrganization, onActiveChange, onGrow, initi
     return (
       <FormCard label="Verificação do WhatsApp">
         <p style={{ ...G, margin: 0, fontSize: 14, color: T.inkMid, lineHeight: 1.5 }}>
-          {expired ? "Expirou. Gerar outro código" : <>Envie este código do número que você informou (<strong style={{ color: T.ink }}>{pending.phone_number}</strong>) para o assistente do Fincla.</>}
+          {expired ? "Expirou. Gerar outro código" : <>Envie este código do número que você informou (<strong style={{ color: T.ink }}>{pending.phone_number}</strong>) para a assistente no WhatsApp.</>}
         </p>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <div
