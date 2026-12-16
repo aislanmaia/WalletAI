@@ -101,6 +101,8 @@ export function CheckoutPayment({ quote, accountDetails, session, onOffer, onRef
   const accountExistsNotice = useRef(null);
   const [showCancel, setShowCancel] = useState(false);
   const [attempt, setAttempt] = useState(null);
+  // Bumped after every poll: a repeated status must not stop the polling loop.
+  const [pollTick, setPollTick] = useState(0);
   const [busy, setBusy] = useState(true);
   const [initialCheckoutLoaded, setInitialCheckoutLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -227,10 +229,12 @@ export function CheckoutPayment({ quote, accountDetails, session, onOffer, onRef
       } catch {
         // The recovery action remains available; a transient polling failure
         // must not replace the calm confirmation state with an alarm.
+      } finally {
+        setPollTick((tick) => tick + 1);
       }
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [attempt?.status, awaitingConfirmation, onOffer]);
+  }, [attempt?.status, awaitingConfirmation, onOffer, pollTick]);
 
   useEffect(() => {
     if (!active) return undefined;
