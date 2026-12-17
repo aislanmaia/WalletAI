@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  bucketOrigin, completeSteps, displayedName, formKindOf, idleQuestion, maturityReward, newMoneyNotice, positionBody, previewReady, quickBody,
+  readAmount, resolveInstitution, splitExceedsText, splitRest, suggestionOptions, typeGroups, validateInstitution, validateInvestmentStep,
+  validateQuickValue, emptyInvestment,
+} from "../createModel.js";
+
+const m = (amount, currency = "BRL") => ({ amount, currency });
+
+describe("R-CR1 passo 1", () => {
+  it("nome vazio ou só espaços pede a instituição", () => {
+    expect(validateInstitution({ name: "" })).toEqual({ name: "Informe onde está o dinheiro." });
+    expect(validateInstitution({ name: "   " })).toEqual({ name: "Informe onde está o dinheiro." });
+    expect(validateInstitution({ name: "Nu" })).toEqual({});
+  });
+});
+
+describe("R-CR2 sugestões", () => {
+  const list = [
+    { source: "transfer_destination", account_id: null, name: "Nubank", hint: "seen_in_transfers", kind_hint: null },
+    { source: "account", account_id: "a1", name: "XP Investimentos", hint: "already_in_accounts", kind_hint: "bank_or_broker" },
+  ];
+  it("filtra por prefixo sem diferenciar maiúsculas nem acentos", () => {
+    expect(suggestionOptions(list, "nu").map((o) => o.label)).toEqual(["Nubank"]);
+    expect(suggestionOptions(list, "XP").map((o) => o.label)).toEqual(["XP Investimentos"]);
+    expect(suggestionOptions([{ ...list[0], name: "Itaú" }], "itau")).toHaveLength(1);
+    expect(suggestionOptions(list, "zzz")).toEqual([]);
+  });
+  it("dica de origem", () => {
+    expect(suggestionOptions(list, "Nu")[0].hint).toBe("aparece nas suas transferências");
+  });
+  it("instituição que já é conta reusa a conta; senão cria com o tipo de lugar", () => {
+    expect(resolveInstitution({ name: "xp investimentos", suggestions: list })).toEqual({ account_id: "a1", name: "XP Investimentos" });
+    expect(resolveInstitution({ name: "Nubank", placeKind: "bank_or_broker", suggestions: list })).toEqual({ new_account: { name: "Nubank", kind: "bank_or_broker" }, name: "Nubank" });
+    expect(resolveInstitution({ name: "Binance", placeKind: "crypto", suggestions: [] }).new_account.kind).toBe("crypto");
+  });
+});
+
+describe("R-CR4 / R-CR5 sobra da divisão (única conta do FE)", () => {
+  const base = { valueText: "12.098,40", currency: "BRL" };
+  it("12.098,40 − 10.000,00 (RV vazia = 0) = 2.098,40", () => {
+    expect(splitRest({ ...base, fixedText: "10.000,00", equityText: "" })).toEqual({ rest: "2098.40", over: false, known: true });
+  });
+  it("sobra 0 → sem linha; passou → over, nunca negativo", () => {
+    expect(splitRest({ ...base, fixedText: "12.098,40", equityText: "" }).rest).toBeNull();
+    const over = splitRest({ ...base, fixedText: "10.000,00", equityText: "3.000,00" });
+    expect(over).toMatchObject({ rest: null, over: true });
+  });
+  it("sem valor de hoje não há sobra conhecida", () => {
+    expect(splitRest({ valueText: "", fixedText: "1,00", equityText: "" }).known).toBe(false);
+  });
+  it("o texto do 422 usa os números do servidor (901,60)", () => {
+    expect(splitExceedsText({ excess: m("901.60"), value: m("12098.40") })).toBe("A divisão passou R$ 901,60 do valor de hoje (R$ 12.098,40). Ajuste um dos dois.");
+    expect(splitExceedsText({})).toBe("A divisão passou do valor de hoje. Ajuste um dos dois.");
+  });
+});
+
+describe("R-CR7 passo 2 e corpo do E5", () => {
+  const ok = { valueText: "12.098,40", asOf: "2026-12-15", today: "2026-12-15", hasAccount: false, divide: false, fixedText: "", equityText: "" };
+  it("valor em branco: conta nova pede, conta existente deixa (estimado); nunca vira zero", () => {
+    expect(validateQuickValue({ ...ok, valueText: "" }).value).toBe("Informe o valor de hoje.");
+    expect(validateQuickValue({ ...ok, valueText: "", hasAccount: true })).toEqual({});
+    expect(quickBody({ institution: { account_id: "a1" }, valueText: "", asOf: "2026-12-15", divide: false }).value).toBeNull();
+  });
+  it("0 digitado é dado: vai 0.00", () => {
+    expect(validateQuickValue({ ...ok, valueText: "0,00" })).toEqual({});
+    expect(quickBody({ institution: { account_id: "a1" }, valueText: "0,00", divide: false }).value).toBe("0.00");
+  });
+  it("data futura recusada", () => {
+    expect(validateQuickValue({ ...ok, asOf: "2026-12-16" }).as_of).toBe("A data não pode ser depois de hoje.");
+  });
+  it("divisão acima do valor bloqueia", () => {
+    expect(validateQuickValue({ ...ok, divide: true, fixedText: "10.000,00", equityText: "3.000,00" }).split).toBe("A divisão passou do valor de hoje. Ajuste um dos dois.");
+  });
+  it("a divisão manda só o que foi preenchido; desmarcada não manda nada", () => {
+    const inst = { new_account: { name: "Nubank", kind: "bank_or_broker" } };
+    expect(quickBody({ institution: inst, valueText: "12.098,40", asOf: "2026-12-15", divide: true, fixedText: "10.000,00", equityText: "" }))
+      .toEqual({ new_account: inst.new_account, value: "12098.40", as_of: "2026-12-15", split: { fixed_income: "10000.00" } });
+    expect(quickBody({ institution: inst, valueText: "12.098,40", divide: false, fixedText: "10.000,00" }).split).toBeUndefined();
+  });
+});
+
+describe("tipos e passos (R-CC1, L11)", () => {
+  it("renda fixa 3 passos; ação, fundo, cripto e outro 2", () => {
+    expect(completeSteps("cdb")).toEqual(["type", "terms", "value"]);
+    for (const t of ["stock", "reit", "etf", "fund", "pension_fund", "crypto", "other"]) expect(completeSteps(t)).toEqual(["type", "terms"]);
+  });
+  it("grupos por classe; sem cripto no O que tem aqui", () => {
+    expect(typeGroups().map((g) => g.label)).toEqual(["Renda fixa", "Renda variável", "Fundos", "Cripto", "Outros"]);
+    expect(typeGroups({ withoutCrypto: true }).map((g) => g.group)).not.toContain("crypto");
+    expect(typeGroups()[0].types.map((t) => t.label)).toEqual(["CDB", "LCI", "LCA", "Tesouro Direto", "Debênture", "Outro de renda fixa"]);
+  });
+  it("molde de campos", () => {
+    expect([formKindOf("cdb"), formKindOf("stock"), formKindOf("crypto"), formKindOf("pension_fund"), formKindOf("other")]).toEqual(["fixed", "equity", "crypto", "fund", "fund"]);
+  });
+});
+
+describe("validação do completo (A8)", () => {
+  const today = "2026-12-15";
+  it("renda fixa: aplicado, quando; textos de A8", () => {
+    expect(validateInvestmentStep("terms", emptyInvestment(today), { today })).toMatchObject({ applied_amount: "Informe quanto você aplicou.", applied_on: "Informe quando você aplicou." });
+  });
+  it("vencimento antes da aplicação", () => {
+    const form = { ...emptyInvestment(today), appliedText: "1,00", appliedOn: "2025-01-09", maturityOn: "2025-01-01" };
+    expect(validateInvestmentStep("terms", form, { today }).maturity_on).toBe("O vencimento vem depois da aplicação.");
+  });
+  it("valor de hoje em branco ≠ zero; 0 vale", () => {
+    expect(validateInvestmentStep("value", emptyInvestment(today), { today }).value).toBe("Informe o valor de hoje.");
+    expect(validateInvestmentStep("value", { ...emptyInvestment(today), valueText: "0,00" }, { today })).toEqual({});
+  });
+  it("ação: código, quantidade, preço de hoje", () => {
+    const e = validateInvestmentStep("terms", { ...emptyInvestment(today), productType: "stock" }, { today });
+    expect(e).toMatchObject({ ticker: "Informe o código.", quantity: "Informe a quantidade." });
+    expect(e.unit_price).toBe("Informe o valor de hoje.");
+  });
+  it("fundo/outro: nome obrigatório, aplicado opcional; cripto: moeda, quantidade e valor ou preço", () => {
+    const fund = { ...emptyInvestment(today), productType: "fund" };
+    expect(validateInvestmentStep("terms", fund, { today })).toMatchObject({ name: "Informe o nome.", value: "Informe o valor de hoje." });
+    expect(validateInvestmentStep("terms", { ...fund, name: "Fundo X", valueText: "100,00" }, { today })).toEqual({});
+    const crypto = { ...emptyInvestment(today), productType: "crypto", ticker: "Bitcoin", quantityText: "0,0052", unitText: "550.365,38" };
+    expect(validateInvestmentStep("terms", crypto, { today })).toEqual({});
+    expect(validateInvestmentStep("terms", { ...crypto, unitText: "" }, { today }).value).toBe("Informe o valor de hoje.");
+  });
+});
+
+describe("corpo de E6/E7", () => {
+  it("CDB: só o preenchido; classe nunca vai; nome sugerido vale se não digitou", () => {
+    const form = { ...emptyInvestment("2026-12-15"), appliedText: "30.000,00", appliedOn: "2025-01-09", yieldText: "110", maturityOn: "2027-01-09", valueText: "34.180,42", asOf: "2026-12-15" };
+    const body = positionBody(form, { accountId: "a1", suggestedName: "CDB XP 110% do CDI" });
+    expect(body).toEqual({
+      product_type: "cdb", account_id: "a1", name: "CDB XP 110% do CDI", applied_amount: "30000.00", applied_on: "2025-01-09", yield_kind: "cdi_percent", yield_value: "110",
+      maturity_on: "2027-01-09", liquidity: "at_maturity", value: "34180.42", as_of: "2026-12-15",
+    });
+    expect(body.asset_class).toBeUndefined();
+    expect(positionBody({ ...form, name: "Meu CDB", nameTouched: true }, { accountId: "a1", suggestedName: "x" }).name).toBe("Meu CDB");
+  });
+  it("sem instituição manda a moeda; taxa em branco omite os dois campos", () => {
+    const body = positionBody({ ...emptyInvestment(), valueText: "1,00" }, { accountId: null, currency: "BRL" });
+    expect(body).toMatchObject({ account_id: null, currency: "BRL" });
+    expect(body.yield_kind).toBeUndefined();
+    expect(body.applied_amount).toBeUndefined();
+  });
+  it("ação: código em maiúsculas, dividendos em branco omitido (nunca 0.00)", () => {
+    const form = { ...emptyInvestment(), productType: "stock", ticker: "itub4", quantityText: "100", averageText: "30,00", unitText: "35,00" };
+    const body = positionBody(form, { accountId: "a1" });
+    expect(body).toEqual({ product_type: "stock", account_id: "a1", ticker: "ITUB4", quantity: "100", average_price: "30.00", unit_price: "35.00" });
+    expect(positionBody({ ...form, dividendsText: "200,00" }, { accountId: "a1" }).dividends_received).toBe("200.00");
+  });
+  it("cripto: aplicado em branco = não sei (omitido)", () => {
+    const form = { ...emptyInvestment(), productType: "crypto", ticker: "Bitcoin", quantityText: "0,0052", unitText: "550.365,38" };
+    const body = positionBody(form, { accountId: "a1" });
+    expect(body.applied_amount).toBeUndefined();
+    expect(body.unit_price).toBe("550365.38");
+    expect(body.value).toBeUndefined();
+  });
+  it("prévia só com os campos necessários", () => {
+    expect(previewReady(emptyInvestment())).toBe(false);
+    expect(previewReady({ ...emptyInvestment(), appliedText: "1,00", appliedOn: "2025-01-01", valueText: "2,00" })).toBe(true);
+  });
+  it("nome mostrado: digitado ou sugerido", () => {
+    expect(displayedName({ nameTouched: false, name: "" }, "CDB XP")).toBe("CDB XP");
+    expect(displayedName({ nameTouched: true, name: "" }, "CDB XP")).toBe("");
+  });
+});
+
+describe("R-CC7 recompensa do vencimento", () => {
+  it("vencimento − 30 dias", () => {
+    // Golden CC16 (qa/carteira-boards/numbers): vence 09/01/2027, aviso 10/12/2026. A prancha usa o 30/11 como "hoje" do exemplo.
+    expect(maturityReward("2027-01-09", "2026-11-30")).toBe("Você recebe um aviso em 10/12/2026, 30 dias antes de vencer.");
+  });
+  it("menos de 30 dias: o aviso é agora", () => {
+    expect(maturityReward("2027-01-09", "2026-12-20")).toBe("Você recebe o aviso agora: vence em 20 dias.");
+    expect(maturityReward("2026-12-16", "2026-12-15")).toBe("Você recebe o aviso agora: vence em 1 dia.");
+  });
+  it("sem vencimento ou vencido: nada", () => {
+    expect(maturityReward("", "2026-12-15")).toBeNull();
+    expect(maturityReward("2026-12-15", "2026-12-15")).toBeNull();
+  });
+});
+
+describe("R-OT4 origem do parado e textos", () => {
+  it("declarado + o que entrou depois, com a data", () => {
+    const detail = { declared: m("4000.00"), pending: m("1000.00"), pending_since: "2026-12-05" };
+    expect(bucketOrigin(detail, { today: "2026-12-15" })).toBe("De onde vem: R$ 4.000,00 que você declarou + R$ 1.000,00 que entrou em 05/12.");
+    expect(bucketOrigin(detail, { today: "2026-12-15", pendingCount: 2 })).toContain("que entrou desde 05/12");
+  });
+  it("só uma parcela; parcela sem data sai", () => {
+    expect(bucketOrigin({ declared: m("4000.00"), pending: null, pending_since: null })).toBe("De onde vem: R$ 4.000,00 que você declarou.");
+    expect(bucketOrigin({ declared: m("0.00"), pending: m("1000.00"), pending_since: null })).toBeNull();
+  });
+  it("pergunta: parado × sem detalhe do rápido", () => {
+    expect(idleQuestion({ bucketClass: "idle_cash", value: m("5000.00") })).toBe("O que tem nos R$ 5.000,00 sem detalhe?");
+    expect(idleQuestion({ bucketClass: "unspecified", value: m("12098.40"), institutionShortName: "Nubank" })).toBe("O que são os R$ 12.098,40 em Nubank?");
+  });
+  it("T34", () => {
+    expect(newMoneyNotice({ name: "CDB XP 110% do CDI", shortName: "XP", institutionValue: m("68500.00"), excess: m("500.00") }))
+      .toBe("CDB XP 110% do CDI informado. XP agora soma R$ 68.500,00, com R$ 500,00 que você colocou. Fica estimado até você conferir.");
+  });
+  it("readAmount: vazio, inválido, negativo", () => {
+    expect(readAmount("").status).toBe("empty");
+    expect(readAmount("abc").status).toBe("invalid");
+    expect(readAmount("-5,00").status).toBe("invalid");
+    expect(readAmount("0,00")).toEqual({ status: "ok", decimal: "0.00" });
+  });
+});
