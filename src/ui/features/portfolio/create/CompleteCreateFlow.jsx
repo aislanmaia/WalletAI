@@ -25,7 +25,7 @@ import { InstitutionStep, NONE_INSTITUTION_KEY } from "./InstitutionStep.jsx";
 import { useSaveInvestment } from "./useSaveInvestment.js";
 
 const FLOW = "Informar um investimento";
-const TITLES = Object.freeze({ institution: "Onde está o dinheiro?", type: "Que tipo de investimento é?", value: "Quanto vale hoje?" });
+const TITLES = Object.freeze({ institution: "Onde está o dinheiro?", type: "O que é?", value: "Quanto vale hoje?" });
 const termsTitle = (productType) => {
   const kind = formKindOf(productType);
   if (kind === "equity") return "Conte sobre a ação";

@@ -270,7 +270,7 @@ describe("sem instituição de origem (Q-B5-1)", () => {
     expect(screen.queryByRole("radiogroup", { name: "Tipo de lugar" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Sem instituição/ }));
     click("Continuar");
-    await screen.findByRole("heading", { name: "Que tipo de investimento é?" });
+    await screen.findByRole("heading", { name: "O que é?" });
     expect(screen.getByText(/Sem instituição/)).toBeInTheDocument();
     radio(/Fundo de investimento/);
     click("Continuar");

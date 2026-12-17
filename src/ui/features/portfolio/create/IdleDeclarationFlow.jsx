@@ -281,8 +281,8 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
           support={isMobile && isKind ? `${fmtMoney(available)} disponíveis do valor sem detalhe.` : null}
           footer={(
             <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "space-between", gap: SPACE[8] }}>
-              {isMobile ? null : <Btn variant="ghost" size="lg" onClick={() => (isKind ? setEditor(null) : setEditor((e) => ({ ...e, step: "kind" })))}>‹ Voltar</Btn>}
-              <Btn variant="dark" size={isMobile ? "xl" : "lg"} full={isMobile} onClick={editorNext}>{isKind ? "Continuar" : "Incluir"}</Btn>
+              {isMobile ? null : <Btn variant="ghost" size="md" onClick={() => (isKind ? setEditor(null) : setEditor((e) => ({ ...e, step: "kind" })))}>‹ Voltar</Btn>}
+              <Btn variant="dark" size={isMobile ? "xl" : "md"} full={isMobile} onClick={editorNext}>{isKind ? "Continuar" : "Incluir"}</Btn>
             </div>
           )}>
           {isKind ? (
@@ -317,8 +317,8 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   const restLabel = bucket.bucket_detail?.acknowledged ? "Continua parado" : "Continua sem detalhe";
   const footer = (
     <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "stretch" : "center", justifyContent: "space-between", gap: SPACE[8] }}>
-      {isMobile ? null : <Btn variant="ghost" size="lg" disabled={pending} onClick={close}>Agora não</Btn>}
-      <Btn variant="dark" size={isMobile ? "xl" : "lg"} full={isMobile} disabled={pending || !dirty} onClick={submit}>{pending ? "Salvando…" : "Salvar"}</Btn>
+      {isMobile ? null : <Btn variant="ghost" size="md" disabled={pending} onClick={close}>Agora não</Btn>}
+      <Btn variant="dark" size={isMobile ? "xl" : "md"} full={isMobile} disabled={pending || !dirty} onClick={submit}>{pending ? "Salvando…" : "Salvar"}</Btn>
     </div>
   );
   const list = (
@@ -327,7 +327,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
       {items.map((item) => (
         <ItemRow key={item.id} item={item} isMobile={isMobile} onEdit={() => openEdit(item)} />
       ))}
-      <Btn variant="outGray" size={isMobile ? "xl" : "lg"} full onClick={openNew}>+ Informar outro investimento</Btn>
+      <Btn variant="outGray" size={isMobile ? "xl" : "md"} full onClick={openNew}>+ Informar outro investimento</Btn>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[8]}px 0` }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[12] }}>
           <span aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, border: `1.5px solid ${T.inkFaint}`, boxSizing: "border-box" }} />

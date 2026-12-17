@@ -130,6 +130,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
 
 function ValueStep({ isMobile, value, onChange, errors, today, currency, rest, splitError }) {
   const divideOn = value.divide;
+  const toggleDivide = (on) => onChange({ divide: on, ...(on ? null : { fixedText: "", equityText: "" }) });
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
       {isMobile ? <span style={{ ...TYPE.support, color: T.inkLight }}>O total que o app mostra.</span> : null}
@@ -144,7 +145,10 @@ function ValueStep({ isMobile, value, onChange, errors, today, currency, rest, s
         </Field>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[2], border: `1px solid ${T.border}`, borderRadius: RADIUS.option, padding: `${SPACE[8]}px ${SPACE[12]}px`, background: T.surface }}>
-        <Checkbox size={isMobile ? 22 : 16} checked={divideOn} label="Dividir entre renda fixa e renda variável" onChange={(on) => onChange({ divide: on, ...(on ? null : { fixedText: "", equityText: "" }) })} />
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE[12] }}>
+          <Checkbox size={isMobile ? 22 : 16} checked={divideOn} ariaLabel="Dividir entre renda fixa e renda variável" onChange={toggleDivide} />
+          <span aria-hidden="true" onClick={() => toggleDivide(!divideOn)} style={{ ...TYPE.rowText, color: T.ink, cursor: "pointer" }}>Dividir entre renda fixa e renda variável</span>
+        </div>
         <span style={{ ...TYPE.support, color: T.inkGhost }}>opcional · dá para fazer depois</span>
       </div>
       {divideOn ? (
