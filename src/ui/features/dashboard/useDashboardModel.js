@@ -76,7 +76,7 @@ export function useDashboardModel({
   const wholeError = Boolean(error) && !data;
   const retryNames = useCallback((names) => {
     if (!data) return retryAll();
-    return retrySection(names);
+    return Promise.all(names.map((n) => retrySection(n)));
   }, [data, retryAll, retrySection]);
 
   const screen = useMemo(
@@ -125,8 +125,7 @@ export function useDashboardModel({
     markPaid: paid.markPaid,
     undoPaid: paid.undoPaid,
     reload: refetch,
-    // A projeção "depois de pagar" vive em `balance` e depende das faturas: relê as duas num pedido só.
-    retry: () => retryNames(["invoices_due", "balance"]),
+    retry: () => retryNames(["invoices_due"]),
   };
   const paidEntries = Object.values(paid.layer).map((l) => l.entry).filter((e) => e.status === "paid");
 

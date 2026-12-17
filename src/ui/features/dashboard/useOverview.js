@@ -21,8 +21,7 @@ import {
  *  - Troca de período: o dado anterior (da MESMA organização) fica na tela enquanto o novo chega; `isPlaceholder`
  *    avisa que ele é de outro período (quem desenha esmaece). Outra organização nunca aparece, nem por um render.
  *  - Relê quando `refreshToken` muda, em `BUDGETS_CHANGED_EVENT`, em cartão criado e em `retry()`.
- *  - `retrySection(nome)` pede só aquela seção e junta SÓ a chave dela ao valor atual. Com uma lista de nomes faz UM pedido
- *    com todas e junta cada chave (seções que dependem uma da outra, ex.: `invoices_due` e a projeção em `balance`).
+ *  - `retrySection(nome)` pede só aquela seção e junta SÓ a chave dela ao valor atual.
  *  - Resposta com `section_errors` é mostrada, mas não é guardada como a atual (ver `overviewCache`).
  *
  * @param {{ organizationId?: string|null, dateStart?: string, dateEnd?: string, sections?: string[]|string,
@@ -118,27 +117,25 @@ export function useOverview(params) {
     }
   }, []);
 
-  /** Pede só `name` (ou a lista) e junta SÓ essas chaves ao valor atual; uma resposta parcial nunca substitui o todo. */
+  /** Pede só `name` e junta SÓ essa chave ao valor atual; uma resposta parcial nunca substitui o todo. */
   const retrySection = useCallback(async (name) => {
     const cur = live.current;
-    const names = [].concat(name ?? []);
-    if (!cur.active || names.length === 0) return;
+    if (!cur.active || !name) return;
     const { organizationId: org, dateStart: ds, dateEnd: de, recentLimit: rl, upcomingDays: ud } = cur.params;
     const myKey = cur.key;
     const myGeneration = overviewCacheGeneration();
     const myVersion = baseVersion.current;
     const myRetry = ++retryId.current;
     const myTicket = currentWriteTicket(myKey);
-    // Só a primeira (a pedida pela pessoa) mostra "carregando"; as que vão junto só se atualizam por trás.
-    setRetrying({ name: names[0], key: myKey });
+    setRetrying({ name, key: myKey });
     try {
-      const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: names, recentLimit: rl, upcomingDays: ud });
+      const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: [name], recentLimit: rl, upcomingDays: ud });
       // Uma leitura completa começou depois deste pedido (token, período, evento, tentar de novo): ela vale mais.
       if (baseVersion.current !== myVersion) return;
       setState((prev) => {
         // O pedido mudou (período/organização) enquanto a seção voltava: o resultado não é mais desta tela.
         if (prev.org !== org || prev.dataKey !== myKey || !prev.data) return prev;
-        const next = names.reduce((acc, n) => mergeSection(acc, res, n), prev.data);
+        const next = mergeSection(prev.data, res, name);
         // Fechou a lista de erros: virou uma resposta completa e passa a ser a atual.
         if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration, live.current.stamp);
         return { ...prev, data: next, dataStamp: null };
