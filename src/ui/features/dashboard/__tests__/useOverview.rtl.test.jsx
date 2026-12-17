@@ -532,3 +532,27 @@ describe("useOverview — corridas entre leituras (revisão)", () => {
     expect(view.result.current.retryingSection).toBeNull();
   });
 });
+
+describe("cache writes are ordered across hook instances", () => {
+  const K = `${ORG_A}|${DEC.dateStart}|${DEC.dateEnd}||4|14`;
+  it("an old request of an unmounted instance landing last does not overwrite the newer cached response", async () => {
+    const a = deferred(); const b = deferred();
+    getOverview.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    const first = mount();
+    first.unmount();
+    const second = mount();
+    await act(async () => b.resolve(resp(ORG_A, "new")));
+    await act(async () => a.resolve(resp(ORG_A, "old")));
+    expect(second.result.current.data.totals.tag).toBe("new");
+    expect(readOverviewCache(K).totals.tag).toBe("new");
+  });
+  it("an older request of another mounted instance landing last does not overwrite the newer cached response", async () => {
+    const a = deferred(); const b = deferred();
+    getOverview.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    mount();
+    mount();
+    await act(async () => b.resolve(resp(ORG_A, "new")));
+    await act(async () => a.resolve(resp(ORG_A, "old")));
+    expect(readOverviewCache(K).totals.tag).toBe("new");
+  });
+});

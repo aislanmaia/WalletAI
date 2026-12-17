@@ -7,6 +7,9 @@ import {
   overviewKey,
   readOverviewCache,
   writeOverviewCache,
+  nextWriteTicket,
+  currentWriteTicket,
+  isLatestWriteTicket,
 } from "./overviewCache.js";
 
 /**
@@ -43,8 +46,6 @@ export function useOverview(params) {
 
   // Sempre o último pedido: respostas de pedidos antigos (outro período, outra org) não pousam.
   const seq = useRef(0);
-  // Só o pedido mais novo DE CADA chave grava no cache (uma resposta velha que chega por último não o desatualiza).
-  const latestByKey = useRef(new Map());
   // Versão da base sobre a qual um `retrySection` junta: toda leitura completa nova (ou desligar) a invalida.
   const baseVersion = useRef(0);
   const retryId = useRef(0);
@@ -76,7 +77,7 @@ export function useOverview(params) {
     const myKey = cur.key;
     const myGeneration = overviewCacheGeneration();
     const mySeq = ++seq.current;
-    latestByKey.current.set(myKey, mySeq);
+    const myTicket = nextWriteTicket(myKey);
     baseVersion.current += 1;
     setState((prev) => {
       const sameOrg = prev.org === org;
@@ -93,7 +94,7 @@ export function useOverview(params) {
     });
     try {
       const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: secs, recentLimit: rl, upcomingDays: ud });
-      if (latestByKey.current.get(myKey) === mySeq) writeOverviewCache(myKey, res, myGeneration);
+      if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, res, myGeneration);
       if (mySeq !== seq.current) return;
       setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataKey: myKey, error: null, fetching: false } : prev));
     } catch (e) {
@@ -111,6 +112,7 @@ export function useOverview(params) {
     const myGeneration = overviewCacheGeneration();
     const myVersion = baseVersion.current;
     const myRetry = ++retryId.current;
+    const myTicket = currentWriteTicket(myKey);
     setRetrying({ name, key: myKey });
     try {
       const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: [name], recentLimit: rl, upcomingDays: ud });
@@ -121,7 +123,7 @@ export function useOverview(params) {
         if (prev.org !== org || prev.dataKey !== myKey || !prev.data) return prev;
         const next = mergeSection(prev.data, res, name);
         // Fechou a lista de erros: virou uma resposta completa e passa a ser a atual.
-        writeOverviewCache(myKey, next, myGeneration);
+        if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration);
         return { ...prev, data: next };
       });
     } catch {

@@ -17,6 +17,10 @@ import { onCreditCardCreated } from "../../../api/creditCardEvents";
 const MAX_ENTRIES = 24;
 const entries = new Map();
 let generation = 0;
+// Bilhete de escrita por chave, compartilhado por TODAS as instâncias do hook: só o pedido mais novo de uma chave
+// grava (uma resposta velha de uma instância desmontada ou de outra montada ao mesmo tempo não desatualiza o cache).
+const tickets = new Map();
+let ticketSeq = 0;
 
 /** `org|date_start|date_end|sections|recent_limit|upcoming_days` */
 export const overviewKey = ({ organizationId, dateStart, dateEnd, sections, recentLimit, upcomingDays }) =>
@@ -30,6 +34,20 @@ export function sectionsKey(sections) {
 }
 
 export const overviewCacheGeneration = () => generation;
+
+/** Reserva a vez de escrever `key`; chame no início do pedido. */
+export function nextWriteTicket(key) {
+  ticketSeq += 1;
+  tickets.set(key, ticketSeq);
+  return ticketSeq;
+}
+
+/** O bilhete mais novo de `key` agora (sem reservar): uma nova tentativa de seção só grava se nenhum pedido mais
+ * novo da chave começou depois dela. */
+export const currentWriteTicket = (key) => tickets.get(key) ?? 0;
+
+/** `true` se `ticket` é o pedido mais novo de `key` (o único que ainda pode gravar). */
+export const isLatestWriteTicket = (key, ticket) => (tickets.get(key) ?? 0) === ticket;
 
 export function readOverviewCache(key) {
   const hit = entries.get(key);
@@ -59,6 +77,7 @@ export function invalidateOverviewCache(organizationId) {
 
 export function clearOverviewCache() {
   entries.clear();
+  tickets.clear();
   generation += 1;
 }
 
