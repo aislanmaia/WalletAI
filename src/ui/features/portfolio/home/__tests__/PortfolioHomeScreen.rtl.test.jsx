@@ -221,6 +221,8 @@ describe("B1 uma moeda e duas moedas sem cotação", () => {
     const card = message.closest("[data-currency-totals]");
     expect(within(card).getByText("—")).toBeTruthy();
     expect(card.textContent).toMatch(/R\$ 103\.100,95 \+ US\$ 1\.741,20/);
+    // Estado 1 da prancha: sem total não há “inclui R$ … estimado” (o total que ele explicaria não existe).
+    expect(card.textContent).not.toMatch(/inclui/);
     expect(text()).not.toMatch(/112\.540/);
     expect(text()).not.toMatch(/104\.842/);
     expect(document.querySelector("[data-class-bar='BRL']")).not.toBeNull();
