@@ -36,7 +36,7 @@ test.describe("organização com real e euro, COM cotação do dia", () => {
 
   test("Contas mostra o total convertido e a taxa que o produziu", async ({ page }) => {
     await loginAsE2EOwner(page);
-    await navViaSidebar(page, "Contas & Saldo");
+    await navViaSidebar(page, "Minhas Contas");
 
     // As duas contas existem — sem isso a organização é de moeda única e o teste
     // não estaria exercitando nada.
@@ -82,7 +82,7 @@ test.describe("organização com real e euro, SEM cotação", () => {
 
   test("Contas mostra travessão e diz que os saldos por conta seguem certos", async ({ page }) => {
     await loginAsE2EOwner(page);
-    await navViaSidebar(page, "Contas & Saldo");
+    await navViaSidebar(page, "Minhas Contas");
 
     // O defeito que este teste existe para pegar: um "R$ 0,00" aqui afirmaria
     // que a pessoa não tem dinheiro, quando nós é que não conseguimos converter.
