@@ -360,10 +360,7 @@ describe("altura mínima do esqueleto do card principal", () => {
 const OTHER_ORG = { totals: { income: money(7000), gross_expenses: money(3333), refunds: money(0), expenses: money(3333), result: money(3667) } };
 
 describe("cache velho depois de salvar uma transação ou trocar a moeda (r1-1)", () => {
-  // REGRESSION: antes, ao remontar com um token de "transação salva" novo, o dado guardado aparecia ESMAECIDO e com aria-busy
-  // (nunca como atual). Agora o `useOverview` devolve o guardado da mesma chave como se fosse atual (opacidade 1, sem aria-busy)
-  // e revalida por trás; a chave do cache não leva o token. Decisão do Owner pendente (esmaecer ou aceitar o piscar de ~100 ms).
-  it.fails("remontar depois de salvar (token novo): mostra o que tinha, mas esmaecido e com aria-busy, nunca como atual", async () => {
+  it("remontar depois de salvar (token novo): mostra o que tinha, mas esmaecido e com aria-busy, nunca como atual", async () => {
     serve();
     const first = renderLogged({ transactionsRefreshToken: 0 });
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
@@ -389,10 +386,7 @@ describe("cache velho depois de salvar uma transação ou trocar a moeda (r1-1)"
     expect(screen.getByTestId("period-dim")).not.toHaveAttribute("aria-busy");
   });
 
-  // REGRESSION: antes, se a moeda base da organização mudou desde a última visita, o dado guardado (na moeda velha) ficava
-  // esmaecido assim que a moeda nova chegava. Agora nada esmaece: os números guardados passam a ser escritos com o símbolo da
-  // moeda nova até a resposta nova chegar. Decisão do Owner pendente.
-  it.fails("a moeda base mudou desde a última visita: o que está em cache fica esmaecido assim que a moeda nova chega", async () => {
+  it("a moeda base mudou desde a última visita: o que está em cache fica esmaecido assim que a moeda nova chega", async () => {
     serve({ baseCurrency: "BRL" });
     const first = renderLogged();
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });

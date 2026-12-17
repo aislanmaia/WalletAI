@@ -5,7 +5,8 @@ import { onCreditCardCreated } from "../../../api/creditCardEvents";
 import {
   overviewCacheGeneration,
   overviewKey,
-  readOverviewCache,
+  readOverviewFor,
+  isStaleStamp,
   writeOverviewCache,
   nextWriteTicket,
   currentWriteTicket,
@@ -27,14 +28,19 @@ import {
  *   recentLimit?: number, upcomingDays?: number, refreshToken?: unknown, enabled?: boolean }} params
  */
 export function useOverview(params) {
-  const { organizationId, dateStart, dateEnd, sections, recentLimit, upcomingDays, refreshToken, enabled = true } = params;
+  const { organizationId, dateStart, dateEnd, sections, recentLimit, upcomingDays, refreshToken, enabled = true, currency = null, day } = params;
   const active = Boolean(enabled && organizationId && dateStart && dateEnd);
   const key = overviewKey({ organizationId, dateStart, dateEnd, sections, recentLimit, upcomingDays });
+  // Em que contexto o dado em tela vale como atual: a versão (token), a moeda base e o dia da organização.
+  const stamp = { token: refreshToken, currency, day };
+  const initialHit = active ? readOverviewFor(key, stamp) : null;
 
   const [state, setState] = useState(() => ({
     org: organizationId ?? null,
     key,
-    data: active ? readOverviewCache(key) : null,
+    data: initialHit?.value ?? null,
+    /** Carimbo do dado vindo do cache (`null` = veio de uma leitura desta tela: sempre atual). */
+    dataStamp: initialHit?.stamp ?? null,
     /** Chave a que `data` pertence (pode ser a de um período anterior, mantido enquanto o novo chega). */
     dataKey: key,
     error: null,
@@ -50,21 +56,27 @@ export function useOverview(params) {
   const baseVersion = useRef(0);
   const retryId = useRef(0);
   const live = useRef({ params, key, active });
-  live.current = { params, key, active };
+  live.current = { params, key, active, stamp };
   const stateRef = useRef(state);
   stateRef.current = state;
 
   const sameKey = state.key === key;
-  const cached = active ? readOverviewCache(key) : null;
+  const cachedHit = active ? readOverviewFor(key, stamp) : null;
+  const cached = cachedHit?.value ?? null;
   // Dado em tela: o do próprio pedido; senão o guardado; senão o período anterior da MESMA organização.
   let data = null;
+  // O dado em tela é provisório (esmaecer): de outro período, ou lido num contexto (token, moeda) que já não vale.
+  let placeholder = false;
   if (active) {
-    if (state.org === organizationId && state.dataKey === key) data = state.data ?? cached;
-    else {
+    if (state.org === organizationId && state.dataKey === key) {
+      data = state.data ?? cached;
+      placeholder = state.data != null ? isStaleStamp(state.dataStamp, stamp) : Boolean(cachedHit?.stale);
+    } else {
       // Erro da chamada inteira neste pedido e nada dele para mostrar: sem dado (a tela mostra o erro). O período
       // anterior só serve de apoio ENQUANTO o novo carrega; depois de falhar, não pode ficar como se fosse atual.
       const failedWithoutData = sameKey && state.error != null;
       data = cached ?? (state.org === organizationId && !failedWithoutData ? state.data : null);
+      placeholder = cached != null ? Boolean(cachedHit?.stale) : data != null;
     }
   }
   const error = active && sameKey ? state.error : null;
@@ -81,12 +93,14 @@ export function useOverview(params) {
     baseVersion.current += 1;
     setState((prev) => {
       const sameOrg = prev.org === org;
-      const hit = readOverviewCache(myKey);
+      const hit = readOverviewFor(myKey, cur.stamp);
       const own = sameOrg && prev.dataKey === myKey;
+      const keepsPrev = own ? prev.data != null : !hit && sameOrg;
       return {
         org,
         key: myKey,
-        data: own ? (prev.data ?? hit) : (hit ?? (sameOrg ? prev.data : null)),
+        data: own ? (prev.data ?? hit?.value ?? null) : (hit?.value ?? (sameOrg ? prev.data : null)),
+        dataStamp: keepsPrev ? prev.dataStamp : hit?.stamp ?? null,
         dataKey: own || hit ? myKey : sameOrg ? prev.dataKey : myKey,
         error: null,
         fetching: true,
@@ -94,9 +108,9 @@ export function useOverview(params) {
     });
     try {
       const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: secs, recentLimit: rl, upcomingDays: ud });
-      if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, res, myGeneration);
+      if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, res, myGeneration, live.current.stamp);
       if (mySeq !== seq.current) return;
-      setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataKey: myKey, error: null, fetching: false } : prev));
+      setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataStamp: null, dataKey: myKey, error: null, fetching: false } : prev));
     } catch (e) {
       if (mySeq !== seq.current) return;
       setState((prev) => (prev.org === org ? { ...prev, key: myKey, error: e, fetching: false } : prev));
@@ -123,8 +137,8 @@ export function useOverview(params) {
         if (prev.org !== org || prev.dataKey !== myKey || !prev.data) return prev;
         const next = mergeSection(prev.data, res, name);
         // Fechou a lista de erros: virou uma resposta completa e passa a ser a atual.
-        if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration);
-        return { ...prev, data: next };
+        if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration, live.current.stamp);
+        return { ...prev, data: next, dataStamp: null };
       });
     } catch {
       /* a seção continua com o erro que já tinha */
@@ -167,7 +181,7 @@ export function useOverview(params) {
     /** Há dado em tela e uma leitura em andamento por trás. */
     isRefreshing: fetching && data != null,
     /** O dado em tela é de outro período (o novo ainda não chegou): esmaecer. */
-    isPlaceholder: data != null && cached == null && !(state.org === organizationId && state.dataKey === key),
+    isPlaceholder: data != null && placeholder,
     retry,
     retrySection,
     /** Nome da seção em nova tentativa (ou `null`). */

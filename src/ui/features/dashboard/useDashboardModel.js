@@ -13,6 +13,24 @@ import { useInvoicePaidLayer } from "./useInvoicePaidLayer.js";
 import { wholeText } from "./wholeMoney.js";
 
 /**
+ * Todo valor desta tela é um agregado que a API já devolve na moeda BASE da organização — então é nela que ele se
+ * escreve, e não em real chapado (#310). Enquanto a moeda não chega, travessão. Ao voltar à tela, a moeda da última
+ * visita vale até a leitura nova chegar (nada vira esqueleto à toa).
+ */
+export function useDashboardMoney(organizationId, apiDataEnabled) {
+  const liveMoney = useBaseCurrencyMoney(organizationId, { live: apiDataEnabled });
+  const cachedCurrency = apiDataEnabled && liveMoney.status === "loading" ? readCachedBaseCurrency(organizationId) : null;
+  const money = useMemo(
+    () => (cachedCurrency ? { ...baseMoneyFormatters(cachedCurrency), status: "ready" } : liveMoney),
+    [cachedCurrency, liveMoney],
+  );
+  useEffect(() => {
+    if (apiDataEnabled && liveMoney.status === "ready" && liveMoney.currency) writeCachedBaseCurrency(organizationId, liveMoney.currency);
+  }, [apiDataEnabled, organizationId, liveMoney.status, liveMoney.currency]);
+  return money;
+}
+
+/**
  * O que a Visão Geral desenha, a partir de UMA resposta de `GET /v1/overview` (`useOverview`, chamado uma vez pela página).
  * Este modelo só MAPEIA: o período e o dia da organização entram prontos (`useDashboardPeriod`), a resposta vira os textos,
  * as props e os estados de cada bloco (carregando, erro, pronto). As seções em `features/dashboard/*Section.jsx` só LEEM
@@ -32,6 +50,8 @@ export function useDashboardModel({
   clientView = null,
   /** `useDashboardPeriod(...)`. */
   period,
+  /** `useDashboardMoney(...)`: a moeda base e os formatadores (a página os lê antes, para carimbar o cache). */
+  money,
   /** `useOverview(...)` (o resultado, não a chamada: a página chama uma vez só). */
   overview,
 }) {
@@ -39,20 +59,6 @@ export function useDashboardModel({
   const { data, error, isLoading, isPlaceholder, retry: retryAll, retrySection, retryingSection } = overview;
   const apiDataEnabled = Boolean(organizationId) && todayReady;
 
-  /**
-   * Todo valor desta tela é um agregado que a API já devolve na moeda BASE da organização — então é nela que ele se
-   * escreve, e não em real chapado (#310). Enquanto a moeda não chega, travessão.
-   */
-  const liveMoney = useBaseCurrencyMoney(organizationId, { live: apiDataEnabled });
-  // Ao voltar à tela a moeda da última visita vale até a leitura nova chegar (nada vira esqueleto à toa).
-  const cachedCurrency = apiDataEnabled && liveMoney.status === "loading" ? readCachedBaseCurrency(organizationId) : null;
-  const money = useMemo(
-    () => (cachedCurrency ? { ...baseMoneyFormatters(cachedCurrency), status: "ready" } : liveMoney),
-    [cachedCurrency, liveMoney],
-  );
-  useEffect(() => {
-    if (apiDataEnabled && liveMoney.status === "ready" && liveMoney.currency) writeCachedBaseCurrency(organizationId, liveMoney.currency);
-  }, [apiDataEnabled, organizationId, liveMoney.status, liveMoney.currency]);
   const { fmtAbs, fmtSgn, fmtK } = money;
   const baseCode = money.currency ?? null;
   /**

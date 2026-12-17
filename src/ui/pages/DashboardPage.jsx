@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import { bandForWidth, gridStyles } from "../features/dashboard/dashboardLayout.js";
-import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
+import { useDashboardModel, useDashboardMoney } from "../features/dashboard/useDashboardModel.js";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
 import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
@@ -52,6 +52,8 @@ export function DashboardPage({
   const { mounted, isMobile } = stateCtrl;
   const [pageRef, band] = useContentBand();
   const period = useDashboardPeriod({ organizationId });
+  const apiDataEnabled = Boolean(organizationId) && period.todayReady;
+  const money = useDashboardMoney(organizationId, apiDataEnabled);
   // UMA chamada ao servidor para a tela inteira (SPEC § 3): o resultado desce pelo modelo.
   const overview = useOverview({
     organizationId,
@@ -60,9 +62,12 @@ export function DashboardPage({
     recentLimit: 4,
     upcomingDays: 14,
     refreshToken: transactionsRefreshToken,
-    enabled: Boolean(organizationId) && period.todayReady,
+    enabled: apiDataEnabled,
+    // O dado guardado só vale como atual no mesmo dia da organização e na mesma moeda base (token = `refreshToken`).
+    currency: money.currency ?? null,
+    day: period.todayYmd,
   });
-  const model = useDashboardModel({ organizationId, transactionsRefreshToken, sessionSettled, isMobile, clientView, period, overview });
+  const model = useDashboardModel({ organizationId, transactionsRefreshToken, sessionSettled, isMobile, clientView, period, money, overview });
   // O formato da próxima visita: havia faturas dos cartões? Só leituras que se sabem completas o guardam.
   const invoiceCount = model.invoices.entries?.length ?? 0;
   const invoicesShapeKnown = model.invoices.status === "ready" && model.invoices.failedCards === 0;

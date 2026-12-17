@@ -85,10 +85,7 @@ describe("reserva das metas na troca de organização (r2-1)", () => {
 });
 
 describe("cache gravado com a versão em que o dado foi LIDO (r2-2)", () => {
-  // REGRESSION: antes, o dado guardado voltava ESMAECIDO e com aria-busy ao remontar com o token de "transação salva" novo.
-  // Agora o `useOverview` devolve o guardado da mesma chave como atual (opacidade 1, sem aria-busy) e revalida por trás: a
-  // chave do cache não leva o token. Decisão do Owner pendente (mesma regressão do teste da carga).
-  it.fails("salvar com a tela montada, sair antes de a recarga terminar e voltar: o dado volta esmaecido e com aria-busy, nunca como atual", async () => {
+  it("salvar com a tela montada, sair antes de a recarga terminar e voltar: o dado volta esmaecido e com aria-busy, nunca como atual", async () => {
     serve();
     const first = render(tree("org-t", 0));
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 8000 });

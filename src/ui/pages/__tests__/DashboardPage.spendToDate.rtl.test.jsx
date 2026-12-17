@@ -175,10 +175,7 @@ describe("Visão Geral — gráfico e cache ligados ao resumo 'até hoje'", () =
   });
 
   // O cache de ontem traz o "até hoje" de ontem: não pode aparecer hoje, nem por um quadro.
-  // REGRESSION: antes, um cache gravado ONTEM (o "até hoje" de ontem) nunca aparecia hoje, nem por um quadro. Agora a chave do
-  // cache (`org|início|fim|...`) não leva o dia: a resposta de ontem (R$ 999,00) aparece na hora, como se fosse a de hoje, até a
-  // leitura nova chegar. Decisão do Owner pendente (incluir o dia na chave ou esmaecer o guardado de outro dia).
-  it.fails("cache gravado ontem: o 'até hoje' de ontem não é mostrado; vale a leitura de hoje", async () => {
+  it("cache gravado ontem: o 'até hoje' de ontem não é mostrado; vale a leitura de hoje", async () => {
     // A resposta guardada ontem (14/04): saiu 999 até ontem.
     const old = mergeDeep(overviewEmpty({ today: "2026-04-14", start: "2026-04-01", end: "2026-04-30", declaredIncome: RENDA, totalIncome: 200, spent: 999 }), { organization_id: "org-overview", balance: ONE_ACCOUNT(5000), assessment: { statement_month: "2026-04" } });
     writeOverviewCache(overviewKey({ organizationId: "org-overview", dateStart: "2026-04-01", dateEnd: "2026-04-30", recentLimit: 4, upcomingDays: 14 }), old);
