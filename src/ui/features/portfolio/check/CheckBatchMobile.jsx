@@ -3,14 +3,13 @@ import React from "react";
 import { Btn } from "../../../components/primitives.jsx";
 import { SkelBlock } from "../../../components/Skeleton.jsx";
 import { MOBILE_PAD_BOTTOM } from "../../../layouts/mainScroll.js";
-import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { RADIUS, SPACE, T } from "../../../tokens";
 import { TYPE } from "../../../typography";
-import { Field, MoneyField } from "../../debts/create/fields.jsx";
+import { Field } from "../../debts/create/fields.jsx";
 import { FlowAnswerField } from "../shared/FlowAnswerField.jsx";
 import { ValueOriginTag } from "../shared/ValueOriginTag.jsx";
 import { asksFlow, lastCheckText, sealVisible } from "./checkModel.js";
-import { BatchSummaryLine, PendingMonths, RowGain } from "./CheckBatchTable.jsx";
+import { BatchSummaryLine, PendingMonths, RowGain, ValueInput } from "./CheckBatchTable.jsx";
 
 const SHELL_PAD_X = SPACE[14]; // a casca do celular recua 14 dos lados (`mainScrollStyle`): a faixa de salvar sangra até a borda
 
@@ -45,7 +44,7 @@ function Card({ ctx, row, index }) {
         <div style={{ flex: "none" }}><RowGain line={previewLine} /></div>
       </div>
       <Field label="Valor de hoje" htmlFor={id} error={issues.value}>
-        <MoneyField id={id} value={line.value} currency={currency} isMobile disabled={form.saving} invalid={Boolean(issues.value || drop)} placeholder={`${currencyInfo(currency).symbol} —`} onChange={(value) => form.setLine(row, { value })} />
+        <ValueInput id={id} value={line.value} currency={currency} isMobile disabled={form.saving} invalid={Boolean(issues.value || drop)} onChange={(value) => form.setLine(row, { value })} />
       </Field>
       {drop ? <div role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{drop}</div> : null}
       {asksFlow(row) ? (
@@ -71,7 +70,7 @@ export function CheckBatchMobile({ ctx, onSave }) {
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
       {form.rows.map((row, i) => <Card key={row.account_id} ctx={ctx} row={row} index={i} />)}
       {form.saveError?.general ? <div role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{form.saveError.general}</div> : null}
-      <div data-spec="CF-M13" style={{ position: "sticky", bottom: 0, zIndex: 1, margin: `0 -${SHELL_PAD_X}px -${MOBILE_PAD_BOTTOM}px`, padding: `${SPACE[10]}px ${SPACE[16]}px`, background: T.bg, borderTop: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+      <div data-spec="CF-M13" style={{ position: "sticky", bottom: -MOBILE_PAD_BOTTOM, zIndex: 1, margin: `0 -${SHELL_PAD_X}px -${MOBILE_PAD_BOTTOM}px`, padding: `${SPACE[10]}px ${SPACE[16]}px`, background: T.bg, borderTop: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: SPACE[8] }}>
         <span aria-live="polite" style={{ ...TYPE.rowMeta, color: T.inkMid, textAlign: "center" }}>
           {summary.countText}
           {summary.complete ? <> · <BatchSummaryLine summary={summary} short /></> : null}

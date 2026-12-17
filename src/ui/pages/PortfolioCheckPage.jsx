@@ -6,7 +6,7 @@ import { getCheckDraft } from "../../api/portfolio";
 import { Btn, PageTitle } from "../components/primitives.jsx";
 import { SkelText } from "../components/Skeleton.jsx";
 import { useMobileTop } from "../layouts/mobileChrome.js";
-import { CONTROL_H, SIZE, SPACE, T } from "../tokens.js";
+import { CONTROL_H, RADIUS, SIZE, SPACE, T } from "../tokens.js";
 import { TYPE } from "../typography.js";
 import { useUserToday } from "../time/useUserToday.js";
 import { useKeyedResource } from "../features/cards/model/hooks/requestKey.js";
@@ -166,7 +166,7 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
         {loading ? <SkelText sample="Para cada instituição: o valor que o app do banco mostra hoje, 15/12, e se você colocou ou tirou dinheiro dali desde a última conferência." /> : supportText({ today: draft.today, audience, clientName })}
       </p>
       {loading ? (
-        <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16 /* tokens-ok */ }}><CheckBatchSkeleton /></div>
+        <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card }}><CheckBatchSkeleton /></div>
       ) : <CheckBatchTable ctx={ctx} onSave={save} onCancel={requestLeave} />}
       {dialogs}
     </div>

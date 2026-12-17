@@ -1,11 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { Btn, InfoTip } from "../../../components/primitives.jsx";
 import { SkelBlock, SkelText } from "../../../components/Skeleton.jsx";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../../tokens";
 import { TYPE } from "../../../typography";
-import { Field, MoneyField } from "../../debts/create/fields.jsx";
+import { reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
+import { Field } from "../../debts/create/fields.jsx";
 import { ABSENT, fmtPercent, fmtSignedMoney, gainTone } from "../model/portfolioFormat.js";
 import { valueDropText } from "../shared/CheckValueDialog.jsx";
 import { reasonText } from "../shared/GainText.jsx";
@@ -16,6 +17,7 @@ import { asksFlow, lastCheckText, pendingMonths, sealVisible, valueDropWarning }
 const GRID = `minmax(0, 1.15fr) 220px minmax(0, 1.9fr) 170px`; // tokens-ok: colunas 220/170 da tabela do lote (B8 CF5)
 const HEAD_HELP = "O valor total que o app mostra, antes do imposto (às vezes aparece como “valor bruto”).";
 
+const DISABLED_OPACITY = 0.48; // tokens-ok: o mesmo esmaecido do MoneyField e do Btn desabilitado
 const SIGN = /^[+−-]/;
 
 /** O nome acessível do “rendeu” (§6): “rendeu mais R$ 384,20, 0,57 por cento” ou “sem dados para calcular”. */
@@ -47,7 +49,7 @@ export function RowGain({ line }) {
   const color = T[tone.tone];
   return (
     <span data-gain={tone.kind} role="img" aria-label={gainLabel(tone.kind, amountText, percentText)} style={{ display: "inline-flex", alignItems: "baseline", gap: SPACE[4], whiteSpace: "nowrap" }}>
-      <span aria-hidden="true" style={{ ...TYPE.supportStrong, fontWeight: 600, color }}>{tone.kind === "up" ? "▲" : "▼"} {amountText}</span>
+      <span aria-hidden="true" style={{ ...TYPE.link, color }}>{tone.kind === "up" ? "▲" : "▼"} {amountText}</span>
       {percentText ? <span aria-hidden="true" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>· {percentText}</span> : null}
     </span>
   );
@@ -58,7 +60,7 @@ function GainPart({ part, withPercent = true }) {
   const tone = gainTone(part.gain, part.percent);
   if (part.gain == null || tone.kind === "missing") return <span style={{ color: T.inkGhost }}>sem dados para calcular</span>;
   const percent = withPercent && part.percent != null ? ` · ${fmtPercent(part.percent)}` : "";
-  return <strong style={{ fontWeight: 600, color: tone.kind === "flat" ? T.inkMid : T[tone.tone] }}>{`${fmtSignedMoney(part.gain)}${percent}`}</strong>;
+  return <strong style={{ ...TYPE.chipLabel, color: tone.kind === "flat" ? T.inkMid : T[tone.tone] }}>{`${fmtSignedMoney(part.gain)}${percent}`}</strong>;
 }
 
 /** CF20: “rendeu nas 3: +R$ 553,05 · 0,55% · Mercado Bitcoin e Avenue continuam com o último valor”. */
@@ -74,6 +76,26 @@ export function BatchSummaryLine({ summary, short = false }) {
       {gains.map((part, i) => <React.Fragment key={part.currency}>{i ? " e " : null}<GainPart part={part} withPercent={!short} /></React.Fragment>)}
       {skippedText && !short ? ` · ${skippedText}` : null}
     </span>
+  );
+}
+
+/**
+ * CF11 / CF-M7: o campo “Valor de hoje”. O `MoneyField` de Dívidas tem 44 de altura (48 no celular) e não mostra o símbolo; a
+ * SPEC manda 40 (`CONTROL_H.md`; celular 48) e a prancha escreve “R$ 68.384,20” dentro do campo. O símbolo é um adorno fora do
+ * texto (`aria-hidden`): o que se digita e se lê continua o número. Vazio mostra o marcador “—”, nunca “0,00”.
+ */
+export function ValueInput({ id, value, currency, disabled, invalid, onChange, isMobile = false }) {
+  const [focused, setFocused] = useState(false);
+  const symbol = currencyInfo(currency).symbol;
+  return (
+    <div data-value-input style={{ display: "flex", alignItems: "center", gap: SPACE[6], height: isMobile ? CONTROL_H.xl : CONTROL_H.md, boxSizing: "border-box", padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.control, background: T.surface, opacity: disabled ? DISABLED_OPACITY : 1, border: `1px solid ${focused ? T.ink : invalid ? T.redBorder : T.border}`, boxShadow: focused ? `0 0 0 1px ${T.ink}` /* tokens-ok: anel de foco de 1px que engrossa a borda, como o campo de Dívidas */ : "none" }}>
+      <span aria-hidden="true" style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), color: value ? T.ink : T.inkGhost }}>{symbol}</span>
+      <input
+        id={id} aria-label="Valor de hoje" aria-invalid={invalid || undefined} inputMode="decimal" disabled={disabled} value={value} placeholder="—"
+        onChange={(e) => onChange(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); onChange(reformatMoneyInputOnBlur(value, currency)); }}
+        style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", color: T.ink, padding: 0 }}
+      />
+    </div>
   );
 }
 
@@ -115,7 +137,7 @@ function Row({ ctx, row, index }) {
       </div>
       <div role="cell">
         <Field error={issues.value}>
-          <MoneyField id={`check-value-${row.account_id}`} ariaLabel="Valor de hoje" value={line.value} currency={currency} isMobile={false} disabled={form.saving} invalid={Boolean(issues.value || drop)} placeholder={`${currencyInfo(currency).symbol} —`} onChange={(value) => form.setLine(row, { value })} />
+          <ValueInput id={`check-value-${row.account_id}`} value={line.value} currency={currency} disabled={form.saving} invalid={Boolean(issues.value || drop)} onChange={(value) => form.setLine(row, { value })} />
         </Field>
       </div>
       <div role="cell" style={{ minWidth: 0 }}>
@@ -154,10 +176,10 @@ export function CheckBatchSkeleton() {
       <Head />
       {[0, 1, 2, 3, 4].map((i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: GRID, columnGap: SPACE[20], alignItems: "start", padding: `${SPACE[16]}px ${SPACE[20]}px`, borderTop: `1px solid ${T.grayLight}` }}>
-          <SkelText sample="XP Investimentos" style={{ ...TYPE.cardTitle, width: 120 }} />
+          <SkelText sample="XP Investimentos" style={{ ...TYPE.cardTitle, width: 120 /* tokens-ok: largura do esqueleto do nome (B8 §5) */ }} />
           <SkelBlock width={220} height={CONTROL_H.md} radius={RADIUS.control} />
           <div style={{ display: "flex", gap: SPACE[6] }}>{[0, 1, 2].map((p) => <SkelBlock key={p} width={80} height={CONTROL_H.sm} radius={RADIUS.pill} />)}</div>
-          <div style={{ justifySelf: "end" }}><SkelText sample="+R$ 384,20" style={{ ...TYPE.rowMeta, width: 60 }} /></div>
+          <div style={{ justifySelf: "end" }}><SkelText sample="+R$ 384,20" style={{ ...TYPE.rowMeta, width: 60 /* tokens-ok: largura do esqueleto do rendeu (B8 §5) */ }} /></div>
         </div>
       ))}
     </div>

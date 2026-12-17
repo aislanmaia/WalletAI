@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import apiClient from "../../../../../api/client";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { MobileChromeContext } from "../../../../layouts/mobileChrome.js";
 import { ClientViewContext } from "../../../clientView/clientViewContext.js";
 import { fail, hold, installHttp, ok } from "../../model/__tests__/portfolioHttpDouble.js";
 import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
@@ -12,11 +13,14 @@ import { PortfolioCheckPage } from "../../../../pages/PortfolioCheckPage.jsx";
 import { ROW, ROWS, TODAY, draftOf, money, savedBatch, serverPreview } from "./checkFixtures.js";
 
 vi.mock("../../../../time/useUserToday.js", () => ({ useUserToday: () => "2026-12-15" }));
+// Sem provider o `useRouter` devolve `undefined` (a tela usa o `navigate` da prop); o teste do bloqueio põe um roteador de mentira aqui.
+let routerStub;
+vi.mock("@tanstack/react-router", async (importOriginal) => ({ ...(await importOriginal()), useRouter: () => routerStub }));
 
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 let http;
 let restoreHeaders;
-afterEach(async () => { restoreHeaders?.(); restoreHeaders = null; http?.uninstall(); clearPortfolioNotice(); clearRequestMemory(); await flush(); cleanup(); });
+afterEach(async () => { routerStub = undefined; restoreHeaders?.(); restoreHeaders = null; http?.uninstall(); clearPortfolioNotice(); clearRequestMemory(); await flush(); cleanup(); });
 
 /** O dublê não guarda cabeçalhos: esta camada anota o `Idempotency-Key` de cada pedido. */
 function recordHeaders() {
@@ -137,8 +141,11 @@ describe("a tabela (computador)", () => {
     expect(within(rowOf("XP Investimentos")).queryByText("falta conferir")).toBeNull();
     expect(within(rowOf("Brasilprev")).getByText(/Outubro ficou sem resposta/)).toBeTruthy();
     expect(within(rowOf("Brasilprev")).getByRole("button", { name: "Responder sobre outubro" })).toBeTruthy();
-    expect(valueOf("Avenue").getAttribute("placeholder")).toBe("US$ —");
-    expect(valueOf("XP Investimentos").getAttribute("placeholder")).toBe("R$ —");
+    // Campo vazio: o símbolo da moeda da instituição e o marcador “—”, nunca “0,00”.
+    expect(valueOf("Avenue").getAttribute("placeholder")).toBe("—");
+    expect(valueOf("Avenue").value).toBe("");
+    expect(within(rowOf("Avenue")).getByText("US$")).toBeTruthy();
+    expect(within(rowOf("Nubank")).getByText("R$")).toBeTruthy();
   });
 
   it("R-CF6: só o XP vem com resposta (Coloquei + 1.000,00 + frase azul); nenhuma outra linha vem com “Não mexi” ou qualquer resposta marcada", async () => {
@@ -707,5 +714,41 @@ describe("celular (390)", () => {
     fireEvent.click(within(bar).getByRole("button", { name: "Salvar 1 conferência" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
     expect(await screen.findByText("1 conferência salva em 15/12.")).toBeTruthy();
+  });
+});
+
+describe("barra de cima do celular (CF-M1) e saída por outra rota", () => {
+  it("‹ e Cancelar do topo passam pela mesma pergunta quando há algo digitado, e saem direto quando não há", async () => {
+    const setTop = vi.fn();
+    const withChrome = (x) => <MobileChromeContext.Provider value={{ setTop, setSelection: () => {}, setMenu: () => {}, setScroller: () => {} }}>{x}</MobileChromeContext.Provider>;
+    const { navigate } = await open({ props: { isMobile: true }, view: withChrome });
+    await screen.findByRole("region", { name: "XP Investimentos" });
+    const top = () => setTop.mock.calls.filter(([t]) => t).at(-1)[0];
+    expect(top().title).toBe("Conferir valores");
+    expect(top().action.label).toBe("Cancelar");
+    act(() => top().back.run());
+    expect(navigate).toHaveBeenCalledWith("/investments");
+    navigate.mockClear();
+    fireEvent.change(within(screen.getByRole("region", { name: "Nubank" })).getByLabelText("Valor de hoje"), { target: { value: "12.162,90" } });
+    act(() => top().action.run());
+    expect(await screen.findByRole("dialog", { name: "Sair sem salvar?" })).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("qualquer navegação do roteador com algo digitado é bloqueada pela pergunta; “Sair” libera, “Continuar conferindo” segura", async () => {
+    let blocker = null;
+    routerStub = { history: { block: (b) => { blocker = b; return () => { blocker = null; }; } }, navigate: vi.fn(), subscribe: () => () => {} };
+    await open({ props: { navigate: null } });
+    expect(blocker).toBeNull();
+    type("Nubank", "12.162,90");
+    await waitFor(() => expect(blocker).not.toBeNull());
+    let decision;
+    act(() => { decision = blocker.blockerFn({}); });
+    const dialog = await screen.findByRole("dialog", { name: "Sair sem salvar?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continuar conferindo" }));
+    expect(await decision).toBe(true);
+    act(() => { decision = blocker.blockerFn({}); });
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Sair sem salvar?" })).getByRole("button", { name: "Sair" }));
+    expect(await decision).toBe(false);
   });
 });
