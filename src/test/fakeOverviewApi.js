@@ -168,6 +168,7 @@ export function overviewApi(options = {}) {
     }),
     http.patch("*/v1/credit-cards/:id/invoices/:year/:month/unmark-paid", ({ params }) => {
       calls.unmarkPaid.push({ cardId: params.id, year: params.year, month: params.month });
+      if (state.failUnmark) return HttpResponse.json({ detail: "erro" }, { status: 500 });
       return HttpResponse.json({ status: "closed", paid_date: null });
     }),
     http.get("*", () => HttpResponse.json({ detail: "fora do ar" }, { status: 503 })),

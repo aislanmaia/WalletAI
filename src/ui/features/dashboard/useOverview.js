@@ -122,6 +122,9 @@ export function useOverview(params) {
       // Respondeu num contexto que já não vale (a moeda base mudou no caminho): fica esmaecido até a leitura nova.
       const arrivedStale = isStaleStamp(settled, live.current.stamp);
       setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataStamp: arrivedStale ? settled : null, dataDay: myStamp.day, dataKey: myKey, error: null, fetching: false } : prev));
+      // Chegou num contexto que já não vale e nada mais vai pedir de novo (a moeda não está no efeito): UMA leitura nova,
+      // com o contexto de agora. Se mudar de novo no caminho, chega esmaecida e pede outra; sem mudar, não há laço.
+      if (arrivedStale) load();
     } catch (e) {
       if (mySeq !== seq.current) return;
       setState((prev) => (prev.org === org ? { ...prev, key: myKey, error: e, fetching: false } : prev));

@@ -128,11 +128,14 @@ export function DashboardPage({
 
       {/* Pagar pela frase do topo tem volta mesmo se o card mostra OUTRA fatura do cartão (nada some sem desfazer). */}
       <UndoToast
-        toast={model.invoices.notice ? { id: model.invoices.notice.id, label: `Fatura do ${model.invoices.notice.entry.shortName} marcada como paga` } : null}
+        toast={model.invoices.notice ? {
+          id: model.invoices.notice.id,
+          label: `Fatura do ${model.invoices.notice.entry.shortName} marcada como paga`,
+          // Só fecha quando a API confirma: se falhar, o aviso fica com o erro e o mesmo "Desfazer" tenta de novo.
+          nota: model.invoices.actionError ?? undefined,
+        } : null}
         onUndo={async () => {
-          const { entry } = model.invoices.notice;
-          model.invoices.dismissNotice();
-          if (await model.invoices.undoPaid(entry)) model.invoices.reload();
+          if (await model.invoices.undoPaid(model.invoices.notice.entry)) model.invoices.reload();
         }}
         onDismiss={model.invoices.dismissNotice}
         ttlMs={null}

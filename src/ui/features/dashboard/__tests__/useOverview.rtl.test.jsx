@@ -609,3 +609,18 @@ describe("the org day turning (finding 1)", () => {
     expect(again.result.current.isPlaceholder).toBe(true);
   });
 });
+
+describe("a response that arrives stale reloads once (round 2)", () => {
+  const props = (over = {}) => ({ organizationId: ORG_A, ...DEC, recentLimit: 4, upcomingDays: 14, refreshToken: 0, day: "2026-12-15", ...over });
+  it("the base currency changed in flight: exactly one new call with the current context, then not dimmed", async () => {
+    const slow = deferred();
+    getOverview.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(resp(ORG_A, "usd"));
+    const view = mount({ currency: "BRL", refreshToken: 0, day: "2026-12-15" });
+    view.rerender(props({ currency: "USD" }));
+    await act(async () => slow.resolve(resp(ORG_A, "brl")));
+    await waitFor(() => expect(view.result.current.data.totals.tag).toBe("usd"));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(getOverview).toHaveBeenCalledTimes(2);
+    expect(view.result.current.isPlaceholder).toBe(false);
+  });
+});

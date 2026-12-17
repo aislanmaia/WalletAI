@@ -45,6 +45,14 @@ export function useInvoicePaidLayer({ organizationId, today, dataKey }) {
   const notice = noticeState && noticeState.scope === scope ? noticeState : null;
   const noticeSeq = useRef(0);
   const dismissNotice = useCallback(() => setNoticeState(null), []);
+  // Outra organização ou outro dia: o aviso morre (não só se esconde), para não voltar ao reabrir a organização anterior.
+  useEffect(() => {
+    setNoticeState((n) => (n && n.scope !== scope ? null : n));
+  }, [scope]);
+  const layerRef = useRef(layer);
+  layerRef.current = layer;
+  // Desfazeres em andamento, por fatura: dois pedidos juntos (card + aviso) chamam a API uma vez só.
+  const undoing = useRef(new Set());
 
   /** `reportError: false` = quem chamou mostra a falha no seu lugar (o topo); o card não repete.
    *  `announce: true` = deixa o aviso com "Desfazer", que vale mesmo se o card mostra OUTRA fatura do cartão. */
@@ -66,19 +74,33 @@ export function useInvoicePaidLayer({ organizationId, today, dataKey }) {
     }
   }, [scope, organizationId, today, patchLayer, setAct]);
 
+  /** Idempotente por fatura: sem pagamento local a desfazer (já desfeito, ou outro pedido em curso) não chama a API. */
   const undoPaid = useCallback(async (entry) => {
     const forScope = scope;
+    const key = invoiceKey(entry);
+    const closeNotice = () => setNoticeState((n) => (n && invoiceKey(n.entry) === key ? null : n));
+    const local = layerRef.current[key]?.entry;
+    if (undoing.current.has(key)) return true;
+    if (!local || local.status !== "paid") {
+      closeNotice();
+      return true;
+    }
+    undoing.current.add(key);
     setAct(forScope, { reset: true, busyId: entry.cardId });
     try {
       await unmarkInvoicePaid(entry.cardId, entry.year, entry.month, organizationId);
-      const restored = { ...entry, status: entry.wasStatus ?? "closed", paidDate: null };
+      // O status de antes vem da camada (guardado ao pagar), não de quem chamou: o aviso só tem a entrada original.
+      const restored = { ...local, status: local.wasStatus ?? entry.status ?? "closed", paidDate: null };
       // `restoredAt` = a resposta em tela agora: a camada se solta quando chegar a próxima.
-      patchLayer(forScope, (l) => ({ ...l, [invoiceKey(entry)]: { entry: restored, restoredAt: dataKeyRef.current } }));
+      patchLayer(forScope, (l) => ({ ...l, [key]: { entry: restored, restoredAt: dataKeyRef.current } }));
       setAct(forScope, { busyId: null });
+      closeNotice();
       return true;
     } catch {
       setAct(forScope, { busyId: null, error: "Não foi possível desfazer o pagamento. Tente de novo." });
       return false;
+    } finally {
+      undoing.current.delete(key);
     }
   }, [scope, organizationId, patchLayer, setAct]);
 

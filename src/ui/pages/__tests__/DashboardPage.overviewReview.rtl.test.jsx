@@ -151,3 +151,40 @@ describe("achado 4: a seção do ritmo da renda (pace) que falha mostra o erro d
     expect(screen.queryByText("Não foi possível carregar o ritmo da renda.")).toBeNull();
   });
 });
+
+describe("rodada 2: o aviso 'marcada como paga' e o desfazer", () => {
+  const dec = { amount: money(900), due_date: "2026-12-15", days_until_due: 0, invoice_month: "2026-12", status: "closed" };
+  const fig = { card_id: 7, public_id: invoiceItem().public_id, card_description: "Principal", brand: "Visa", last4: "4821", short_name_needs_last4: false, invoice_month: "2026-12", amount: money(900), invoice_status: "closed", can_mark_paid: true };
+  const respond = () => {
+    const paid = api.calls.markPaid.length - api.calls.unmarkPaid.filter((_, i) => !api.state.failUnmark || i >= 99).length > 0;
+    return overviewResponse({
+      assessment: paid ? {} : { situation: { code: "invoice_due_today", level: "urgent", figures: fig }, status: "needs_attention", verdict: "attention" },
+      invoices_due: paid ? { items: [], total_due_by_currency: [] } : { items: [invoiceItem(dec)], total_due_by_currency: [money(900)] },
+    });
+  };
+
+  it("desfazer pelo CARD fecha o aviso do topo e não manda um segundo unmark", async () => {
+    serve({ respond });
+    await renderDash();
+    fireEvent.click(await screen.findByTestId("overview-statement-action"));
+    await screen.findByRole("button", { name: "Desfazer" });
+    fireEvent.click(await within(screen.getByTestId("invoices-card")).findByRole("button", { name: "Desfazer pagamento" }));
+    await waitFor(() => expect(api.calls.unmarkPaid).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
+    expect(api.calls.unmarkPaid).toHaveLength(1);
+    expect(api.calls.markPaid).toHaveLength(1);
+  });
+
+  it("o unmark falha: o aviso continua, com o erro, e um novo 'Desfazer' tenta de novo até a API confirmar", async () => {
+    serve({ respond, failUnmark: true });
+    await renderDash();
+    fireEvent.click(await screen.findByTestId("overview-statement-action"));
+    fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(screen.getAllByText(/Não foi possível desfazer/).length).toBeGreaterThan(0));
+    expect(screen.getByRole("button", { name: "Desfazer" })).toBeTruthy();
+    api.state.failUnmark = false;
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
+    expect(api.calls.unmarkPaid).toHaveLength(2);
+  });
+});
