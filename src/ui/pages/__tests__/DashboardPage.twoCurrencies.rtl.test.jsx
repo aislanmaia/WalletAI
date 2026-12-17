@@ -253,10 +253,7 @@ describe("duas moedas SEM cotação: moedas lado a lado, nunca zero nem só a ba
     expect(screen.queryByTestId("rhythm-receipt")).toBeNull();
   });
 
-  // REGRESSION: antes, sem cotação, o cabeçalho de "Para onde foi" escrevia o total por moeda ("R$ 3.136,00 + US$ 200,00 no mês").
-  // Agora o cabeçalho fica SEM total: `WhereItWentSection` soma `categoria.parts`, campo que o novo mapeamento (`categoriesView` em
-  // `overviewScreen.js`) não preenche (manda `byCurrency`), e o `spending_by_category.total_by_currency` do servidor não é lido.
-  it.fails("'Para onde foi': o total do período é por moeda e a categoria mista fica lado a lado", async () => {
+  it("'Para onde foi': o total do período é por moeda e a categoria mista fica lado a lado", async () => {
     serveNulo();
     await renderDash();
     const total = await screen.findByTestId("where-total");

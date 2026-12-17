@@ -47,8 +47,10 @@ function sumCategories(categories) {
 function sumByCurrency(categories) {
   const totals = new Map();
   for (const c of categories) {
-    if (!c.parts?.length) return null;
-    for (const { currency, amount } of c.parts) {
+    // A linha sem número único traz as somas por moeda (`byCurrency`); com número único, é a moeda dela.
+    const parts = c.byCurrency ?? (typeof c.value === "number" ? [{ currency: c.currency, amount: c.value }] : null);
+    if (!parts?.length) return null;
+    for (const { currency, amount } of parts) {
       if (currency == null || typeof amount !== "number") return null;
       totals.set(currency, (totals.get(currency) ?? 0) + amount);
     }
@@ -171,7 +173,12 @@ export function WhereItWentSection({ vm }) {
 
   const whenLabel = isSingleCalendarMonth(appliedRange) ? "no mês" : "no período";
   // Sem total único: as moedas lado a lado, nunca a soma só da base nem um zero.
-  const totalsByCurrency = useMemo(() => (total ? null : sumByCurrency(categoryData)), [total, categoryData]);
+  // O total por moeda do servidor (`total_by_currency`) vale; sem ele, a soma das linhas.
+  const serverByCurrency = vm.categoryTotals?.totalByCurrency;
+  const totalsByCurrency = useMemo(
+    () => (total ? null : serverByCurrency?.length ? serverByCurrency : sumByCurrency(categoryData)),
+    [total, categoryData, serverByCurrency],
+  );
   const totalLabel = total
     ? `${fmtRowAbs(total.value, total.currency)} ${whenLabel}`
     : totalsByCurrency?.length > 1
