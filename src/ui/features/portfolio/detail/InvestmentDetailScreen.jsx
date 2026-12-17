@@ -24,6 +24,7 @@ import { InvestmentKpis, KpisError, KpisSkeleton } from "./InvestmentKpis.jsx";
 import { PositionValueSheet } from "./PositionValueSheet.jsx";
 import { backTarget, chartWindow } from "./investmentDetailModel.js";
 
+const FORBIDDEN_TEXT = "Você não tem acesso a este investimento."; // F37: sem “Tentar de novo”
 const NOT_FOUND_TEXT = "Não encontramos este investimento.";
 const GENERIC = "Não foi possível salvar. Tente de novo.";
 const CHART_ARIA = "Gráfico de linha do valor mês a mês";
@@ -114,11 +115,7 @@ export function InvestmentDetailScreen({ organizationId, positionId, isMobile = 
   const [leaving, setLeaving] = useState(false);
   useClearPortfolioNoticeOnOrganizationChange(organizationId);
 
-  // A5: troca de organização volta para a lista da nova; a tela da antiga não fica.
-  const firstOrganization = useRef(organizationId);
-  useEffect(() => {
-    if (firstOrganization.current !== organizationId) { firstOrganization.current = organizationId; go("/investments"); }
-  }, [organizationId, go]);
+  // A5 (troca de organização → /investments) é da página: a chave remonta esta tela, então um efeito aqui nunca veria a troca.
 
   const back = position ? backTarget(position) : { label: "Meus Investimentos", to: "/investments" };
   const goBack = useCallback(() => go(back.to), [go, back.to]);
@@ -132,6 +129,14 @@ export function InvestmentDetailScreen({ organizationId, positionId, isMobile = 
   ] : []);
 
   if (leaving) return <PageSkeleton isMobile={isMobile} />;
+  if (res.status === "error" && res.error?.forbidden) {
+    return (
+      <div data-page="investment-detail-forbidden" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[12] }}>
+        <span style={{ ...TYPE.rowText, color: T.ink }}>{FORBIDDEN_TEXT}</span>
+        <Btn variant="outGray" size="md" onClick={() => go("/investments")}>Voltar</Btn>
+      </div>
+    );
+  }
   if (res.status === "error" && res.error?.notFound) {
     return (
       <div data-page="investment-detail-notFound" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[12] }}>

@@ -8,12 +8,12 @@ import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { moneyInputStatus } from "../../../money/moneyInput.js";
 import { PILL_PAD, RADIUS, SIZE, SPACE, T } from "../../../tokens";
 import { TYPE } from "../../../typography";
-import { Field, MoneyField } from "../../debts/create/fields.jsx";
+import { Field, MoneyField, TextField } from "../../debts/create/fields.jsx";
 import { fmtMoney, amountOf } from "../model/portfolioFormat.js";
 import { notifyPortfolioChanged } from "../model/portfolioInvalidation.js";
 import { DialogFrame, checkDateError, toDecimal } from "../shared/CheckValueDialog.jsx";
 import { investmentErrorView, showPortfolioNotice } from "../shared/portfolioNotice.jsx";
-import { sheetCopy } from "./investmentDetailModel.js";
+import { readUnitPrice, sheetCopy } from "./investmentDetailModel.js";
 
 const GENERIC = "Não foi possível salvar. Tente de novo.";
 const FIELD_OF = { value: "value", unit_price: "value", as_of: "as_of" };
@@ -38,7 +38,8 @@ export function PositionValueSheet({ organizationId, position, today, isMobile =
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(null);
   const keyRef = useRef(null);
-  const decimal = toDecimal(text, currency);
+  // Ação/cripto: o preço mantém as casas que a API aceita (0,000123); dinheiro de conferência segue as casas da moeda.
+  const decimal = copy.market ? readUnitPrice(text).decimal : toDecimal(text, currency);
 
   // Prévia do valor (E7) só para ação/cripto. O preço trocou → a velha sai NA HORA e a nova espera 250 ms.
   useEffect(() => {
@@ -66,7 +67,7 @@ export function PositionValueSheet({ organizationId, position, today, isMobile =
     const next = {};
     const trimmed = text.trim();
     if (!trimmed) next.value = "Informe o valor de hoje.";
-    else if (moneyInputStatus(trimmed, currency) !== "ok") next.value = "Valor inválido.";
+    else if (copy.market ? readUnitPrice(trimmed).status !== "ok" : moneyInputStatus(trimmed, currency) !== "ok") next.value = "Valor inválido.";
     else if (decimal == null) next.value = "O valor não pode ser negativo.";
     const dateError = checkDateError(asOf, { lastCheckedOn: lastOn, today });
     if (dateError) next.as_of = dateError;
@@ -102,7 +103,9 @@ export function PositionValueSheet({ organizationId, position, today, isMobile =
     <DialogFrame title={copy.title} subtitle={copy.subtitle} ariaLabel={copy.title} onClose={onClose} isMobile={isMobile} mobile="sheet" width={SIZE.dialog} titleSize="sheet" busy={saving} footer={footer}>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: SPACE[10] }}>
         <Field label={copy.fieldLabel} htmlFor="position-value" error={errors.value} help={copy.help}>
-          <MoneyField id="position-value" value={text} currency={currency} isMobile={isMobile} disabled={saving} invalid={Boolean(errors.value)} placeholder={`${currencyInfo(currency).symbol} —`} onChange={(value) => change({ text: value })} />
+          {copy.market
+            ? <TextField id="position-value" value={text} inputMode="decimal" isMobile={isMobile} disabled={saving} invalid={Boolean(errors.value)} placeholder={`${currencyInfo(currency).symbol} —`} onChange={(value) => change({ text: value })} />
+            : <MoneyField id="position-value" value={text} currency={currency} isMobile={isMobile} disabled={saving} invalid={Boolean(errors.value)} placeholder={`${currencyInfo(currency).symbol} —`} onChange={(value) => change({ text: value })} />}
         </Field>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
           <label htmlFor="position-date" style={{ ...TYPE.link, color: T.ink }}>Em que data?</label>

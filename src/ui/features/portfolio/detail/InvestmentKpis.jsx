@@ -17,6 +17,8 @@ const TIP_WIDTH = 240; // tokens-ok: largura da dica do ⓘ
 export function InfoButton({ text, label = "Por que sem dados?", open = null, onToggle = null }) {
   const [shown, setShown] = useState(false);
   const [pinned, setPinned] = useState(false);
+  // Fechou com o clique estando o mouse em cima: o hover não reabre a dica até o mouse sair.
+  const [dismissed, setDismissed] = useState(false);
   const tipId = useId();
   const ref = useRef(null);
   const controlled = onToggle != null;
@@ -28,16 +30,20 @@ export function InfoButton({ text, label = "Por que sem dados?", open = null, on
   }, [shown, pinned]);
   const visible = !controlled && (shown || pinned);
   return (
-    <span style={{ position: "relative", display: "inline-flex", alignItems: "center" }} onMouseEnter={() => !controlled && setShown(true)} onMouseLeave={() => setShown(false)}>
+    <span style={{ position: "relative", display: "inline-flex", alignItems: "center" }} onMouseEnter={() => !controlled && !dismissed && setShown(true)} onMouseLeave={() => { setShown(false); setDismissed(false); }}>
       <button
         ref={ref}
         type="button"
         aria-label={label}
         aria-expanded={controlled ? Boolean(open) : visible}
         aria-describedby={visible ? tipId : undefined}
-        onClick={() => (controlled ? onToggle() : setPinned((v) => !v))}
-        onFocus={() => !controlled && setShown(true)}
-        onBlur={() => { setShown(false); setPinned(false); }}
+        onClick={() => {
+          if (controlled) return onToggle();
+          if (pinned) { setShown(false); setPinned(false); setDismissed(true); return undefined; }
+          return setPinned(true);
+        }}
+        onFocus={() => !controlled && !dismissed && setShown(true)}
+        onBlur={() => { setShown(false); setPinned(false); setDismissed(false); }}
         style={{ width: CIRCLE, height: CIRCLE, padding: 0, flex: "none", borderRadius: RADIUS.pill, border: `1px solid ${T.inkFaint}`, background: "transparent", color: T.inkLight, ...TYPE.axisLabelActive, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
       >
         ⓘ

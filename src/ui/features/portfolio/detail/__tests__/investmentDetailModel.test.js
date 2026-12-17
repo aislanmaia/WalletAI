@@ -128,6 +128,10 @@ describe("maturityCardView (DI8, R-DI6)", () => {
   it("aviso com data de envio real vence a data prevista", () => {
     expect(maturityCardView(cdb({ maturity: { on: "2027-01-09", days_left: 25, alert_on: "2026-12-10", alert_sent_on: "2026-12-11" } }), TODAY).support).toBe("aviso enviado em 11/12");
   });
+  it("alert_on passou mas alert_sent_on é nulo: nunca afirma que o aviso saiu", () => {
+    const v = maturityCardView(cdb({ maturity: { on: "2027-01-09", days_left: 25, alert_on: "2026-12-10", alert_sent_on: null } }), TODAY);
+    expect(v.support).toBeNull();
+  });
   it("hoje e amanhã; vencido", () => {
     expect(maturityCardView(cdb({ maturity: { on: "2026-12-15", days_left: 0, alert_on: "2026-11-15", alert_sent_on: null } }), TODAY).number).toBe("hoje");
     expect(maturityCardView(cdb({ maturity: { on: "2026-12-16", days_left: 1, alert_on: "2026-11-16", alert_sent_on: null } }), TODAY).number).toBe("amanhã");
@@ -144,7 +148,7 @@ describe("reasonExplain (DI13, DI-M12, F30)", () => {
     expect(reasonExplain(itub4(), { code: "FIRST_VALUATION", params: {} }, TODAY)).toEqual({
       tip: "Primeira conferência: não há mês anterior para comparar",
       boxTitle: "Por que “sem dados”?",
-      boxBody: "Você informou a ITUB4 em 30/11. O quanto rendeu no mês precisa de duas conferências: aparece depois da próxima, em dezembro.",
+      boxBody: "Você informou o valor de ITUB4 em 30/11. O quanto rendeu no mês precisa de duas conferências: aparece depois da próxima, em dezembro.",
     });
   });
   it("outros códigos usam o texto único da F30; código desconhecido, o texto geral", () => {
@@ -152,6 +156,12 @@ describe("reasonExplain (DI13, DI-M12, F30)", () => {
     expect(reasonExplain(cdb(), { code: "FLOW_ANSWER_MISSING", params: { month: "2026-11" } }, TODAY).boxBody).toBe("Falta dizer se você colocou ou tirou dinheiro em novembro.");
     expect(reasonExplain(cdb(), { code: "ALGO_NOVO", params: {} }, TODAY).tip).toBe("Sem dados para calcular.");
     expect(reasonExplain(cdb(), null, TODAY).tip).toBe("Sem dados para calcular.");
+  });
+  it("nunca chama de “a próxima” um mês que já passou: conferência velha cai no mês de hoje", () => {
+    const old = itub4({ valuations: [{ ...itub4().valuations[0], as_of: "2026-09-30" }] });
+    const body = reasonExplain(old, { code: "FIRST_VALUATION", params: {} }, TODAY).boxBody;
+    expect(body).toContain("em dezembro.");
+    expect(body).not.toContain("outubro");
   });
   it("dezembro → janeiro na virada", () => {
     const december = itub4({ valuations: [{ ...itub4().valuations[0], as_of: "2026-12-10" }] });

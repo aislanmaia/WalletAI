@@ -4,7 +4,7 @@ import { AnchoredMenu } from "../../../components/AnchoredMenu.jsx";
 import { MenuItem, MenuSection } from "../../../components/MenuSection.jsx";
 import { Btn } from "../../../components/primitives.jsx";
 import { SkelText } from "../../../components/Skeleton.jsx";
-import { CONTROL_H, INVESTMENT_CLASS_COLOR, PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens";
+import { CONTROL_H, INVESTMENT_CLASS_COLOR, PILL_PAD, RADIUS, SIZE, SPACE, T } from "../../../tokens";
 import { MONEY_SIZES, TYPE } from "../../../typography";
 import { AuthorMeta } from "../shared/AuthorMeta.jsx";
 import { ValueOriginTag } from "../shared/ValueOriginTag.jsx";
@@ -130,4 +130,3 @@ export function HeaderSkeleton({ isMobile = false, back = null, onBack = null })
   );
 }
 
-export { TOUCH_TARGET };

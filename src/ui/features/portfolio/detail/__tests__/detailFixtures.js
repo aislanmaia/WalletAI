@@ -24,7 +24,7 @@ export const cdb = (patch = {}) => ({
     month: "2026-11", period_start: "2026-10-31", period_end: "2026-11-30", start_value: money("33983.32"), end_value: money("34180.42"),
     new_money: null, flow_answer: null, gain: money("197.10"), percent: "0.58", reason: null, assumptions: ["NO_NEW_MONEY_DECLARED"],
   },
-  maturity: { on: "2027-01-09", days_left: 25, alert_on: "2026-12-10", alert_sent_on: null },
+  maturity: { on: "2027-01-09", days_left: 25, alert_on: "2026-12-10", alert_sent_on: "2026-12-10" },
   chart: [
     { on: "2026-08-31", value: money("33592.51"), estimated: false }, { on: "2026-09-30", value: money("33787.35"), estimated: false },
     { on: "2026-10-31", value: money("33983.32"), estimated: false }, { on: "2026-11-30", value: money("34180.42"), estimated: false },

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forgetOrganization } from "../../../cards/model/hooks/requestKey.js";
 import { installHttp, ok } from "../../model/__tests__/portfolioHttpDouble.js";
@@ -20,16 +20,30 @@ const routes = () => [
 ];
 
 describe("InvestmentDetailPage (isolamento por organização)", () => {
-  it("trocar de organização descarta o estado local: a folha aberta não reaparece na outra org", async () => {
-    http = installHttp(routes());
-    const view = render(<InvestmentDetailPage organizationId="org-1" positionId="pos-cdb" />);
-    await screen.findByRole("heading", { level: 1 });
+  it("trocar de investimento descarta o estado local: a folha aberta não reaparece no outro", async () => {
+    http = installHttp([...routes(), { method: "GET", match: /^\/investments\/positions\/pos-other$/, reply: () => ok({ ...cdb(), position_id: "pos-other", name: "LCI Outro" }) }]);
+    const view = render(<InvestmentDetailPage organizationId="org-1" positionId="pos-cdb" onNavigate={() => {}} />);
+    await screen.findByRole("heading", { level: 1, name: "CDB XP 110% do CDI" });
     fireEvent.click(screen.getByRole("button", { name: "Conferir valor" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    view.rerender(<InvestmentDetailPage organizationId="org-2" positionId="pos-cdb" />);
-    await screen.findByRole("heading", { level: 1 });
-    await flush();
+    view.rerender(<InvestmentDetailPage organizationId="org-1" positionId="pos-other" onNavigate={() => {}} />);
+    await screen.findByRole("heading", { level: 1, name: "LCI Outro" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(http.calls.some((c) => c.method === "GET" && c.params.organization_id === "org-2")).toBe(true);
+  });
+
+  it("A5: trocar de organização vai para /investments (uma vez) e nunca mostra o 404 da outra org", async () => {
+    http = installHttp(routes());
+    const onNavigate = vi.fn();
+    const view = render(<InvestmentDetailPage organizationId="org-1" positionId="pos-cdb" onNavigate={onNavigate} />);
+    await screen.findByRole("heading", { level: 1 });
+    expect(onNavigate).not.toHaveBeenCalled();
+    http.uninstall();
+    http = installHttp([{ method: "GET", match: /^\/investments\/positions\//, reply: () => ({ status: 404, data: { error: "POSITION_NOT_FOUND", params: {} } }) }]);
+    view.rerender(<InvestmentDetailPage organizationId="org-2" positionId="pos-cdb" onNavigate={onNavigate} />);
+    await flush();
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate).toHaveBeenCalledWith("/investments");
+    expect(screen.queryByText("Não encontramos este investimento.")).toBeNull();
+    expect(http.calls.filter((c) => c.params.organization_id === "org-2")).toHaveLength(0);
   });
 });

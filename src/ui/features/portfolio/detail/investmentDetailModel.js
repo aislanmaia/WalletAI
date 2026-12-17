@@ -94,7 +94,7 @@ export function sinceAppliedView(position, today) {
     : null;
   return {
     known,
-    label: purchase ? `RENDEU ${label}` : `RENDEU ${label}`,
+    label: `RENDEU ${label}`,
     labelMobile: label,
     percentText: known ? (signOf(since.percent) != null ? fmtPercent(since.percent, { signed: true }) : "—") : null,
     gainText: known ? fmtMoney(since.gain) : null,
@@ -148,18 +148,23 @@ export function maturityCardView(position, today) {
   const maturity = position?.maturity;
   if (!maturity || maturity.days_left == null) return null;
   const overdue = maturity.days_left < 0;
-  const sentOn = maturity.alert_sent_on ?? (maturity.alert_on && maturity.alert_on <= today ? maturity.alert_on : null);
+  // “Enviado” só com a data real de envio. `alert_on` é a data PREVISTA: passada e sem envio, o cartão não diz nada do aviso.
+  const sentOn = maturity.alert_sent_on ?? null;
+  const upcoming = !sentOn && maturity.alert_on && maturity.alert_on > today ? maturity.alert_on : null;
   return {
     label: `${overdue ? "VENCEU" : "VENCE"} EM ${fmtDate(maturity.on, today)}`,
     number: daysPhrase(maturity.days_left, today, maturity.on),
-    support: sentOn ? `aviso enviado em ${fmtDate(sentOn, today)}` : maturity.alert_on ? `você recebe o aviso em ${fmtDate(maturity.alert_on, today)}` : null,
+    support: sentOn ? `aviso enviado em ${fmtDate(sentOn, today)}` : upcoming ? `você recebe o aviso em ${fmtDate(upcoming, today)}` : null,
   };
 }
 
-const nextMonthName = (iso) => {
+/** O mês depois da conferência, mas nunca um mês que já passou: conferência velha cai no mês de `today` (a próxima ainda pode vir nele). */
+const nextMonthName = (iso, today) => {
   const m = /^(\d{4})-(\d{2})/.exec(iso ?? "");
   if (!m) return null;
-  return monthName(`${Number(m[2]) === 12 ? Number(m[1]) + 1 : m[1]}-${String(Number(m[2]) === 12 ? 1 : Number(m[2]) + 1).padStart(2, "0")}-01`);
+  const next = `${Number(m[2]) === 12 ? Number(m[1]) + 1 : m[1]}-${String(Number(m[2]) === 12 ? 1 : Number(m[2]) + 1).padStart(2, "0")}`;
+  const current = /^(\d{4}-\d{2})/.exec(today ?? "")?.[1] ?? next;
+  return monthName(`${next < current ? current : next}-01`);
 };
 
 /**
@@ -172,11 +177,11 @@ export function reasonExplain(position, reason, today) {
   if (first) {
     const as_of = earliestValuationDate(position) ?? position?.valued_on;
     const who = position?.conditions?.ticker ?? position?.name;
-    const next = nextMonthName(as_of);
+    const next = nextMonthName(as_of, today);
     return {
       tip: "Primeira conferência: não há mês anterior para comparar",
       boxTitle,
-      boxBody: `Você informou ${who ? `a ${who}` : "o valor"} em ${fmtDate(as_of, today)}. O quanto rendeu no mês precisa de duas conferências: aparece depois da próxima${next ? `, em ${next}` : ""}.`,
+      boxBody: `Você informou o valor${who ? ` de ${who}` : ""} em ${fmtDate(as_of, today)}. O quanto rendeu no mês precisa de duas conferências: aparece depois da próxima${next ? `, em ${next}` : ""}.`,
     };
   }
   const text = reasonText(reason);
@@ -265,4 +270,29 @@ export function sheetCopy(position) {
     quantity: market ? quantityText(position) : null,
     note: short && position?.account_id ? `O total de ${short} continua vindo da conferência do mês.` : null,
   };
+}
+
+/**
+ * Preço unitário de ação/cripto (DI15): preço pequeno não pode ser arredondado em 2 casas (“0,000123” vai como “0.000123”).
+ * Mesmas regras do `readNumber` do cadastro (T3, `create/createModel.js`), COPIADAS aqui porque está fora da parede do T4:
+ * com vírgula e ponto vale o último como decimal; só vírgula = decimal; um ponto só = decimal (“0.005” nunca vira 5); vários pontos = milhar.
+ * Vazio `empty`; ilegível ou ≤ 0 `invalid`.
+ */
+export function readUnitPrice(text) {
+  const raw = String(text ?? "").trim().replace(/\s/g, "");
+  if (raw === "") return { status: "empty", decimal: null };
+  const lastComma = raw.lastIndexOf(",");
+  const lastDot = raw.lastIndexOf(".");
+  let normalized;
+  if (lastComma >= 0 && lastDot >= 0) {
+    const decimalMark = lastComma > lastDot ? "," : ".";
+    const thousandsMark = decimalMark === "," ? "." : ",";
+    normalized = raw.split(thousandsMark).join("").replace(decimalMark, ".");
+  } else if (lastComma >= 0) {
+    normalized = (raw.match(/,/g) ?? []).length > 1 ? raw.split(",").join("") : raw.replace(",", ".");
+  } else {
+    normalized = (raw.match(/\./g) ?? []).length > 1 ? raw.split(".").join("") : raw;
+  }
+  if (!/^\d+(\.\d+)?$/.test(normalized) || Number(normalized) <= 0) return { status: "invalid", decimal: null };
+  return { status: "ok", decimal: normalized };
 }

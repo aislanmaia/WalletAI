@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forgetOrganization } from "../../../cards/model/hooks/requestKey.js";
@@ -89,12 +90,11 @@ describe("estados da página (B6 §5)", () => {
     expect(screen.queryByText(/Não foi possível carregar os números/)).toBeNull();
   });
 
-  it("troca de organização: volta para /investments e nunca mostra dado da anterior", async () => {
+  it("troca de organização (tela isolada): nunca mostra dado da anterior; o redirect A5 é da página", async () => {
     const { onNavigate, rerender } = await open();
     http.uninstall();
     http = installHttp([{ method: "GET", match: /./, reply: () => hold().reply() }]);
     rerender(<InvestmentDetailScreen organizationId="org-2" positionId="pos-cdb" onNavigate={onNavigate} />);
-    expect(onNavigate).toHaveBeenCalledWith("/investments");
     expect(document.querySelector("[data-value]")).toBeNull();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByTestId("investment-detail-loading")).toBeInTheDocument();
@@ -246,7 +246,7 @@ describe("ação (ITUB4, celular): ausência ≠ zero e ⓘ aberto", () => {
     const info = within(document.querySelectorAll("[data-kpi]")[1]).getByRole("button", { name: "Por que sem dados?" });
     fireEvent.click(info);
     const box = document.querySelector("[role='note']");
-    expect(text(box)).toBe("Por que “sem dados”? Você informou a ITUB4 em 30/11. O quanto rendeu no mês precisa de duas conferências: aparece depois da próxima, em dezembro.");
+    expect(text(box)).toBe("Por que “sem dados”? Você informou o valor de ITUB4 em 30/11. O quanto rendeu no mês precisa de duas conferências: aparece depois da próxima, em dezembro.");
     expect(info).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(info);
     expect(document.querySelector("[role='note']")).toBeNull();
@@ -498,5 +498,41 @@ describe("topo e menu do celular (DI-M1, DI-M8: desenhados pelo shell)", () => {
     expect(await screen.findByText("Excluir CDB XP 110% do CDI?")).toBeInTheDocument();
     act(() => { menu[0].onRun(); });
     expect(onNavigate).toHaveBeenCalledWith("/investments/new/complete", { edit: "pos-cdb" });
+  });
+});
+
+describe("review #514", () => {
+  it("403: texto de sem acesso e nenhum “Tentar de novo”", async () => {
+    http = installHttp([{ method: "GET", match: /^\/investments\/positions\//, reply: () => fail(403, { error: "FORBIDDEN", params: {} }) }]);
+    render(<InvestmentDetailScreen organizationId="org-1" positionId="pos-cdb" onNavigate={() => {}} />);
+    expect(await screen.findByText("Você não tem acesso a este investimento.")).toBeInTheDocument();
+    expect(screen.queryByText("Tentar de novo")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+  });
+
+  it("ⓘ no computador: com o mouse em cima, o 2º clique fecha a dica", async () => {
+    const user = userEvent.setup();
+    await open({ position: itub4() });
+    const info = within(document.querySelectorAll("[data-kpi]")[1]).getByRole("button", { name: "Por que sem dados?" });
+    await user.click(info);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    await user.click(info);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it.each([["0,000123", "0.000123"], ["1.234,56", "1234.56"], ["0.005", "0.005"], ["36,00", "36.00"]])("preço unitário %s segue para a API como %s (sem arredondar em 2 casas)", async (typed, wire) => {
+    const save = { method: "POST", match: /^\/investments\/positions\/pos-itub4\/valuations$/, reply: () => ({ status: 201, data: { valuation_id: "val-1", position: itub4(), last_month: null, undo: null } }) };
+    const preview = { method: "POST", match: /^\/investments\/positions\/preview$/, reply: () => ok({ value: money("3600.00") }) };
+    http = installHttp([...routes({ position: itub4() }), preview, save]);
+    render(<InvestmentDetailScreen organizationId="org-1" positionId="pos-itub4" onNavigate={() => {}} />);
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Conferir valor" }));
+    const dialog = await screen.findByRole("dialog", { name: "Preço de hoje" });
+    const field = screen.getByRole("textbox", { name: "Preço de hoje" });
+    fireEvent.change(field, { target: { value: typed } });
+    fireEvent.blur(field);
+    expect(field).toHaveValue(typed);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(http.calls.find((c) => /valuations$/.test(c.path))?.data).toEqual({ unit_price: wire, as_of: "2026-12-15" }));
   });
 });
