@@ -33,7 +33,12 @@ const labelStyle = { ...G, fontSize: 12, fontWeight: 600, color: T.inkMid, margi
  * da instituição; `onDeclare({accountId, amount})` abre “O que tem aqui?” (R-TR5).
  */
 export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, error, initialFromId = null, initialToId = null, isMobile = false, shortNameOf = null, onDeclare = null }) {
-  const [fromId, setFromId] = useState(initialFromId || accounts[0]?.account_id || "");
+  // F36-4: com só o destino escolhido, a origem é outra conta (de preferência de dinheiro), nunca a mesma.
+  const originFor = (destinationId) => {
+    const others = accounts.filter((a) => a.account_id !== destinationId);
+    return (others.find((a) => !isPortfolioAccountType(a.type)) ?? others[0])?.account_id;
+  };
+  const [fromId, setFromId] = useState(initialFromId || (initialToId ? originFor(initialToId) : null) || accounts[0]?.account_id || "");
   const [toId, setToId] = useState(initialToId || (initialFromId ? accounts.find((a) => a.account_id !== initialFromId)?.account_id : null) || accounts[1]?.account_id || accounts[0]?.account_id || "");
   const [done, setDone] = useState(null);
   const [amount, setAmount] = useState("");

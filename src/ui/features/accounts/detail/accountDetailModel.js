@@ -232,3 +232,9 @@ export function cumulativeView(cumulative, today = null) {
     reason: cumulative?.reason ?? null,
   };
 }
+
+/** F36-2: “Dizer onde apliquei” abre `/investments/idle/{id}?amount={decimal}` (o T3 lê `amount`); sem valor, sem parâmetro. */
+export function idlePositionTarget(accountId, amount) {
+  const decimal = amount?.amount ?? null;
+  return { to: `/investments/idle/${encodeURIComponent(accountId)}`, search: decimal ? { amount: decimal } : undefined };
+}

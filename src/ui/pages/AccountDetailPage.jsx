@@ -2,6 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
 import { InfoTip, PageEnter } from "../components/primitives.jsx";
+import { UndoToast } from "../features/transactions/UndoToast.jsx";
+import { useDeleteTransactions } from "../features/cards/model/hooks/useDeleteTransactions.js";
+import { useUndoNotice } from "../features/cards/model/hooks/useUndoNotice.js";
+import { deleteNoticeText } from "../features/cards/model/undo.js";
 import { SegmentedControl } from "../components/SegmentedControl.jsx";
 import { fetchAllTransactionsPages, mapApiTransactionToUi } from "../data/transactionsAdapter.js";
 import { getAccountBalance } from "../../api/balances";
@@ -18,7 +22,7 @@ import { AccountMonthTransactions } from "../features/accounts/detail/AccountMon
 import { BackCrumb, DetailActions, DetailHeaderSkeleton, DetailTitle } from "../features/accounts/detail/AccountDetailHeader.jsx";
 import { InstitutionChecksTable, CumulativeLine } from "../features/accounts/detail/InstitutionChecksTable.jsx";
 import { InstitutionHoldingsList } from "../features/accounts/detail/InstitutionHoldingsList.jsx";
-import { backTarget, cashChartView, detailVariant, institutionChartView, monthRange } from "../features/accounts/detail/accountDetailModel.js";
+import { backTarget, cashChartView, idlePositionTarget, detailVariant, institutionChartView, monthRange } from "../features/accounts/detail/accountDetailModel.js";
 import { cashChange, cashMeta, institutionMeta } from "../features/accounts/overview/accountsOverviewModel.js";
 import { estimatedTip } from "../features/accounts/overview/AccountCard.jsx";
 import { canReconcile } from "../features/clientView/viewedAccount.js";
@@ -54,7 +58,13 @@ function NotFound({ onBack }) {
  * venha de Minhas Contas ou de Investimentos; o “‹ voltar” segue a origem, `?from=investments`). A variante sai do tipo da conta
  * em E21. Editar, Ajustar saldo, Importar extrato, Continuar conciliação e Desativar moram no ⋯ (Q-B4-1).
  */
-export function AccountDetailPage({ isMobile = false, organizationId, accountId }) {
+export function AccountDetailPage({
+  isMobile = false,
+  organizationId,
+  accountId,
+  /** “+ Nova transação” com a conta já escolhida: o abridor do modal oficial (App). Sem ele, abre Transações filtradas na conta. */
+  onNewTransaction = null,
+}) {
   const router = useRouter({ warn: false });
   const hasChrome = useHasMobileChrome();
   const clientView = useClientView();
@@ -119,6 +129,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
   const countCoveredEntries = React.useCallback((target) => entriesCoveredBy(coverageEntries, target), [coverageEntries]);
   const loadBalanceAt = React.useCallback((id, ymd) => getAccountBalance(id, organizationId, ymd).then((row) => row?.balance), [organizationId]);
 
+  const newTransaction = () => { if (onNewTransaction) onNewTransaction(accountId); else toTransactions(); };
   const toTransactions = (extra = {}) => router?.navigate?.({ to: "/transactions", search: { [FC.TX_ACCOUNT]: accountId, ...extra } });
   const seeAllInMonth = () => {
     const range = month ? monthRange(month) : null;
@@ -133,6 +144,16 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
   const inform = () => router?.navigate?.({ to: "/investments/new/quick", search: { account: accountId } });
   const importStatement = () => router?.navigate?.({ to: statementReconciliationPath(accountId) });
   const continueReconciliation = () => router?.navigate?.({ to: statementReconciliationPath(accountId, draftId) });
+
+  // F36-3: excluir lançamento no arrastar = a lixeira de Cartões (BE-13) com o aviso “Desfazer”; relê o mês, o saldo e o gráfico.
+  const notices = useUndoNotice();
+  const trash = useDeleteTransactions({ organizationId, notices, reload: [entries.reload, overviewRes.reload, balances.reload, data.reload] });
+  async function removeEntry(entry) {
+    try {
+      const { trashIds } = await trash.deleteTransactions({ ids: [entry.id] });
+      notices.notify({ id: `deleted:${trashIds.join(",")}`, text: deleteNoticeText({ count: 1 }), undo: trashIds.length ? { run: () => trash.restore({ trashIds }) } : null });
+    } catch { /* o hook já guarda a mensagem do erro; a tela não muda */ }
+  }
 
   const menu = [
     { key: "edit", label: "Editar", onRun: () => setModal("edit") },
@@ -163,6 +184,13 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
     } catch { return null; }
   }
 
+  // F36-1: “Responder” do acumulado abre a conferência mais nova que está sem resposta; sem nenhuma, o link some.
+  const missingAnswerCheck = (detail?.checks ?? [])
+    .filter((c) => c.check_id && !c.superseded && c.reason?.code === "FLOW_ANSWER_MISSING")
+    .sort((a, b) => (a.checked_on < b.checked_on ? 1 : -1))[0] ?? null;
+  const answerCumulative = detail?.cumulative?.reason?.code === "FLOW_ANSWER_MISSING" && missingAnswerCheck
+    ? () => { setAnswerCheckId(missingAnswerCheck.check_id); setModal("answer"); }
+    : null;
   // ------------------------------------------------------------ cabeçalho
   let header;
   if (!known) {
@@ -194,7 +222,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
             ? <ChangeBadge amount={last.gain} verb="rendeu" period={`em ${lastMonth}`} />
             : <ChangeBadge amount={null} reason={last?.reason ?? null} month={last?.month ?? null} />}
         </div>
-        {isMobile ? null : <CumulativeLine cumulative={detail?.cumulative ?? null} today={today} onAnswer={detail?.cumulative?.reason?.code === "FLOW_ANSWER_MISSING" ? () => setModal("answer") : null} />}
+        {isMobile ? null : <CumulativeLine cumulative={detail?.cumulative ?? null} today={today} onAnswer={answerCumulative} />}
         <div style={{ ...TYPE.note, color: T.inkGhost }}>{institutionMeta(institution, today)}</div>
       </div>
     );
@@ -213,7 +241,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
       menu={menu}
       canTransfer={accounts.length >= 2}
       onTransfer={() => setModal("transfer")}
-      onNewTransaction={() => toTransactions()}
+      onNewTransaction={newTransaction}
       onInform={inform}
       onCheck={() => setModal("check")}
     />
@@ -222,10 +250,10 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
   const answerCheck = (detail?.checks ?? []).find((c) => c.check_id === answerCheckId) ?? null;
   const swipeEntry = (entry) => [
     { label: "Editar", tone: "light", onRun: () => openEntry(entry) },
-    { label: "Excluir", tone: "dangerLight", onRun: () => openEntry(entry) },
+    { label: "Excluir", tone: "dangerLight", onRun: () => removeEntry(entry) },
   ];
   const swipePosition = (row) => [
-    { label: "Conferir valor", tone: "light", onRun: () => openPosition(row) },
+    { label: "Conferir valor", tone: "light", onRun: () => setModal("check") },
     { label: "Editar", onRun: () => openPosition(row) },
   ];
 
@@ -257,7 +285,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
               variant === "cash" ? (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[8] }}>
                   {accounts.length >= 2 ? <MobileButton onClick={() => setModal("transfer")}>⇄ Transferir</MobileButton> : null}
-                  <MobileButton dark onClick={() => toTransactions()}>+ Nova transação</MobileButton>
+                  <MobileButton dark onClick={newTransaction}>+ Nova transação</MobileButton>
                 </div>
               ) : <MobileButton dark full onClick={() => setModal("check")}>Conferir valor</MobileButton>
             ) : null}
@@ -352,7 +380,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
           initialFromId={accountId}
           isMobile={isMobile}
           shortNameOf={(id) => overview?.investment_accounts?.find((i) => i.account_id === id)?.short_name ?? null}
-          onDeclare={({ accountId: target, amount }) => router?.navigate?.({ to: `/investments/idle/${encodeURIComponent(target)}`, search: amount ? { prefillAmount: amount.amount } : undefined })}
+          onDeclare={({ accountId: target, amount }) => router?.navigate?.(idlePositionTarget(target, amount))}
         />
       ) : null}
       {modal === "check" ? <CheckValueDialog organizationId={organizationId} accountId={accountId} isMobile={isMobile} onClose={() => setModal(null)} router={router} /> : null}
@@ -370,6 +398,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
           router={router}
         />
       ) : null}
+      <UndoToast toast={notices.notice ? { id: notices.notice.id, label: notices.notice.text } : null} onUndo={notices.notice?.undo ? () => notices.undo() : undefined} ttlMs={null} variant="cards" isMobile={isMobile} />
     </PageEnter>
   );
 }

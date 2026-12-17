@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
 import { Btn, PageEnter, PageTitle } from "../components/primitives.jsx";
@@ -11,6 +11,7 @@ import { AccountFormModal } from "../features/accounts/AccountFormModal.jsx";
 import { accountsFreshnessLabel } from "../features/accounts/accountsFreshness.js";
 import { TransferModal } from "../features/accounts/TransferModal.jsx";
 import { useAccountsData, useAccountsOverview } from "../features/accounts/useAccountsData.js";
+import { idlePositionTarget } from "../features/accounts/detail/accountDetailModel.js";
 import { AccountSummaryCards, AccountSummarySkeleton } from "../features/accounts/overview/AccountSummaryCards.jsx";
 import { AccountCardGrid, AccountGridSkeleton, SectionLabel, WithoutInstitution } from "../features/accounts/overview/AccountCardGrid.jsx";
 import { availableLabel, cashAccountsView } from "../features/accounts/overview/accountsOverviewModel.js";
@@ -53,7 +54,11 @@ export function AccountsPage({
   const [lente, setLente] = useState(null);
   const overviewRes = useAccountsOverview({ organizationId, lente, enabled, refreshKey: transactionsRefreshToken });
   const data = useAccountsData({ organizationId, enabled, refreshKey: transactionsRefreshToken });
-  const overview = overviewRes.data;
+  // F36-7: trocar o “ver em” muda a chave da leitura (o hook devolve `loading` sem dado). Enquanto a nova chega, o último E21 da
+  // MESMA organização continua na tela (sem esqueleto, sem desmontar o seletor); a “atualizando…” do rótulo de frescor cobre o intervalo.
+  const lastOverview = useRef({ organizationId: null, data: null });
+  if (overviewRes.status === "ready" && overviewRes.data) lastOverview.current = { organizationId, data: overviewRes.data };
+  const overview = overviewRes.data ?? (lastOverview.current.organizationId === organizationId ? lastOverview.current.data : null);
 
   const [showNova, setShowNova] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -133,9 +138,9 @@ export function AccountsPage({
     }
   }
 
-  const loading = enabled && (overviewRes.status === "loading" || overviewRes.status === "idle");
+  const loading = enabled && !overview && (overviewRes.status === "loading" || overviewRes.status === "idle");
   const failed = enabled && overviewRes.status === "error";
-  const ready = enabled && overviewRes.status === "ready" && overview;
+  const ready = enabled && overviewRes.status !== "error" && overview;
   const empty = !enabled || (ready && accountCount === 0 && !overview.invested?.without_institution);
   const freshness = accountsFreshnessLabel(
     { isLoading: overviewRes.status === "loading" || overviewRes.isRefreshing, hasLoaded: overviewRes.status === "ready", refreshFailed: Boolean(overviewRes.refreshError) },
@@ -229,7 +234,7 @@ export function AccountsPage({
           initialToId={transferEnds.to}
           isMobile={isMobile}
           shortNameOf={shortNameOf}
-          onDeclare={({ accountId, amount }) => router?.navigate?.({ to: `/investments/idle/${encodeURIComponent(accountId)}`, search: amount ? { prefillAmount: amount.amount } : undefined })}
+          onDeclare={({ accountId, amount }) => router?.navigate?.(idlePositionTarget(accountId, amount))}
         />
       ) : null}
 

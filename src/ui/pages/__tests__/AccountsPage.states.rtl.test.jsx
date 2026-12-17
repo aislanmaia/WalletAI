@@ -96,6 +96,23 @@ describe("B3 · conteúdo (E21 do contrato)", () => {
     expect(Object.keys(window.localStorage)).toHaveLength(0);
   });
 
+  it("F36-7: trocar o 'ver em' mantém a tela e o foco no seletor enquanto lê (sem esqueleto)", async () => {
+    const multi = (c) => buildOverview({ cash: [{ id: "c1", name: "Conta BRL", balance: "1000.00" }, { id: "c2", name: "Conta EUR", balance: "100.00", currency: "EUR" }], rates: [{ base: "EUR", quote: "BRL", rate: "5.9419", quoted_on: "2026-09-09" }] });
+    let release;
+    overviewReply = (c) => (c.params.target_currency === "EUR" ? new Promise((resolve) => { release = () => resolve(ok(multi(c))); }) : ok(multi(c)));
+    const { container } = render_();
+    const select = await screen.findByLabelText("Ver o total em");
+    select.focus();
+    await userEvent.selectOptions(select, "EUR");
+    await waitFor(() => expect(http.calls.some((c) => c.params.target_currency === "EUR")).toBe(true));
+    expect(container.querySelectorAll(".fincla-skel").length).toBe(0);
+    expect(screen.getByLabelText("Ver o total em")).toBe(select);
+    expect(document.activeElement).toBe(select);
+    expect(screen.getByLabelText("Saldo disponível")).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.getByLabelText("Ver o total em")).toBe(select));
+  });
+
   it("tocar numa instituição abre o detalhe dela", async () => {
     render_();
     await userEvent.click(await screen.findByRole("button", { name: /^XP Investimentos, / }));

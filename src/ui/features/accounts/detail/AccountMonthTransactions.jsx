@@ -56,6 +56,8 @@ export function AccountMonthTransactions({ resource, month, accountId, accountNa
   const rows = data ? monthEntries({ transactions: data.transactions, transfers: data.transfers, accountId, accountNames, month, currency }) : [];
   const count = data?.summary?.entries_count ?? rows.length;
   const flow = data ? monthFlowText(data.summary) : null;
+  // F36-6: a lista traz até 100 lançamentos; se o servidor contou mais, a tela diz quantos mostra e leva ao resto em Transações.
+  const hidden = data && Number.isFinite(Number(data.summary?.entries_count)) && Number(data.summary.entries_count) > rows.length;
   const link = (
     <button type="button" onClick={onSeeAll} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>Ver em Transações ›</button>
   );
@@ -88,6 +90,7 @@ export function AccountMonthTransactions({ resource, month, accountId, accountNa
             const actions = isMobile && entry.kind === "transaction" && swipeActionsFor ? swipeActionsFor(entry) : null;
             return actions ? <SwipeRow key={`${entry.kind}:${entry.id}`} swipe={swipe} rowId={`${entry.kind}:${entry.id}`} actions={actions}>{row}</SwipeRow> : <React.Fragment key={`${entry.kind}:${entry.id}`}>{row}</React.Fragment>;
           })}
+          {hidden ? <div data-state="entries-truncated" style={{ ...TYPE.note, color: T.inkMid, padding: `${SPACE[10]}px ${SPACE[16]}px`, borderTop: `1px solid ${T.grayLight}` }}>{`Mostrando ${rows.length} de ${count} lançamentos. Veja todos em Transações.`}</div> : null}
           {isMobile ? <div style={{ padding: `${SPACE[10]}px ${SPACE[14]}px`, borderTop: `1px solid ${T.grayLight}` }}>{link}</div> : null}
         </div>
       )}

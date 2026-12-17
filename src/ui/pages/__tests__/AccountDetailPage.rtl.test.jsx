@@ -42,7 +42,9 @@ const routes = () => [
   { match: /\/accounts\/[^/]+\/month-end-balances/, reply: (c) => replies.monthEnd(c) },
   { match: /\/accounts\/[^/]+\/month-summary/, reply: () => replies.monthSummary() },
   { match: /^\/investments\/institutions\//, reply: (c) => replies.institution(c) },
-  { match: /^\/transactions/, reply: () => ok({ data: [], pagination: { has_next: false, total: 0 } }) },
+  { method: "DELETE", match: /^\/transactions\/\d+/, reply: (c) => replies.deleteTx(c) },
+  { method: "POST", match: /^\/transactions\/trash\/[^/]+\/restore/, reply: (c) => replies.restoreTx(c) },
+  { match: /^\/transactions/, reply: () => replies.transactions() },
   { match: /^\/transfers/, reply: () => ok([]) },
   { match: /^\/accounts$/, reply: () => ok(ACCOUNTS) },
   { match: /^\/balances/, reply: () => ok({ as_of: "2026-12-15T09:00:00", total: { amount: "0", currency: "BRL" }, consolidation: { target_currency: "BRL", rates: [], unavailable: null }, accounts: ACCOUNTS.map((a) => ({ account_id: a.id, name: a.name, type: a.type, include_in_total: a.include_in_total, balance: { amount: "100.00", currency: "BRL" }, initial_balance: a.initial_balance })) }) },
@@ -58,12 +60,15 @@ beforeEach(() => {
     monthEnd: () => ok(monthEndFixture),
     monthSummary: () => ok(monthSummaryFixture),
     institution: () => ok(institutionFixture),
+    transactions: () => ok({ data: [], pagination: { has_next: false, total: 0 } }),
+    deleteTx: () => ok({ trash_id: "trash-1", transaction_ids: [501] }),
+    restoreTx: () => ok({ trash_id: "trash-1", transaction_ids: [501] }),
   };
   http = installHttp(routes());
 });
 afterEach(() => { cleanup(); http.uninstall(); navigate.mockReset(); });
 
-const page = (accountId) => <AccountDetailPage organizationId={ORG} accountId={accountId} />;
+const page = (accountId, props = {}) => <AccountDetailPage organizationId={ORG} accountId={accountId} {...props} />;
 
 describe("B4 · conta de dinheiro", () => {
   it("mostra nome, tipo, saldo, variação, meta, gráfico e o resumo do mês", async () => {
@@ -234,5 +239,89 @@ describe("B4 · página", () => {
     render(page(XP));
     await userEvent.click(await screen.findByRole("button", { name: "Meus Investimentos" }));
     expect(navigate).toHaveBeenLastCalledWith({ to: "/investments" });
+  });
+});
+
+// ---------------------------------------------------------------- F36 (revisão do #512)
+const RAW_TX = { id: 501, description: "Mercado", type: "expense", value: "50.00", value_currency: "BRL", status: "paid", date: "2026-12-07", payment_method: "pix" };
+const institutionWith = (patch) => {
+  const copy = JSON.parse(JSON.stringify(institutionFixture));
+  patch(copy);
+  return copy;
+};
+const missingAnswer = { code: "FLOW_ANSWER_MISSING", params: { month: "2026-11" } };
+
+describe("F36-1 · 'Responder' do acumulado", () => {
+  it("abre a resposta da conferência que está sem resposta (nunca com conferência nula)", async () => {
+    replies.institution = () => ok(institutionWith((d) => {
+      d.cumulative.gain = null; d.cumulative.percent = null; d.cumulative.reason = missingAnswer;
+      const nov = d.checks.find((c) => c.check_id === "<id:3>");
+      Object.assign(nov, { flow_answer: null, flow_amount: null, gain: null, percent: null, reason: missingAnswer });
+    }));
+    const { container } = render(page(XP));
+    await waitFor(() => expect(container.querySelector("[data-cumulative='missing']")).not.toBeNull());
+    await userEvent.click(within(container.querySelector("[data-cumulative='missing']")).getByRole("button", { name: "Responder" }));
+    expect(await screen.findByText(/Responder novembro/)).toBeInTheDocument();
+  });
+
+  it("sem nenhuma conferência para responder, o link some", async () => {
+    replies.institution = () => ok(institutionWith((d) => { d.cumulative.gain = null; d.cumulative.percent = null; d.cumulative.reason = missingAnswer; }));
+    const { container } = render(page(XP));
+    await waitFor(() => expect(container.querySelector("[data-cumulative='missing']")).not.toBeNull());
+    expect(within(container.querySelector("[data-cumulative='missing']")).queryByRole("button", { name: "Responder" })).toBeNull();
+  });
+});
+
+describe("F36-3 · arrastar no celular", () => {
+  it("'Conferir valor' numa posição abre o CheckValueDialog (não a página da posição)", async () => {
+    const { container } = render(page(XP, { isMobile: true }));
+    await screen.findByText("CDB XP 110% do CDI");
+    const swipeBtn = [...container.querySelectorAll("[data-testid='swipe-row'] button")].find((b) => b.textContent === "Conferir valor");
+    await userEvent.click(swipeBtn);
+    expect(navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: expect.stringMatching(/^\/investments\/%3Cid/) }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("'Excluir' do lançamento apaga para a lixeira e o aviso tem 'Desfazer' que restaura", async () => {
+    replies.transactions = () => ok({ data: [RAW_TX], pagination: { has_next: false, total: 1 } });
+    const { container } = render(page(CASH, { isMobile: true }));
+    await screen.findByText("Mercado");
+    const del = [...container.querySelectorAll("[data-testid='swipe-row'] button")].find((b) => b.textContent === "Excluir");
+    await userEvent.click(del);
+    await waitFor(() => expect(http.calls.some((c) => c.method === "DELETE" && /\/transactions\/501/.test(c.path))).toBe(true));
+    expect(navigate).not.toHaveBeenCalled();
+    expect(await screen.findByText("Lançamento excluído")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && /trash\/trash-1\/restore/.test(c.path))).toBe(true));
+  });
+});
+
+describe("F36-5 · '+ Nova transação' com a conta escolhida", () => {
+  it("usa o abridor do app quando ele existe, com a conta; sem ele, navega para Transações", async () => {
+    const open = vi.fn();
+    const first = render(page(CASH, { onNewTransaction: open }));
+    await userEvent.click(await screen.findByRole("button", { name: "+ Nova transação" }));
+    expect(open).toHaveBeenCalledWith(CASH);
+    expect(navigate).not.toHaveBeenCalled();
+    first.unmount();
+    render(page(CASH));
+    await userEvent.click(await screen.findByRole("button", { name: "+ Nova transação" }));
+    expect(navigate).toHaveBeenCalledWith({ to: "/transactions", search: { fc_account: CASH } });
+  });
+});
+
+describe("F36-6 · mês com mais lançamentos do que a lista traz", () => {
+  it("avisa 'Mostrando N de M' e leva a Transações", async () => {
+    replies.monthSummary = () => ok({ ...monthSummaryFixture, entries_count: 140 });
+    replies.transactions = () => ok({ data: [RAW_TX], pagination: { has_next: true, total: 140 } });
+    render(page(CASH));
+    expect(await screen.findByText(/Mostrando 1 de 140 lançamentos/)).toBeInTheDocument();
+  });
+  it("lista completa: sem o aviso", async () => {
+    replies.monthSummary = () => ok({ ...monthSummaryFixture, entries_count: 1 });
+    replies.transactions = () => ok({ data: [RAW_TX], pagination: { has_next: false, total: 1 } });
+    render(page(CASH));
+    await screen.findByText("Mercado");
+    expect(screen.queryByText(/Mostrando/)).toBeNull();
   });
 });
