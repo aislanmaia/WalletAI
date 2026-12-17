@@ -35,8 +35,10 @@ export function mobileTopConfig(pathname) {
     // o detalhe do investimento tem o nome como título grande que sobe para a barra (DI-M1). A tela troca o rótulo do
     // voltar pela instituição quando souber (`useMobileTop`).
     const home = "/investments";
-    if (id === "check") return { kind: "inner", title: "Conferir valores", back: { label: "", to: home }, action: { label: "Cancelar", to: home } };
-    if (id === "new" || id === "idle") return { kind: "inner", title: "", back: { label: "", to: home }, action: { label: "Cancelar", to: home } };
+    // O roteador não diferencia maiúsculas nos caminhos fixos (como `investmentRouteParams`).
+    const key = id.toLowerCase();
+    if (key === "check") return { kind: "inner", title: "Conferir valores", back: { label: "", to: home }, action: { label: "Cancelar", to: home } };
+    if (key === "new" || key === "idle") return { kind: "inner", title: "", back: { label: "", to: home }, action: { label: "Cancelar", to: home } };
     return { kind: "inner", title: "", back: { label: "Investimentos", to: home }, largeTitle: true };
   }
   // Detalhe da conta (DC-M1): uma rota só para a conta corrente e a instituição; a tela diz de onde veio (`useMobileTop`).

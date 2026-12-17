@@ -71,7 +71,12 @@ export function debtRouteParams(pathname) {
     const lowerMode = mode?.toLowerCase();
     return rest.length === 0 && DEBT_CREATE_MODES.includes(lowerMode) ? { debtId: null, mode: lowerMode } : none;
   }
-  return mode === undefined ? { debtId: decodeURIComponent(id), mode: null } : none;
+  return mode === undefined ? { debtId: safeDecode(id), mode: null } : none;
+}
+
+/** O pathname do roteador já chega decodificado: um "%" literal quebraria o decode; nesse caso vale o segmento cru. */
+function safeDecode(segment) {
+  try { return decodeURIComponent(segment); } catch { return segment; }
 }
 
 /** Modos do cadastro de investimento (`/investments/new/$mode`). */
@@ -96,13 +101,13 @@ export function investmentRouteParams(pathname) {
     return rest.length === 0 && INVESTMENT_CREATE_MODES.includes(mode) ? { ...none, mode } : none;
   }
   if (key === "check") return second === undefined ? { ...none, check: true } : none;
-  if (key === "idle") return second !== undefined && rest.length === 0 ? { ...none, accountId: decodeURIComponent(second) } : none;
-  return second === undefined ? { ...none, positionId: decodeURIComponent(first) } : none;
+  if (key === "idle") return second !== undefined && rest.length === 0 ? { ...none, accountId: safeDecode(second) } : none;
+  return second === undefined ? { ...none, positionId: safeDecode(first) } : none;
 }
 
 /** `/accounts/{id}` (detalhe da conta, uma rota só para corrente e instituição) → `{ accountId }`; `/accounts/{id}/reconcile…` e o resto → nulo. */
 export function accountRouteParams(pathname) {
   const [seg, id, extra] = String(pathname ?? "").split("/").filter(Boolean);
   if (seg?.toLowerCase() !== "accounts" || !id || extra !== undefined) return { accountId: null };
-  return { accountId: decodeURIComponent(id) };
+  return { accountId: safeDecode(id) };
 }

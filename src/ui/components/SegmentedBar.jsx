@@ -43,6 +43,9 @@ const buttonFeedback = {
   onBlur: (e) => { e.currentTarget.style.outline = ""; e.currentTarget.style.outlineOffset = ""; },
 };
 
+/** O fundo de hover só vale onde há hover de verdade: nunca no celular e não em aparelho de toque (`(hover: hover)`). Sem `matchMedia` (jsdom), vale. */
+const canHover = (mobile) => !mobile && (typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(hover: hover)").matches);
+
 function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
   const [hover, setHover] = React.useState(false);
   const Item = onPartPress ? "button" : "span";
@@ -93,7 +96,7 @@ function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
       onClick={() => onPartPress(part.key)}
       aria-label={accessibleName(part, currency)}
       {...buttonFeedback}
-      onMouseEnter={() => setHover(true)}
+      onMouseEnter={() => setHover(canHover(mobile))}
       onMouseLeave={() => setHover(false)}
       style={{
         ...baseStyle,
@@ -102,6 +105,8 @@ function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
         alignItems: "center",
         gap: SPACE[6],
         padding: `${SPACE[2]}px ${SPACE[6]}px`,
+        // O padding dá corpo ao fundo do hover; a margem negativa devolve o quadradinho à borda esquerda da barra.
+        marginLeft: -SPACE[6],
         borderRadius: RADIUS.option,
         background: hover ? T.surfaceHov : "transparent",
         cursor: "pointer",

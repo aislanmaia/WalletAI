@@ -119,4 +119,10 @@ describe("appSegments: Carteira de Investimentos (SPEC-telas A7)", () => {
     expect(accountRouteParams("/accounts/acc1/reconcile")).toEqual({ accountId: null });
     expect(accountRouteParams("/investments/acc1")).toEqual({ accountId: null });
   });
+
+  it("um % literal no id não lança URIError (o pathname já chega decodificado): cai no segmento cru", () => {
+    expect(accountRouteParams("/accounts/100%")).toEqual({ accountId: "100%" });
+    expect(investmentRouteParams("/investments/abc%")).toMatchObject({ positionId: "abc%" });
+    expect(investmentRouteParams("/investments/idle/abc%")).toMatchObject({ accountId: "abc%" });
+  });
 });

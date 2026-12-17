@@ -88,3 +88,12 @@ describe("mobileTopConfig: Carteira de Investimentos (SPEC-telas A7)", () => {
     expect(mobileTopConfig("/accounts/acc1/reconcile/imp1/undo")).toMatchObject({ kind: "inner", title: "Desfazer importação" });
   });
 });
+
+describe("mobileTopConfig: maiúsculas nas rotas da Carteira (o roteador não diferencia)", () => {
+  it("/investments/Check, /New e /IDLE têm o mesmo topo das minúsculas", () => {
+    expect(mobileTopConfig("/investments/Check")).toEqual(mobileTopConfig("/investments/check"));
+    expect(mobileTopConfig("/investments/NEW/quick")).toEqual(mobileTopConfig("/investments/new/quick"));
+    expect(mobileTopConfig("/investments/Idle/a1")).toEqual(mobileTopConfig("/investments/idle/a1"));
+    expect(mobileTopConfig("/investments/Check").title).toBe("Conferir valores");
+  });
+});

@@ -275,3 +275,39 @@ describe("SegmentedBar: legenda logo abaixo, parte ausente, uma parte só, sem l
     }
   });
 });
+
+describe("SegmentedBar: toque e alinhamento do item clicável", () => {
+  const realMatchMedia = window.matchMedia;
+  const setHover = (matches) => { window.matchMedia = (q) => ({ matches: q === "(hover: hover)" ? matches : false, media: q, addEventListener() {}, removeEventListener() {} }); };
+  afterEach(() => { window.matchMedia = realMatchMedia; });
+
+  it("aparelho sem hover (toque): o fundo de hover não pinta", () => {
+    setHover(false);
+    render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    const item = screen.getAllByRole("button", { name: /Loja/ })[1];
+    fireEvent.mouseEnter(item);
+    expect(item.style.background).toBe("transparent");
+  });
+
+  it("aparelho com hover: pinta T.surfaceHov", () => {
+    setHover(true);
+    render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    const item = screen.getAllByRole("button", { name: /Loja/ })[1];
+    fireEvent.mouseEnter(item);
+    expect(item.style.backgroundColor).toBe("rgb(249, 250, 251)");
+  });
+
+  it("celular (isMobile) nunca pinta o hover", () => {
+    setHover(true);
+    render(<SegmentedBar parts={CARDS} currency="BRL" isMobile onPartPress={() => {}} />);
+    const item = screen.getAllByRole("button")[0];
+    fireEvent.mouseEnter(item);
+    expect(item.style.background).toBe("transparent");
+  });
+
+  it("o padding do item clicável é compensado: o quadradinho continua alinhado à borda esquerda da barra", () => {
+    render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    const item = screen.getAllByRole("listitem")[0].querySelector("button");
+    expect(parseFloat(item.style.marginLeft)).toBe(-parseFloat(item.style.paddingLeft));
+  });
+});
