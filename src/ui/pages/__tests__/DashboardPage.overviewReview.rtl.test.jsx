@@ -62,7 +62,7 @@ describe("achado 2: pagar a fatura que vence hoje não apaga a fatura vencida ma
     return { ...a, id, invoice: { ...a.invoice, ...inv } };
   };
   function respond() {
-    const paid = api.calls.markPaid.length > 0;
+    const paid = api.calls.markPaid.length - api.calls.unmarkPaid.length > 0;
     return overviewResponse({
       assessment: paid
         ? {}
@@ -88,6 +88,19 @@ describe("achado 2: pagar a fatura que vence hoje não apaga a fatura vencida ma
     fireEvent.click(screen.getByTestId("alerts-card"));
     const drawer = await screen.findByTestId("alerts-drawer");
     expect(within(drawer).getAllByTestId("alerts-row").filter((r) => r.textContent.includes("Fatura do Principal"))).toHaveLength(1);
+  });
+
+  it("pagar pelo topo tem 'Desfazer' visível mesmo com o card mostrando a vencida; desfazer chama a API e a fatura volta", async () => {
+    serve({ respond });
+    await renderDash();
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    const undo = await screen.findByRole("button", { name: "Desfazer" });
+    expect(screen.getByText(/marcada como paga/)).toBeTruthy();
+    fireEvent.click(undo);
+    await waitFor(() => expect(api.calls.unmarkPaid).toEqual([{ cardId: "7", year: "2026", month: "12" }]));
+    // A fatura de hoje volta a pagar: a frase "vence hoje" reaparece e o aviso some.
+    await waitFor(() => expect(screen.getByTestId("overview-statement-action")).toHaveTextContent("Marcar como paga"));
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
   });
 });
 

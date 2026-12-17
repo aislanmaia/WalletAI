@@ -40,14 +40,25 @@ export function useInvoicePaidLayer({ organizationId, today, dataKey }) {
     });
   }, [dataKey]);
 
-  /** `reportError: false` = quem chamou mostra a falha no seu lugar (o topo); o card não repete. */
-  const markPaid = useCallback(async (entry, { reportError = true } = {}) => {
+  // Aviso "marcada como paga · Desfazer" (só de quem pede `announce`: a frase do topo). Vive por escopo, como a camada.
+  const [noticeState, setNoticeState] = useState(null);
+  const notice = noticeState && noticeState.scope === scope ? noticeState : null;
+  const noticeSeq = useRef(0);
+  const dismissNotice = useCallback(() => setNoticeState(null), []);
+
+  /** `reportError: false` = quem chamou mostra a falha no seu lugar (o topo); o card não repete.
+   *  `announce: true` = deixa o aviso com "Desfazer", que vale mesmo se o card mostra OUTRA fatura do cartão. */
+  const markPaid = useCallback(async (entry, { reportError = true, announce = false } = {}) => {
     const forScope = scope;
     setAct(forScope, { reset: true, busyId: entry.cardId });
     try {
       const res = await markInvoicePaid(entry.cardId, entry.year, entry.month, organizationId, today);
       patchLayer(forScope, (l) => ({ ...l, [invoiceKey(entry)]: { entry: { ...entry, status: "paid", paidDate: res?.paid_date ?? today, wasStatus: entry.status } } }));
       setAct(forScope, { busyId: null });
+      if (announce && scopeRef.current === forScope) {
+        noticeSeq.current += 1;
+        setNoticeState({ id: noticeSeq.current, scope: forScope, entry });
+      }
       return true;
     } catch {
       setAct(forScope, { busyId: null, error: reportError ? "Não foi possível marcar a fatura como paga. Tente de novo." : null });
@@ -74,7 +85,7 @@ export function useInvoicePaidLayer({ organizationId, today, dataKey }) {
   const dataKeyRef = useRef(dataKey);
   dataKeyRef.current = dataKey;
 
-  return { layer, busyId, actionError, markPaid, undoPaid };
+  return { layer, busyId, actionError, markPaid, undoPaid, notice, dismissNotice };
 }
 
 const EMPTY = {};

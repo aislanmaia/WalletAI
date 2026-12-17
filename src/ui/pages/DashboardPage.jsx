@@ -10,6 +10,7 @@ import { RecentTransactionsSection } from "../features/dashboard/RecentTransacti
 import { InvoicesCard } from "../features/dashboard/InvoicesCard.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
 import { useDashboardPeriod } from "../features/dashboard/useDashboardPeriod.js";
+import { UndoToast } from "../features/transactions/UndoToast.jsx";
 import { useOverview } from "../features/dashboard/useOverview.js";
 import { readShape, writeShape } from "../features/dashboard/dashboardShape.js";
 
@@ -124,6 +125,19 @@ export function DashboardPage({
         <div data-dash-col="main" style={g.col}>{["rhythm", "recent"].map(cell)}</div>
         <div data-dash-col="side" style={g.col}>{["where", "invoices", "upcoming"].map(cell)}</div>
       </div>
+
+      {/* Pagar pela frase do topo tem volta mesmo se o card mostra OUTRA fatura do cartão (nada some sem desfazer). */}
+      <UndoToast
+        toast={model.invoices.notice ? { id: model.invoices.notice.id, label: `Fatura do ${model.invoices.notice.entry.shortName} marcada como paga` } : null}
+        onUndo={async () => {
+          const { entry } = model.invoices.notice;
+          model.invoices.dismissNotice();
+          if (await model.invoices.undoPaid(entry)) model.invoices.reload();
+        }}
+        onDismiss={model.invoices.dismissNotice}
+        ttlMs={null}
+        isMobile={isMobile}
+      />
     </div>
   );
 }

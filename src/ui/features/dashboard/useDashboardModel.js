@@ -124,6 +124,8 @@ export function useDashboardModel({
     actionError: paid.actionError,
     markPaid: paid.markPaid,
     undoPaid: paid.undoPaid,
+    notice: paid.notice,
+    dismissNotice: paid.dismissNotice,
     reload: refetch,
     // A projeção "depois de pagar" vive em `balance` e depende das faturas: relê as duas num pedido só.
     retry: () => retryNames(["invoices_due", "balance"]),
