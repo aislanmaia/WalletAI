@@ -9,6 +9,8 @@ import {
   createFakeServer, openApp, organization, setWidth, viewing,
 } from "./appClientViewHarness.jsx";
 import { VIEWED_CLIENT_KEY, viewedClientStore } from "../viewedClientStore.js";
+import { overviewEmpty, overviewForPeriod } from "../../../../test/fakeOverviewApi.js";
+import { orgDayBehindDevice } from "../../cardHub/__tests__/orgTodayMock.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -363,15 +365,15 @@ describe("R8 — nothing of a client survives the switch", () => {
     const slow = gate();
     const row = (description) => ({ id: 1, organization_id: CAMILA, type: "expense", description, value: { amount: "10.00", currency: "BRL" }, payment_method: "pix", date: new Date().toISOString(), tags: [], status: "paid" });
     server.override = async (r) => {
-      if (r.url === "/transactions" && r.params?.organization_id === CAMILA) {
+      if (r.url === "/overview" && r.params?.organization_id === CAMILA) {
         await slow.promise;
-        return { data: { data: [row("SEGREDO DA CAMILA")], pagination: { total: 1, pages: 1, page: 1, limit: 20, has_next: false, has_prev: false } } };
+        return { data: { ...overviewEmpty({ today: orgDayBehindDevice(new Date()), start: r.params.date_start, end: r.params.date_end, organizationId: CAMILA }), recent_transactions: { limit: 4, items: [row("SEGREDO DA CAMILA")] } } };
       }
       return undefined;
     };
     const app = await openApp("/consultant/clients");
     await user.click(await screen.findByText("enter Camila"));
-    await waitFor(() => expect(server.requests.some((r) => r.url === "/transactions" && r.params?.organization_id === CAMILA)).toBe(true));
+    await waitFor(() => expect(server.requests.some((r) => r.url === "/overview" && r.params?.organization_id === CAMILA)).toBe(true));
     await app.go("/consultant/clients");
     await user.click(await screen.findByText("enter Bruno"));
     await waitFor(() => expect(newButton()).toBeEnabled());
@@ -420,7 +422,9 @@ describe("R8 — nothing of a client survives the switch", () => {
 describe("greeting and income (R10, D6)", () => {
   it("greets the client by first name and measures against the client's declared income", async () => {
     ORGS[CAMILA] = organization(CAMILA, "Família Camila", 9200);
-    server.override = (r) => (r.url === "/transactions/summary" ? { data: { total_income: { amount: "9200.00", currency: "BRL" }, total_expenses: { amount: "100.00", currency: "BRL" }, balance: { amount: "9100.00", currency: "BRL" }, total_transactions: 2 } } : undefined);
+    server.override = (r) => (r.url === "/overview"
+      ? { data: overviewForPeriod({ today: orgDayBehindDevice(new Date()), start: r.params.date_start, end: r.params.date_end, declaredIncome: 9200, totalIncome: 9200, spent: 100, over: { organization_id: CAMILA } }) }
+      : undefined);
     viewing(CAMILA);
     await openApp("/dashboard");
     await waitFor(() => expect(screen.getByTestId("overview-income-text")).toHaveTextContent(/9\.200,00/));

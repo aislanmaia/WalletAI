@@ -231,3 +231,33 @@ export function overviewForPeriod({ today = "2026-04-15", start, end, declaredIn
     scenario,
   );
 }
+
+/**
+ * Organização sem nada ainda: nenhuma conta, cartão, lançamento ou aviso. `totals.has_activity` é falso e a frase é
+ * `no_activity`. Com `declaredIncome` o servidor devolve a renda de referência (a barra "da sua renda").
+ */
+export function overviewEmpty({ today = "2026-12-15", start: startIn, end, organizationId, declaredIncome = null, spent = 0, totalIncome = 0 } = {}) {
+  const start = startIn ?? `${today.slice(0, 7)}-01`;
+  const lastOfMonth = fmtYmd(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0));
+  const r = overviewForPeriod({
+    today,
+    start,
+    end: end ?? lastOfMonth,
+    declaredIncome,
+    totalIncome,
+    spent,
+    over: {
+      ...(organizationId ? { organization_id: organizationId } : {}),
+      assessment: { situation: { code: "no_activity", level: "good", figures: {} }, verdict: "neutral", status: "unknown" },
+      balance: { by_currency: [], converted_total: null, accounts: [], account_count: 0, after_unpaid_invoices: null, opening: null, total_available: null, reserved: null, available: null, reserve_state: null, reserved_goals: null },
+      alerts: { items: [], counts: { urgent: 0, attention: 0, on_track: 0 }, all_clear: true, highest_budget_usage_percent: null, budgets_comfortable: false, month_result: null, rhythm_row: null, on_track_summary: null },
+      invoices_due: { state: "no_card", card_count: 0, failed_card_count: 0, items: [], total_due_by_currency: [], failed_cards: [] },
+      upcoming_recurring: { items: [], total_by_currency: [] },
+      spending_by_category: { rows: [], total: money(0), total_by_currency: null, budgets_apply: false },
+      recent_transactions: { items: [] },
+      budgets: { items: [], budgeted_tag_ids: [] },
+      section_errors: [],
+    },
+  });
+  return r;
+}
