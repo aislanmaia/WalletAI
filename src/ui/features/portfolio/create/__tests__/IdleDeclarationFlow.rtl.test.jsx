@@ -1,0 +1,274 @@
+// @vitest-environment jsdom
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
+import { IdleDeclarationFlow } from "../IdleDeclarationFlow.jsx";
+import { bucketPosition, fail, installCreateHttp, institution, money, ok } from "./harness.js";
+
+let http;
+beforeEach(() => clearRequestMemory());
+afterEach(() => { cleanup(); clearPortfolioNotice(); http?.uninstall(); http = null; clearRequestMemory(); });
+
+const XP = (over = {}) => ({
+  method: "GET", match: /^\/investments\/institutions\/acc-xp$/,
+  reply: () => ok(institution({ positions: [bucketPosition()], pending_new_money: { amount: money("1000.00"), since: "2026-12-05", items: [{ kind: "transfer", id: "t1", on: "2026-12-05", amount: money("1000.00") }] }, ...over })),
+});
+
+/** O servidor, nos casos do golden: 5.000 − 3.000 = 2.000; 5.500 passa 500. */
+const previewReply = (c) => {
+  const items = c.data.items ?? [];
+  const total = items.length === 0 ? "0.00" : items.some((i) => i.value === "5500.00") ? "5500.00" : "3000.00";
+  const exceeds = total === "5500.00";
+  const bucketAfter = items.length === 0 ? "5000.00" : exceeds ? "0.00" : "2000.00";
+  return ok({ available: money("5000.00"), items_total: money(total), bucket_after: money(bucketAfter), new_money_declared: exceeds ? money("500.00") : null, exceeds, excess: exceeds ? money("500.00") : null });
+};
+const PREVIEW = { method: "POST", match: /bucket-declarations\/preview$/, reply: previewReply };
+const declared = (over = {}) => ({
+  batch_id: "batch-1", positions: [{ position_id: "p1", name: "Tesouro Selic 2029", value: money("3000.00") }], institution: institution({ value: money("68000.00") }),
+  bucket_after: money("2000.00"), new_money_declared: null, check_requested: false, undo: { method: "POST", path: "/investments/bucket-declarations/batch-1/undo", body: null }, ...over,
+});
+
+const mount = (props = {}) => {
+  const navigate = vi.fn();
+  render(<IdleDeclarationFlow organizationId="org-1" accountId="acc-xp" isMobile={false} navigate={navigate} {...props} />);
+  return { navigate };
+};
+const click = (name) => fireEvent.click(screen.getByRole("button", { name }));
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const date = (label, value) => { type(label, value); fireEvent.blur(screen.getByLabelText(label)); };
+
+async function addTesouro({ quanto = null } = {}) {
+  click("+ Informar outro investimento");
+  await screen.findByRole("heading", { name: "Informar outro investimento" });
+  await waitFor(() => expect(screen.getByLabelText("Quanto")).toHaveValue("5.000,00"));
+  fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "treasury" } });
+  type("Quanto", quanto ?? "3.000,00");
+  type("Nome", "Tesouro Selic 2029");
+  click("Continuar");
+  await screen.findByRole("heading", { name: "Conte sobre o Tesouro Direto" });
+  type("Quanto você aplicou", "3.000,00");
+  date("Quando aplicou", "01/12/2026");
+  click("Incluir");
+  await screen.findByText("Tesouro Selic 2029");
+}
+
+describe("janela (OT1–OT5, OT8–OT11)", () => {
+  it("pergunta, cabeçalho, apoio, origem do parado e “Continua sem detalhe” do servidor; Salvar começa desabilitado", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    const dialog = await screen.findByRole("dialog", { name: "O que tem nos R$ 5.000,00 sem detalhe?" });
+    expect(within(dialog).getByText("XP Investimentos · sem detalhe")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Conte o que você fez com esse dinheiro no app\. Total de XP continua/)).toBeInTheDocument();
+    expect(within(dialog).getByText("De onde vem: R$ 4.000,00 que você declarou + R$ 1.000,00 que entrou em 05/12.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Continua sem detalhe")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("R$ 5.000,00").length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Agora não" })).toBeInTheDocument();
+  });
+
+  it("variante do balde `unspecified` (cadastro rápido): “O que são os R$ 12.098,40 em Nubank?”", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution({ name: "Nubank", short_name: "Nubank", positions: [bucketPosition({ asset_class: "unspecified", value: money("12098.40") })] })) }, PREVIEW] });
+    mount();
+    expect(await screen.findByRole("dialog", { name: "O que são os R$ 12.098,40 em Nubank?" })).toBeInTheDocument();
+  });
+
+  it("erro ao abrir: “Não foi possível carregar o dinheiro parado.” + Tentar de novo; nunca vira vazio", async () => {
+    let n = 0;
+    http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => (++n === 1 ? fail(500) : XP().reply()) }, PREVIEW] });
+    mount();
+    expect(await screen.findByText("Não foi possível carregar o dinheiro parado.")).toBeInTheDocument();
+    click("Tentar de novo");
+    expect(await screen.findByRole("dialog", { name: /sem detalhe\?$/ })).toBeInTheDocument();
+  });
+
+  it("instituição sem nada sem detalhe segue para o cadastro completo", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution()) }] });
+    const { navigate } = mount();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments/new/complete?account=acc-xp"));
+  });
+});
+
+describe("incluir investimentos (OT6, OT7, OT12–OT17)", () => {
+  it("o item novo nasce com o que falta (E6b-p), entra na lista e o resto vem do servidor (5.000 → 2.000)", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    const dialog = screen.getByRole("dialog", { name: /sem detalhe\?$/ });
+    expect(within(dialog).getByText("renda fixa · informado agora")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Já informado · R$ 3.000,00 de R$ 5.000,00")).toBeInTheDocument();
+    const rest = (await within(dialog).findByText("Continua sem detalhe")).parentElement.parentElement;
+    await waitFor(() => expect(rest).toHaveTextContent("R$ 2.000,00"));
+    expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeEnabled();
+  });
+
+  it("Salvar grava itens + resposta de uma vez, um Desfazer só", async () => {
+    let body;
+    http = installCreateHttp({ over: [XP(), PREVIEW,
+      { method: "POST", match: /bucket-declarations$/, reply: (c) => { body = c.data; return { status: 201, data: declared() }; } },
+      { method: "POST", match: /bucket-declarations\/batch-1\/undo$/, reply: () => ok({ batch_id: "batch-1", undone_count: 1 }) },
+    ] });
+    const { navigate } = mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
+    expect(body.source_bucket).toBe("idle_cash");
+    expect(body.acknowledge_rest).toBe(false);
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({ product_type: "treasury", name: "Tesouro Selic 2029", value: "3000.00", applied_amount: "3000.00", applied_on: "2026-12-01" });
+    expect(body.items[0].account_id).toBeUndefined();
+    expect(body.excess_answer).toBeUndefined();
+    expect(await screen.findByText(/entrou em Meus Investimentos: R\$ 3\.000,00/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(http.calls.some((c) => /bucket-declarations\/batch-1\/undo$/.test(c.path))).toBe(true));
+  });
+
+  it("“Quanto” em branco: “Informe quanto.” e o item não entra (≠ zero)", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    type("Quanto", "");
+    click("Continuar");
+    expect(screen.getByText("Informe quanto.")).toBeInTheDocument();
+  });
+
+  it("Editar reabre o item com os dados; Voltar volta à lista sem incluir", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    click("Editar Tesouro Selic 2029");
+    expect(await screen.findByLabelText("Nome")).toHaveValue("Tesouro Selic 2029");
+    click("‹ Voltar");
+    expect(screen.getAllByTestId("idle-item")).toHaveLength(1);
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    click("‹ Voltar");
+    expect(screen.getAllByTestId("idle-item")).toHaveLength(1);
+  });
+});
+
+describe("“O resto está parado mesmo” (OT9, R-OT5)", () => {
+  it("só aparece com sobra; marcar permite salvar sem itens e manda acknowledge_rest", async () => {
+    let body;
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /bucket-declarations$/, reply: (c) => { body = c.data; return { status: 201, data: declared({ positions: [] }) }; } }] });
+    const { navigate } = mount();
+    await screen.findByRole("dialog");
+    fireEvent.click(await screen.findByRole("radio", { name: /O resto está parado mesmo/ }));
+    expect(screen.getByRole("radio", { name: /O resto está parado mesmo/ })).toHaveAttribute("aria-checked", "true");
+    click("Salvar");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
+    expect(body).toMatchObject({ items: [], acknowledge_rest: true, source_bucket: "idle_cash" });
+    expect(await screen.findByText("Dinheiro parado confirmado em XP.")).toBeInTheDocument();
+  });
+});
+
+describe("“De onde veio o resto?” (R-OT3, P5)", () => {
+  async function overBucket(record, next = {}) {
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /bucket-declarations$/, reply: (c) => { record.push(c.data); return { status: 201, data: declared(next) }; } }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro({ quanto: "5.500,00" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    await screen.findByText("Já informado · R$ 5.500,00 de R$ 5.000,00");
+  }
+
+  it("no “Quanto” o apoio neutro diz quanto passou (do servidor)", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    await waitFor(() => expect(screen.getByLabelText("Quanto")).toHaveValue("5.000,00"));
+    type("Quanto", "5.500,00");
+    expect(await screen.findByText("R$ 500,00 a mais que o valor sem detalhe. Ao salvar, perguntamos de onde veio.")).toBeInTheDocument();
+  });
+
+  it("Salvar com excesso pergunta antes de enviar; Cancelar não grava", async () => {
+    const record = [];
+    await overBucket(record);
+    click("Salvar");
+    const dialog = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    expect(within(dialog).getByText("Em XP havia R$ 5.000,00 sem detalhe, e este investimento é de R$ 5.500,00. De onde vieram os outros R$ 500,00?")).toBeInTheDocument();
+    expect(record).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "De onde veio o resto?" })).toBeNull());
+    expect(record).toHaveLength(0);
+  });
+
+  it("“Coloquei mais dinheiro em XP” manda new_money no lote e o aviso mostra o novo total", async () => {
+    const record = [];
+    await overBucket(record, { new_money_declared: money("500.00"), institution: institution({ value: money("68500.00") }) });
+    click("Salvar");
+    const dialog = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Coloquei mais dinheiro em XP" }));
+    await waitFor(() => expect(record).toHaveLength(1));
+    expect(record[0].excess_answer).toBe("new_money");
+    expect(await screen.findByText("Tesouro Selic 2029 informado. XP agora soma R$ 68.500,00, com R$ 500,00 que você colocou. Fica estimado até você conferir.")).toBeInTheDocument();
+  });
+
+  it("“Já estava em XP. Conferir o total” manda already_in_total e abre Conferir valor", async () => {
+    const record = [];
+    await overBucket(record, { check_requested: true });
+    click("Salvar");
+    const dialog = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Já estava em XP. Conferir o total" }));
+    await waitFor(() => expect(record).toHaveLength(1));
+    expect(record[0].excess_answer).toBe("already_in_total");
+    await waitFor(() => expect(http.calls.some((c) => /checks\/draft$/.test(c.path))).toBe(true));
+  });
+
+  it("422 EXCESS_ANSWER_REQUIRED sem a prévia abre a mesma pergunta", async () => {
+    http = installCreateHttp({ over: [XP(), { method: "POST", match: /bucket-declarations\/preview$/, reply: () => ok({ available: money("5000.00"), items_total: money("3000.00"), bucket_after: money("2000.00"), new_money_declared: null, exceeds: false, excess: null }) },
+      { method: "POST", match: /bucket-declarations$/, reply: () => fail(422, { error: "EXCESS_ANSWER_REQUIRED", params: { source_bucket: "idle_cash", available: "5000.00", value: "5500.00", excess: "500.00" } }) }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    expect(await screen.findByRole("dialog", { name: "De onde veio o resto?" })).toBeInTheDocument();
+  });
+});
+
+describe("fechar e erros", () => {
+  it("com itens, “Agora não” confirma o descarte; sem itens fecha direto", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    const { navigate } = mount();
+    await screen.findByRole("dialog");
+    click("Agora não");
+    expect(navigate).toHaveBeenCalledWith("/investments");
+    navigate.mockClear();
+    await addTesouro();
+    click("Agora não");
+    expect(await screen.findByText("Sair sem salvar?")).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("erro 5xx ao salvar: linha de erro e dados mantidos", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /bucket-declarations$/, reply: () => fail(500) }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    expect(await screen.findByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeInTheDocument();
+    expect(screen.getAllByTestId("idle-item")).toHaveLength(1);
+  });
+
+  it("a organização muda: fecha sem gravar", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    const navigate = vi.fn();
+    const { rerender } = render(<IdleDeclarationFlow organizationId="org-1" accountId="acc-xp" navigate={navigate} />);
+    await screen.findByRole("dialog");
+    rerender(<IdleDeclarationFlow organizationId="org-2" accountId="acc-xp" navigate={navigate} />);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
+    expect(http.calls.filter((c) => c.method === "POST" && !/preview/.test(c.path))).toHaveLength(0);
+  });
+});

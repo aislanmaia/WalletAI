@@ -33,6 +33,8 @@ const termsTitle = (productType) => {
   if (kind === "fund") return productType === "other" ? "Conte sobre o investimento" : "Conte sobre o fundo";
   return `Conte sobre o ${({ cdb: "CDB", lci: "LCI", lca: "LCA", treasury: "Tesouro", debenture: "título", other_fixed_income: "título" })[productType] ?? "título"}`;
 };
+/** O passo que tem o campo recusado pelo servidor (o 422 volta a pessoa para lá). */
+const fieldStep = (field, productType) => (field === "value" || field === "as_of" ? (formKindOf(productType) === "fixed" ? "value" : "terms") : "terms");
 const hasBucket = (institution) => (institution?.positions ?? []).some((p) => p.is_bucket && Number(amountOf(p.value) ?? 0) > 0);
 
 /**
@@ -60,6 +62,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const [leaving, setLeaving] = useState(false);
   const [excess, setExcess] = useState(null);
   const [checking, setChecking] = useState(null);
+  const [changing, setChanging] = useState(false);
 
   useEffect(() => { if (firstOrg.current !== organizationId) navigate(INVESTMENTS_PATH); }, [organizationId, navigate]);
 
@@ -77,9 +80,16 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const needsInstitution = !originAccountId;
   const flow = completeSteps(form.productType);
   const steps = needsInstitution ? ["institution", ...flow] : flow;
-  const current = steps.includes(stepKey) ? stepKey : steps[0];
-  const index = steps.indexOf(current);
-  const patch = useCallback((changes) => { setForm((f) => ({ ...f, ...changes })); setErrors({}); }, []);
+  const current = changing ? "institution" : steps.includes(stepKey) ? stepKey : steps[0];
+  const index = changing ? 0 : steps.indexOf(current);
+  // Um campo que repete o valor que já tem (o seletor de data confirma ao montar) não apaga o erro vindo do servidor.
+  const formRef = useRef(form);
+  formRef.current = form;
+  const patch = useCallback((changes) => {
+    if (Object.keys(changes).every((k) => formRef.current[k] === changes[k])) return;
+    setForm((f) => ({ ...f, ...changes }));
+    setErrors({});
+  }, []);
 
   // O nome sugerido pelo servidor precisa de um valor: no passo dos campos usa o aplicado só para perguntar (a prévia que aparece vem do valor real).
   const probe = current === "terms" && formKindOf(form.productType) === "fixed" && !form.valueText ? { ...form, valueText: form.appliedText } : form;
@@ -91,16 +101,17 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
 
   const dirty = Boolean(form.appliedText || form.valueText || form.ticker || form.name || institutionForm.name);
   const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
-  const back = useCallback(() => { if (index <= 0) close(); else setStepKey(steps[index - 1]); }, [index, steps, close]);
+  const back = useCallback(() => { if (changing) setChanging(false); else if (index <= 0) close(); else setStepKey(steps[index - 1]); }, [changing, index, steps, close]);
 
   const next = () => {
     if (current === "institution") {
-      if (institutionForm.selectedKey === NONE_INSTITUTION_KEY) { setChosen({ accountId: null, none: true }); setStepKey("type"); return; }
+      if (institutionForm.selectedKey === NONE_INSTITUTION_KEY) { setChosen({ accountId: null, none: true }); setChanging(false); setStepKey("type"); return; }
       const found = validateInstitution(institutionForm);
       const picked = resolveInstitution({ name: institutionForm.name, suggestions: suggestions.filter((s) => s.account_id), selectedKey: institutionForm.selectedKey });
       if (!picked.account_id) found.name = "Informe onde está o dinheiro.";
       if (Object.keys(found).length) { setErrors(found); return; }
       setChosen({ accountId: picked.account_id, none: false });
+      setChanging(false);
       setStepKey("type");
       return;
     }
@@ -123,7 +134,11 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
       handled: (error) => {
         const view = investmentErrorView(error);
         if (view.code === "EXCESS_ANSWER_REQUIRED") return true;
-        if (view.field) { setErrors({ [view.field]: view.text }); return true; }
+        if (view.field) {
+          setErrors({ [view.field]: view.text });
+          setStepKey(fieldStep(view.field, form.productType));
+          return true;
+        }
         return false;
       },
       notice: (response) => {
@@ -167,6 +182,16 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   if (checking) {
     return <CheckValueDialog organizationId={organizationId} accountId={checking} isMobile={isMobile} router={router} arrivePath={returnPath} onClose={() => navigate(returnPath)} onSaved={() => navigate(returnPath)} />;
   }
+  if (accountId && institution.status === "error") {
+    return (
+      <CreateShell isMobile={isMobile} flowLabel={FLOW} step={1} total={3} question={TITLES.type} onBack={close} onClose={close} wide>
+        <div role="alert" style={{ ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start" }}>
+          <span>Não foi possível carregar a instituição.</span>
+          <Btn variant="outGray" small onClick={institution.retry}>Tentar de novo</Btn>
+        </div>
+      </CreateShell>
+    );
+  }
   if (accountId && (institution.status === "loading" || bucketRedirect)) {
     return (
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={1} total={3} question={TITLES.type} onBack={close} onClose={close} wide>
@@ -188,7 +213,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   } else if (current === "type") {
     body = (
       <>
-        <WhereLine name={chosen.none ? null : institution.data?.name ?? null} none={chosen.none} isMobile={isMobile} onChange={() => setStepKey("institution")} />
+        <WhereLine name={chosen.none ? null : institution.data?.name ?? null} none={chosen.none} isMobile={isMobile} onChange={() => setChanging(true)} />
         <TypeStep form={form} patch={patch} isMobile={isMobile} />
       </>
     );

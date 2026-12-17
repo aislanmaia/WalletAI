@@ -339,7 +339,7 @@ export function positionBody(form, { accountId = null, currency = "BRL", suggest
     put("average_price", readAmount(form.averageText, currency));
     put("unit_price", readAmount(form.unitText, currency));
     put("dividends_received", readAmount(form.dividendsText, currency));
-    if (name) body.name = name;
+    if (form.nameTouched && name) body.name = name;
   } else if (kind === "crypto") {
     body.ticker = form.ticker.trim();
     const quantity = readNumber(form.quantityText);
