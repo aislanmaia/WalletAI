@@ -174,7 +174,7 @@ describe("OAuthConsentPage", () => {
       const toggle = await screen.findByRole("switch", { name: "Criar e editar lançamentos" });
       expect(toggle).not.toBeChecked();
       expect(screen.getByRole("heading", { name: "Permitir que o Claude acesse seu Fincla?" })).toBeInTheDocument();
-      expect(screen.getByText(/O app poderá registrar e corrigir lançamentos, orçamentos e metas/)).toBeInTheDocument();
+      expect(screen.getByText(/O app poderá registrar e corrigir lançamentos, dívidas, orçamentos e metas/)).toBeInTheDocument();
       expect(screen.getByText("Só ver")).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText(/Li e concordo/));
       fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
