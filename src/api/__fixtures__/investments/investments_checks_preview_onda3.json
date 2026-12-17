@@ -1,0 +1,71 @@
+{
+  "complete_count": 3,
+  "gain_by_currency": [
+    {
+      "currency": "BRL",
+      "gain": {
+        "amount": "553.05",
+        "currency": "BRL"
+      },
+      "percent": "0.55"
+    }
+  ],
+  "rows": [
+    {
+      "account_id": "<id:2>",
+      "complete": true,
+      "gain": {
+        "amount": "384.20",
+        "currency": "BRL"
+      },
+      "percent": "0.57",
+      "reason": null,
+      "warnings": []
+    },
+    {
+      "account_id": "<id:3>",
+      "complete": true,
+      "gain": {
+        "amount": "64.50",
+        "currency": "BRL"
+      },
+      "percent": "0.53",
+      "reason": null,
+      "warnings": []
+    },
+    {
+      "account_id": "<id:4>",
+      "complete": true,
+      "gain": {
+        "amount": "104.35",
+        "currency": "BRL"
+      },
+      "percent": "0.51",
+      "reason": null,
+      "warnings": []
+    },
+    {
+      "account_id": "<id:5>",
+      "complete": false,
+      "gain": null,
+      "percent": null,
+      "reason": null,
+      "warnings": []
+    },
+    {
+      "account_id": "<id:6>",
+      "complete": false,
+      "gain": null,
+      "percent": null,
+      "reason": null,
+      "warnings": []
+    }
+  ],
+  "total_count": 5,
+  "value_of_complete_by_currency": [
+    {
+      "amount": "101292.10",
+      "currency": "BRL"
+    }
+  ]
+}
