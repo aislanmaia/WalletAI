@@ -62,11 +62,14 @@ describe("B3 · conteúdo (E21 do contrato)", () => {
   it("P15: conta fora do saldo disponível fica na grade, avisada, e fora da soma", async () => {
     overviewReply = () => ok(buildOverview({ cash: [
       { id: "c1", name: "Conta A", balance: "100.00" },
-      { id: "c2", name: "Poupança velha", balance: "900.00", outside: true },
+      { id: "c2", name: "Poupança velha", balance: "900.00", outside: true, stable: true },
     ] }));
     const { container } = render_();
     const card = await screen.findByRole("button", { name: /^Poupança velha, / });
     expect(card.textContent).toContain("fora do saldo disponível");
+    // P15: sem selo de variação (nem "sem mudança em …").
+    expect(card.querySelector("[data-change]")).toBeNull();
+    expect(card.textContent).not.toMatch(/sem mudança|null/);
     expect(screen.getByLabelText("Saldo disponível")).toHaveTextContent("100,00");
     expect(screen.getByLabelText("Saldo disponível")).not.toHaveTextContent("1.000,00");
     expect(container.textContent).toContain("No saldo disponível · 1 conta");

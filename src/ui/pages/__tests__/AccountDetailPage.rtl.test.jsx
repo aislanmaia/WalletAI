@@ -194,7 +194,7 @@ describe("B4 · instituição da carteira", () => {
   it("'Informar um investimento' abre o cadastro com a instituição", async () => {
     render(page(XP));
     await userEvent.click(await screen.findByRole("button", { name: "+ Informar um investimento" }));
-    expect(navigate).toHaveBeenCalledWith({ to: "/investments/new/quick", search: { institution: XP } });
+    expect(navigate).toHaveBeenCalledWith({ to: "/investments/new/quick", search: { account: XP } });
   });
 });
 

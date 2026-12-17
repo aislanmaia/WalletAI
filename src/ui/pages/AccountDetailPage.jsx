@@ -130,7 +130,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
   };
   const openPosition = (row) => router?.navigate?.({ to: `/investments/${encodeURIComponent(row.id)}` });
   const whatsHere = () => router?.navigate?.({ to: `/investments/idle/${encodeURIComponent(accountId)}` });
-  const inform = () => router?.navigate?.({ to: "/investments/new/quick", search: { institution: accountId } });
+  const inform = () => router?.navigate?.({ to: "/investments/new/quick", search: { account: accountId } });
   const importStatement = () => router?.navigate?.({ to: statementReconciliationPath(accountId) });
   const continueReconciliation = () => router?.navigate?.({ to: statementReconciliationPath(accountId, draftId) });
 
@@ -221,11 +221,11 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
 
   const answerCheck = (detail?.checks ?? []).find((c) => c.check_id === answerCheckId) ?? null;
   const swipeEntry = (entry) => [
-    { label: "Editar", onRun: () => openEntry(entry) },
-    { label: "Excluir", tone: "danger", onRun: () => openEntry(entry) },
+    { label: "Editar", tone: "light", onRun: () => openEntry(entry) },
+    { label: "Excluir", tone: "dangerLight", onRun: () => openEntry(entry) },
   ];
   const swipePosition = (row) => [
-    { label: "Conferir valor", onRun: () => openPosition(row) },
+    { label: "Conferir valor", tone: "light", onRun: () => openPosition(row) },
     { label: "Editar", onRun: () => openPosition(row) },
   ];
 

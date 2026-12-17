@@ -49,7 +49,9 @@ export function AccountCard({ variant, account, today = null, isMobile = false, 
 
   let badge = null;
   let ariaBadge = null;
-  if (isCash) {
+  if (isCash && account.outside) {
+    // P15: conta fora do saldo disponível não leva selo de variação (só a linha cinza da meta).
+  } else if (isCash) {
     const change = cashChange(account);
     const month = monthName(change.month ?? account.change?.month);
     if (change.kind === "amount") badge = <ChangeBadge amount={change.amount} period={isMobile && layout === "row" ? `em ${month}` : `em ${month}`} compact />;
