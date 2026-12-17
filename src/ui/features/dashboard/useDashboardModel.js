@@ -56,7 +56,7 @@ export function useDashboardModel({
   overview,
 }) {
   const { todayReady, todayYmd, now, periodPreset, setPeriodPreset, customStart, customEnd, onCustomDatesChange, appliedRange } = period;
-  const { data, error, isLoading, isPlaceholder, retry: retryAll, retrySection, retryingSection } = overview;
+  const { data, error, isLoading, isPlaceholder, isRefreshing: isFetching, retry: retryAll, retrySection, retryingSection } = overview;
   const apiDataEnabled = Boolean(organizationId) && todayReady;
 
   const { fmtAbs, fmtSgn, fmtK } = money;
@@ -197,6 +197,12 @@ export function useDashboardModel({
 
   // Os rótulos do dado seguem o intervalo dos números em tela, não o do seletor.
   const labelRange = screen.labelRange;
+  // Saldo de abertura: com o dado de OUTRO período em tela (troca de período) a linha some até o saldo novo chegar;
+  // numa recarga do mesmo período (depois de salvar) mantém o último valor, esmaecido (`stale`).
+  const otherPeriod = labelRange.start !== appliedRange.start || labelRange.end !== appliedRange.end;
+  const openingBalance = isPlaceholder && otherPeriod
+    ? { status: "loading", amount: null }
+    : { ...screen.openingBalance, stale: isFetching };
   const kpiPeriodPhrase = useMemo(() => formatDashboardKpiPeriodPhrase(labelRange.start, labelRange.end, "pt-BR"), [labelRange.start, labelRange.end]);
   const periodBadge = useMemo(() => formatDashboardRangeBadge(labelRange.start, labelRange.end), [labelRange.start, labelRange.end]);
   const totalsFailed = !wholeError && sectionFailed("totals");
@@ -243,7 +249,7 @@ export function useDashboardModel({
     periodHasToday: screen.periodHasToday, periodInOneMonth: screen.periodInOneMonth,
     pace: screen.pace, paceTone: screen.paceTone, paceDetail: screen.paceDetail,
     statement, verdict: screen.verdict, tone: screen.tone, statementMonth: screen.statementMonth,
-    openingBalance: screen.openingBalance,
+    openingBalance,
     // O saldo de abertura vem na mesma resposta: nunca "ainda por vir".
     openingPending: false,
     periodClosed: screen.periodClosed, labelClosed: screen.periodClosed, closedBalanceDate: screen.closedBalanceDate,

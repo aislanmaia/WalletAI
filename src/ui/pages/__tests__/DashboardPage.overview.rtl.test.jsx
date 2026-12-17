@@ -634,10 +634,7 @@ describe("card principal: saldo de abertura vem do saldo real do dia anterior (F
     expect(opening()).toBeNull();
   });
 
-  // REGRESSION: antes a linha do saldo de abertura SUMIA na troca de período até o saldo novo chegar (era outra leitura);
-  // agora o overview anterior inteiro fica na tela (só "Para onde foi" e o ritmo esmaecem) e a linha continua visível,
-  // sem esmaecer, com o valor do período ANTERIOR sob o rótulo do novo, até a resposta nova chegar.
-  it.fails("REGRESSION: na troca de período a linha antiga some até o novo saldo chegar", async () => {
+  it("na troca de período a linha antiga some até o novo saldo chegar", async () => {
     serve({ opening: 3777.55 }, (q, o) => scene({ ...o, start: q.date_start, end: q.date_end, opening: q.date_start === "2026-04-10" ? 2222.22 : 3777.55 }));
     await renderDash();
     await waitFor(() => expect(opening()).toBeTruthy());
@@ -662,9 +659,7 @@ describe("card principal: saldo de abertura vem do saldo real do dia anterior (F
     expect(opening()).toBeNull();
   });
 
-  // REGRESSION: antes, na recarga depois de salvar, a linha ficava com o último valor a 50% de opacidade (`data-stale`);
-  // agora o valor fica (não some), mas a 100%: `openingBalance.stale` não existe mais, então o esmaecimento morreu.
-  it.fails("REGRESSION: na recarga depois de salvar mantém o último valor da mesma data, esmaecido, em vez de sumir", async () => {
+  it("na recarga depois de salvar mantém o último valor da mesma data, esmaecido, em vez de sumir", async () => {
     serve({ opening: 3777.55 });
     const view = await renderDash();
     await waitFor(() => expect(opening()).toBeTruthy());
