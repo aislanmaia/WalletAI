@@ -142,18 +142,41 @@ describe("SegmentedBar: variantes, nome acessível, hover, celular", () => {
     render(<SegmentedBar parts={CARDS} currency="BRL" ariaLabel="Divisão por cartão" onPartPress={() => {}} />);
     expect(screen.getByRole("group", { name: "Divisão por cartão" })).toBeInTheDocument();
   });
-  it("hover no item sublinha o valor e tira ao sair; sem onPartPress não sublinha", () => {
+  it("hover no item pinta T.surfaceHov e nunca sublinha; sem onPartPress não pinta", () => {
     const { rerender } = render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
     const item = screen.getAllByRole("button", { name: /Loja/ })[1];
     const value = within(item).getByText("R$ 315,76");
+    expect(item.style.background).toBe("transparent");
     fireEvent.mouseEnter(item);
-    expect(value.style.textDecoration).toBe("underline");
-    fireEvent.mouseLeave(item);
+    expect(item.style.backgroundColor).toBe("rgb(249, 250, 251)");
     expect(value.style.textDecoration).toBe("");
+    expect(item.style.textDecoration).toBe("");
+    fireEvent.mouseLeave(item);
+    expect(item.style.background).toBe("transparent");
     rerender(<SegmentedBar parts={CARDS} currency="BRL" />);
     const plain = screen.getByText("R$ 315,76");
     fireEvent.mouseEnter(plain.parentElement);
+    expect(plain.parentElement.style.background).toBe("transparent");
     expect(plain.style.textDecoration).toBe("");
+  });
+  it("item clicável termina em › (decorativo); item sem onPartPress não tem seta", () => {
+    const { rerender } = render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    const items = screen.getAllByRole("listitem");
+    for (const li of items) {
+      const chevron = li.querySelector("[data-chevron]");
+      expect(chevron).toHaveTextContent("›");
+      expect(chevron).toHaveAttribute("aria-hidden", "true");
+      expect(li.querySelector("button").lastElementChild).toBe(chevron);
+    }
+    rerender(<SegmentedBar parts={CARDS} currency="BRL" />);
+    expect(document.querySelector("[data-chevron]")).toBeNull();
+  });
+  it("legendColumns fixa as colunas da legenda (2 no celular), em qualquer variante", () => {
+    const parts = [...PARTS.slice(0, 3), { key: "x", label: "X", amount: "5", color: "#14B8A6" }];
+    const { rerender } = render(<SegmentedBar parts={parts} currency="BRL" legendColumns={2} />);
+    expect(screen.getByRole("list").style.gridTemplateColumns).toBe("repeat(2, 1fr)");
+    rerender(<SegmentedBar parts={parts.slice(0, 3)} currency="BRL" variant="compact" legendColumns={2} />);
+    expect(screen.getByRole("list").style.gridTemplateColumns).toBe("repeat(2, 1fr)");
   });
   it("legendSize=large (TI.12): nome 14/400 e valor 14/600", () => {
     render(<SegmentedBar parts={CARDS} currency="BRL" legendSize="large" />);
@@ -214,5 +237,41 @@ describe("SegmentedBar: colunas da legenda compacta e foco/pressionado", () => {
     expect(el.style.opacity).toBe("0.82");
     pointer("pointerUp", el);
     expect(el.style.opacity).toBe("1");
+  });
+});
+
+describe("SegmentedBar: legenda logo abaixo, parte ausente, uma parte só, sem listras", () => {
+  const sp = (t) => t.replace(/\u00a0/g, " ");
+  it("a legenda vem logo abaixo da barra (mesmo bloco, barra primeiro) com cor · nome · valor de cada parte", () => {
+    const { container } = render(<SegmentedBar parts={PARTS.slice(0, 3)} currency="BRL" />);
+    const bar = container.querySelector("[data-bar]");
+    expect(bar.nextElementSibling).toBe(screen.getByRole("list"));
+    const first = screen.getAllByRole("listitem")[0];
+    const kids = [...first.firstElementChild.childNodes].map((n) => (n.nodeType === 1 ? (n.hasAttribute("data-swatch") ? "swatch" : sp(n.textContent)) : null)).filter(Boolean);
+    expect(kids).toEqual(["swatch", "Parcelas", "R$ 764,07"]);
+  });
+  it("parte ausente (null) fica na legenda com — e fora da barra; parte zero some dos dois", () => {
+    const parts = [
+      { key: "a", label: "Renda fixa", amount: "100", color: "#2563EB" },
+      { key: "b", label: "Cripto", amount: null, color: "#D97706" },
+      { key: "c", label: "Outros", amount: "0", color: "#DB2777" },
+    ];
+    const { container } = render(<SegmentedBar parts={parts} currency="BRL" />);
+    expect([...container.querySelectorAll("[data-segment]")].map((s) => s.dataset.segment)).toEqual(["a"]);
+    expect(screen.getAllByRole("listitem").map((li) => sp(li.textContent))).toEqual(["Renda fixa R$ 100,00", "Cripto —"]);
+  });
+  it("uma parte só: um trecho que ocupa a barra inteira e uma linha de legenda", () => {
+    const { container } = render(<SegmentedBar parts={[{ key: "a", label: "Renda fixa", amount: "250.5", color: "#2563EB" }]} currency="BRL" />);
+    const segs = [...container.querySelectorAll("[data-segment]")];
+    expect(segs).toHaveLength(1);
+    expect(segs[0].style.flexGrow).toBe("250.5");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+  it("sem listras: o trecho é cor sólida (nada de gradiente nem imagem de fundo)", () => {
+    const { container } = render(<SegmentedBar parts={PARTS.slice(0, 3)} currency="BRL" />);
+    for (const seg of container.querySelectorAll("[data-segment]")) {
+      expect(seg.style.backgroundImage).not.toMatch(/gradient|url/);
+      expect(seg.style.background).not.toMatch(/gradient/);
+    }
   });
 });
