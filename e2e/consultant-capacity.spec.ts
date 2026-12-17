@@ -71,7 +71,7 @@ test('releases a client only after review and reuses the paid seat without chang
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await page.getByRole('button', { name: 'Criar cliente', exact: true }).click();
   await expect(page.getByText('Cliente adicionado!')).toBeVisible();
-  await page.getByRole('button', { name: 'Voltar aos meus clientes' }).click();
+  await page.getByRole('button', { name: 'Voltar à carteira' }).click();
   await expect(page.getByText('Carla Dias', { exact: true })).toBeVisible();
   await expect(page.getByText('Limite do plano atingido')).toBeVisible();
   expect(billingMutations).toBe(0);
