@@ -9,7 +9,6 @@ import { fmtTotals } from "../consultant/consultantCurrency.js";
 import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
-import { isCurrentCalendarMonth, useCategoryBudgetsState } from "./useCategoryBudgets.js";
 import { SectionError } from "./SectionError.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
@@ -132,11 +131,8 @@ export function WhereItWentSection({ vm }) {
   const { fmtRowAbs, categoryData, labelRange, appliedRange: selectedRange, organizationId, apiDataEnabled, isMobile, onNewTx, refetch } = vm;
   const appliedRange = labelRange ?? selectedRange;
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const currentMonth = isCurrentCalendarMonth(appliedRange, vm.todayYmd);
-  const { limits, loaded: limitsLoaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth, today: vm.todayYmd, token: vm.transactionsRefreshToken });
-  // Só sai do esqueleto com os limites na mão (ou quando não se aplicam): "de R$ 500,00" não entra depois.
-  const baseStatus = vm.sections?.where ?? "ready";
-  const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;
+  // O limite de cada linha vem pronto do servidor (`row.budget`, só no mês corrente): nada a ler aqui.
+  const status = vm.sections?.where ?? "ready";
   const phase = useSkeletonGate(status === "loading", "where");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
   const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `where${isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank" });
@@ -146,7 +142,7 @@ export function WhereItWentSection({ vm }) {
   }, [organizationId, skeleton, status, visibleCount]);
   const total = useMemo(() => sumCategories(categoryData), [categoryData]);
   const shareOf = (c) => (total && total.value > 0 && c.value != null ? c.value / total.value : null);
-  const limitOf = (c) => (currentMonth && c.tagId ? limits.get(String(c.tagId)) ?? null : null);
+  const limitOf = (c) => c.limit ?? null;
   // O link leva o período que a tela mostra (o intervalo dos dados exibidos), nunca o "hoje".
   const periodPhrase = (vm.kpiPeriodPhrase ?? vm.periodBadge ?? "").toLowerCase();
   const openCategory = (opts, closeDetails) => {

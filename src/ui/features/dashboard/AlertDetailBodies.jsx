@@ -8,7 +8,7 @@ import { ConversionReceipt } from "./MoneyBits.jsx";
 import { moneyWidthEm } from "./moneyWidth.js";
 import { useHeadStyle } from "./HeadStyle.jsx";
 import { atomicMoney } from "./atomicMoney.jsx";
-import { barLayout, daysLeftText, entriesText, growthRows, monthLabel, rhythmForecast } from "./overviewDetailFigures.js";
+import { barLayout, daysLeftText, entriesText, monthLabel } from "./overviewDetailFigures.js";
 import {
   baselineText,
   moneyRound,
@@ -387,14 +387,13 @@ const startDayOf = (range) => Number(/^\d{4}-\d{2}-(\d{2})/.exec(String(range?.s
 export function RhythmBody({ rhythm, alerts }) {
   const d = rhythm.detail;
   if (!d || !d.currency) return null;
-  const forecast = rhythmForecast({ spent: d.spent, periodIncome: d.periodIncome, elapsedDays: d.elapsedDays, periodDays: d.periodDays });
+  const forecast = d.forecast;
   if (!forecast) return null;
   const tone = LEVEL_TONE[rhythm.level];
   const green = tone === "green";
   const noun = d.fullMonth ? "mês" : "período";
   const endDay = startDayOf(d.range) + d.periodDays - 1;
-  const onTrack = (alerts ?? []).flatMap((a) => a.on_track_categories ?? []);
-  const growth = growthRows(alerts, onTrack, d.currency);
+  const growth = d.growth ?? [];
   const chartColor = BALANCE_TONES[tone].dot;
   // Sobra (verde) = renda − previsão; Diferença = previsão − renda: sempre dos valores exibidos.
   const gap = green ? forecast.surplus : forecast.diff;

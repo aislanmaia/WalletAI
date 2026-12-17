@@ -9,8 +9,8 @@ import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
 import { InvoicesCard } from "../features/dashboard/InvoicesCard.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
-import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
-import { invoicesCardState } from "../features/dashboard/invoicesView.js";
+import { useDashboardPeriod } from "../features/dashboard/useDashboardPeriod.js";
+import { useOverview } from "../features/dashboard/useOverview.js";
 import { readShape, writeShape } from "../features/dashboard/dashboardShape.js";
 
 /** `true` só depois de `ms` seguidos de `on` (a barra de progresso não pisca em carga curta). */
@@ -51,15 +51,21 @@ export function DashboardPage({
 }) {
   const { mounted, isMobile } = stateCtrl;
   const [pageRef, band] = useContentBand();
-  const upcomingLive = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
-  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, sessionSettled, isMobile, clientView });
-  // Sessão ainda carregando: os próximos 14 dias também estão por chegar.
-  const upcomingData = model.sessionPending ? { ...upcomingLive, status: "loading", rows: [], hasContent: false } : upcomingLive;
-  // O formato da próxima visita: havia faturas dos cartões? (só com a leitura feita)
-  // Só leituras que se sabem completas guardam o formato (erro e falha parcial não dizem quantas faturas há).
-  const invoicesKind = invoicesCardState(model.invoices);
+  const period = useDashboardPeriod({ organizationId });
+  // UMA chamada ao servidor para a tela inteira (SPEC § 3): o resultado desce pelo modelo.
+  const overview = useOverview({
+    organizationId,
+    dateStart: period.appliedRange.start,
+    dateEnd: period.appliedRange.end,
+    recentLimit: 4,
+    upcomingDays: 14,
+    refreshToken: transactionsRefreshToken,
+    enabled: Boolean(organizationId) && period.todayReady,
+  });
+  const model = useDashboardModel({ organizationId, transactionsRefreshToken, sessionSettled, isMobile, clientView, period, overview });
+  // O formato da próxima visita: havia faturas dos cartões? Só leituras que se sabem completas o guardam.
   const invoiceCount = model.invoices.entries?.length ?? 0;
-  const invoicesShapeKnown = invoicesKind === "invoices" || invoicesKind === "none-due" || invoicesKind === "no-card";
+  const invoicesShapeKnown = model.invoices.status === "ready" && model.invoices.failedCards === 0;
   useEffect(() => {
     if (organizationId && invoicesShapeKnown) writeShape(organizationId, { invoiceRows: invoiceCount });
   }, [organizationId, invoicesShapeKnown, invoiceCount]);
@@ -76,11 +82,11 @@ export function DashboardPage({
   // Slot explícito (inclusive `null`) vence; sem slot valem os cards, cada um com o próprio `hasContent`.
   // O card de faturas está sempre presente (com organização); os próximos 14 dias reservam o lugar se na última visita havia itens.
   const shape = readShape(model.shapeOrgId);
-  const reserveUpcoming = upcomingData.status === "loading" && shape.upcomingRows > 0;
+  const reserveUpcoming = model.upcoming.status === "loading" && shape.upcomingRows > 0;
   const invoices = "invoices" in slots
     ? slots.invoices
     : model.invoices.status !== "idle" || model.sessionPending ? <div data-testid="invoices-slot"><InvoicesCard vm={vm} /></div> : null;
-  const upcoming = "upcoming" in slots ? slots.upcoming : upcomingData.hasContent || reserveUpcoming ? <UpcomingCard vm={vm} upcoming={upcomingData} /> : null;
+  const upcoming = "upcoming" in slots ? slots.upcoming : model.upcoming.hasContent || reserveUpcoming ? <UpcomingCard vm={vm} upcoming={model.upcoming} /> : null;
   // Troca de período: o que é do período fica no lugar, esmaecido (nunca esvazia).
   const dim = (testId, node) => (
     <div data-testid={testId} aria-busy={model.isRefreshing ? "true" : undefined} style={model.dimStyle}>{node}</div>
