@@ -32,6 +32,7 @@ import { SORT_OPTIONS, alertTarget, filterView, homeState, inviteCopy } from "./
 
 const PATH = "/investments";
 const INVITE_DISMISSED_NOTICE = "Convite escondido por 30 dias.";
+const REFRESH_ERROR_NOTICE = "Não foi possível atualizar a lista. Mostrando a que já estava na tela.";
 
 /** O que a tela mostra enquanto lê a primeira vez (B1 §5): as medidas dos blocos, sem número inventado. */
 function HomeSkeleton({ isMobile }) {
@@ -79,14 +80,20 @@ function HomeError({ onRetry }) {
 
 /**
  * Sem a leitura nova na mão (troca de ordem), a tela continua com a última da MESMA organização (A5: nada pisca); outra
- * organização nunca herda a leitura da anterior.
+ * organização nunca herda a leitura da anterior. Erro 403/404 apaga a última leitura (quem perdeu o acesso não a vê de
+ * volta ao tentar de novo); outro erro de uma troca de ordem mantém a última leitura e devolve `refreshError`.
  */
-function useStickyData(resource, organizationId) {
-  const last = useRef({ organizationId: null, data: null });
-  if (resource.status === "ready" && resource.data) last.current = { organizationId, data: resource.data };
-  else if (last.current.organizationId !== organizationId) last.current = { organizationId: null, data: null };
-  if (resource.status === "loading" && last.current.organizationId === organizationId && last.current.data) {
-    return { ...resource, status: "ready", data: last.current.data, isRefreshing: true };
+function useStickyData(resource, organizationId, sort) {
+  const last = useRef({ organizationId: null, data: null, sort: null });
+  const lost = resource.status === "error" && (resource.error?.forbidden || resource.error?.notFound);
+  if (resource.status === "ready" && resource.data) last.current = { organizationId, data: resource.data, sort };
+  else if (lost || last.current.organizationId !== organizationId) last.current = { organizationId: null, data: null, sort: null };
+  const mine = last.current.organizationId === organizationId && last.current.data;
+  if (resource.status === "loading" && mine) {
+    return { ...resource, status: "ready", data: last.current.data, isRefreshing: true, shownSort: last.current.sort };
+  }
+  if (resource.status === "error" && mine) {
+    return { ...resource, status: "ready", data: last.current.data, error: null, refreshError: resource.error, shownSort: last.current.sort };
   }
   return resource;
 }
@@ -112,19 +119,28 @@ export function PortfolioHomeScreen({ isMobile = false, organizationId, navigate
   const [sheet, setSheet] = useState(false);
   const [snoozedOpen, setSnoozedOpen] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [hiddenInvite, setHiddenInvite] = useState(null);
+  const inviteSending = useRef(false);
   const advance = useRef(false);
   const swipe = useSwipeActions();
 
-  const resource = useStickyData(usePortfolioSummary({ organizationId, sort }), organizationId);
+  const resource = useStickyData(usePortfolioSummary({ organizationId, sort }), organizationId, sort);
   const state = homeState(resource);
   const data = state === "active" || state === "empty" ? resource.data : null;
   const today = data?.today ?? null;
 
   useClearPortfolioNoticeOnOrganizationChange(organizationId);
+  // A leitura nova falhou (não por acesso): a lista que está na tela fica, a ordem volta à dela e o aviso diz o que houve.
+  const refreshError = resource.refreshError ?? null;
+  useEffect(() => {
+    if (!refreshError) return;
+    showPortfolioNotice({ id: "portfolio-refresh-error", text: REFRESH_ERROR_NOTICE, isMobile, router, arrivePath: PATH });
+    if (resource.shownSort && resource.shownSort !== sort) setSort(resource.shownSort);
+  }, [refreshError]); // eslint-disable-line react-hooks/exhaustive-deps
   const alerts = useAlertActions({ organizationId, today, isMobile, clientName, router, arrivePath: PATH, data });
 
   // Trocar de organização descarta tudo o que era da anterior: filtro, janelas e painel.
-  useEffect(() => { setFilter(null); setDialog(null); setSheet(false); setSnoozedOpen(false); }, [organizationId]);
+  useEffect(() => { setFilter(null); setDialog(null); setSheet(false); setSnoozedOpen(false); setHiddenInvite(null); }, [organizationId]);
   // O filtro de uma classe que sumiu da leitura (a carteira mudou) cai sozinho.
   const filtered = data && filter ? filterView(data, filter) : null;
   useEffect(() => { if (filter && data && !filtered) setFilter(null); }, [filter, data, filtered]);
@@ -147,15 +163,18 @@ export function PortfolioHomeScreen({ isMobile = false, organizationId, navigate
   ] : []);
 
   const dismissInvite = async (invite) => {
-    if (inviteBusy) return;
+    if (inviteSending.current) return;
+    inviteSending.current = true;
     setInviteBusy(true);
     try {
       const result = await updateInstitution(organizationId, invite.account_id, { detail_invite_dismissed: true });
+      setHiddenInvite(invite.account_id);
       notifyPortfolioChanged(organizationId, { accountId: invite.account_id });
-      showPortfolioNotice({ id: `invite:${invite.account_id}`, text: INVITE_DISMISSED_NOTICE, undo: result?.undo ?? null, isMobile, router, arrivePath: PATH, organizationId, accountId: invite.account_id });
+      showPortfolioNotice({ id: `invite:${invite.account_id}`, text: INVITE_DISMISSED_NOTICE, undo: result?.undo ?? null, isMobile, router, arrivePath: PATH, organizationId, accountId: invite.account_id, onUndone: () => setHiddenInvite(null) });
     } catch (error) {
       showPortfolioNotice({ id: `invite-error:${Date.now()}`, text: alertErrorText(error?.response?.data?.detail?.error ?? null), isMobile, router, arrivePath: PATH });
     } finally {
+      inviteSending.current = false;
       setInviteBusy(false);
     }
   };
@@ -173,7 +192,7 @@ export function PortfolioHomeScreen({ isMobile = false, organizationId, navigate
     body = <PortfolioEmptyState isMobile={isMobile} onCreate={openCreate} />;
   } else {
     const activeAlerts = sortAlerts(data.alerts?.active).filter((alert) => !alerts.hiddenKeys.has(alert.alert_key));
-    const invite = inviteCopy(data.detail_invite);
+    const invite = data.detail_invite?.account_id === hiddenInvite ? null : inviteCopy(data.detail_invite);
     const cards = [
       <TotalCard key="total" data={data} isMobile={isMobile} onClassPress={setFilter} onIdlePress={(accountId) => go(`${PATH}/idle/${accountId}`)} />,
       <ReturnsCard key="returns" data={data} isMobile={isMobile} onRespond={openAnswer} onCheckNow={openCheck} />,
@@ -191,7 +210,7 @@ export function PortfolioHomeScreen({ isMobile = false, organizationId, navigate
                 swipe={swipe}
                 busy={alerts.busyKeys.has(alert.alert_key)}
                 onOpen={() => { const target = alertTarget(alert); if (target) go(target); }}
-                onPrimary={() => (alert.kind === "maturity" ? go(alertTarget(alert)) : setDialog({ type: "check", accountId: alert.open_target?.id ?? alert.subject_id }))}
+                onPrimary={() => (alert.kind === "maturity" ? (alertTarget(alert) ? go(alertTarget(alert)) : null) : setDialog({ type: "check", accountId: alert.open_target?.id ?? alert.subject_id }))}
                 onSnooze={alerts.snooze}
                 onDismiss={alerts.dismiss}
               />
@@ -234,7 +253,7 @@ export function PortfolioHomeScreen({ isMobile = false, organizationId, navigate
     <div data-page="investments" data-state={state} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0 }}>
       {header}
       {body}
-      {sheet ? (
+      {sheet && (state === "active" || state === "empty") ? (
         <PortfolioMobileMenu empty={empty} sort={sort} onSort={setSort} onCreate={openCreate} onCheck={openCheck} onFlow={openFlow} onClose={() => setSheet(false)} />
       ) : null}
       {snoozedOpen ? (

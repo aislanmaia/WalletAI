@@ -13,7 +13,6 @@ function FilterRow({ row, isMobile, onOpen }) {
     <button
       type="button"
       data-filter-row={row.id}
-      aria-label={`${row.name}, ${fmtMoney(row.value)}`}
       onClick={() => onOpen(row.target)}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

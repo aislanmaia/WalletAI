@@ -11,7 +11,7 @@ const card = (isMobile) => ({ padding: isMobile ? CARD_PAD.mobile : CARD_PAD.des
 /**
  * Cartão “Investido” (B1 I10–I19, I-M5–I-M9, I50): o total (consolidado só com cotação, R-G2), a barra por classe da moeda
  * base com a legenda clicável e o dinheiro parado, e uma barra por outra moeda (nunca soma moedas). Computador: tudo no mesmo
- * cartão, com o título “Em reais · …” acima de cada barra. Celular: a base no cartão do total (sem o título) e cada outra
+ * cartão, com o título “Em reais · …” acima de cada barra. Celular: a base no cartão do total (sem o título, salvo se a primeira não é a moeda base) e cada outra
  * moeda num cartão próprio.
  */
 export function TotalCard({ data, isMobile = false, onClassPress, onIdlePress }) {
@@ -45,7 +45,7 @@ export function TotalCard({ data, isMobile = false, onClassPress, onIdlePress })
     <>
       <Card data-spec="I-M5" style={card(true)}>
         {totals}
-        {first ? bar(first, false) : null}
+        {first ? bar(first, first.currency !== base) : null}
       </Card>
       {rest.map((breakdown) => (
         <Card key={breakdown.currency} data-spec="I-M9" style={{ ...card(true), gap: SPACE[6] }}>

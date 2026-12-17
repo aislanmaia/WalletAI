@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 
 import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { BAR_H, INVESTMENT_CLASS_COLOR, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens";
-import { MONEY_SIZES, TYPE } from "../../../typography";
+import { TYPE } from "../../../typography";
 import { fmtDate, fmtMoney, fmtParamMoney, signOf } from "../model/portfolioFormat.js";
 import { ValueOriginTag } from "./ValueOriginTag.jsx";
 
@@ -26,7 +26,7 @@ const countText = (segment) => {
 };
 
 /**
- * R-I4, R-G13: as partes da barra (`SegmentedBar`), uma por classe, na ordem que o servidor mandou (a tela não reordena).
+ * R-I4, R-G13: as partes da barra, uma por classe, na ordem que o servidor mandou (a tela não reordena).
  * O dinheiro parado NÃO é parte: entra no total e fica fora da barra. Classe com valor ausente segue `null` (a legenda
  * mostra “—”, nunca zero). Rótulo “Renda fixa · 2 investimentos” (Q-B1-4); “Sem detalhe · {instituição}”.
  */
@@ -183,7 +183,7 @@ function IdleLine({ item, acknowledged, today, isMobile, onIdlePress }) {
 }
 
 /**
- * Barra por classe de UMA moeda (B1 I14–I17): `SegmentedBar variant="home"` com `INVESTMENT_CLASS_COLOR`, legenda com
+ * Barra por classe de UMA moeda (B1 I14–I17): barra própria (segmentos com `INVESTMENT_CLASS_COLOR`, sem `SegmentedBar`), legenda local de 2 colunas com
  * valor (`onClassPress(asset_class)` abre o filtro; sem sublinhado) e, abaixo, uma linha de dinheiro parado por instituição
  * (`onIdlePress(account_id)` abre “O que tem aqui?”). `breakdown` = um item de E1 `classes_by_currency`. `title` é o texto
  * do bloco (“Em reais · R$ 98.100,95 na barra, por classe”). Parado reconhecido (`acknowledgedIds`) vira “Dinheiro parado

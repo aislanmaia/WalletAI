@@ -103,7 +103,6 @@ function MobileRow({ inst, today, inProgress, monthLabel, onOpen }) {
     <button
       type="button"
       data-institution-row={inst.account_id}
-      aria-label={ariaName(inst)}
       onClick={() => onOpen(inst.account_id)}
       style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto 14px", gap: `${SPACE[2]}px ${SPACE[10]}px`, alignItems: "center", width: "100%", boxSizing: "border-box", padding: `${SPACE[12]}px ${SPACE[14]}px`, borderTop: `1px solid ${T.grayLight}`, borderLeft: 0, borderRight: 0, borderBottom: 0, background: "transparent", textAlign: "left", cursor: "pointer", font: "inherit", color: T.ink, minHeight: TOUCH_TARGET }}
     >

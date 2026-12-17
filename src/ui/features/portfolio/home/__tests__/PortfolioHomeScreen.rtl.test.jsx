@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { computeAccessibleName } from "dom-accessibility-api";
 import { describe, expect, it } from "vitest";
 
 import { fail, hold, ok } from "../../model/__tests__/portfolioHttpDouble.js";
@@ -38,6 +39,120 @@ describe("B1 §5 carregando", () => {
     expect(screen.getByText("R$ 112.540,00")).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Carregando investimentos" })).toBeNull();
     await act(async () => slow.release(ok(base)));
+  });
+});
+
+describe("revisão #510: leitura que falha depois de a tela já ter dados", () => {
+  const pickName = async () => {
+    fireEvent.click(screen.getByRole("button", { name: /ordem: maior valor primeiro/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "nome" }));
+  };
+
+  it("item 1: depois de 403 na troca de ordem, “Tentar de novo” mostra o esqueleto e nunca a carteira antiga", async () => {
+    const slow = hold();
+    let named = 0;
+    install((call) => (call.params.sort === "name" ? (++named === 1 ? fail(403) : slow.reply()) : ok(base)));
+    mount();
+    await screen.findByText("R$ 112.540,00");
+    await pickName();
+    expect(await screen.findByText("Não foi possível carregar seus investimentos.")).toBeTruthy();
+    expect(text()).not.toMatch(/R\$ 112\.540/);
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("status", { name: "Carregando investimentos" })).toBeTruthy();
+    expect(text()).not.toMatch(/R\$ 112\.540/);
+    await act(async () => slow.release(ok(base)));
+  });
+
+  it("item 2: troca de ordem que falha com 5xx mantém a lista na tela, avisa e volta à ordem que está sendo mostrada", async () => {
+    install((call) => (call.params.sort === "name" ? fail(500) : ok(base)));
+    mount();
+    await screen.findByText("R$ 112.540,00");
+    await pickName();
+    expect(await screen.findByText(/Não foi possível atualizar a lista/)).toBeTruthy();
+    expect(screen.getByText("R$ 112.540,00")).toBeTruthy();
+    expect(screen.queryByText("Não foi possível carregar seus investimentos.")).toBeNull();
+    expect(screen.getByRole("button", { name: /ordem: maior valor primeiro/ })).toBeTruthy();
+  });
+
+  it("item 2: 403 na troca de ordem continua sendo erro (quem perdeu o acesso não vê o dado)", async () => {
+    install((call) => (call.params.sort === "name" ? fail(403) : ok(base)));
+    mount();
+    await screen.findByText("R$ 112.540,00");
+    await pickName();
+    expect(await screen.findByText("Não foi possível carregar seus investimentos.")).toBeTruthy();
+    expect(text()).not.toMatch(/R\$ 112\.540/);
+  });
+});
+
+describe("revisão #510: itens menores", () => {
+  it("item 3: aviso de vencimento sem destino não navega no botão principal", async () => {
+    const data = clone(base);
+    for (const alert of data.alerts.active) if (alert.kind === "maturity") delete alert.open_target;
+    install(data);
+    const { navigate } = mount();
+    await screen.findByText("R$ 112.540,00");
+    fireEvent.click(screen.getByRole("button", { name: "Ver o investimento" }));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("item 4: no celular carregando o ⋯ não abre a folha de ações", async () => {
+    install(() => new Promise(() => {}));
+    mount({ isMobile: true });
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações de Investimentos" }));
+    expect(screen.queryByRole("menu", { name: "Ações de Investimentos" })).toBeNull();
+  });
+
+  it("item 4: no celular com erro o ⋯ não abre a folha de ações", async () => {
+    install(() => fail(500));
+    mount({ isMobile: true });
+    await screen.findByText("Não foi possível carregar seus investimentos.");
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações de Investimentos" }));
+    expect(screen.queryByRole("menu", { name: "Ações de Investimentos" })).toBeNull();
+  });
+
+  it("item 5: “Agora não” some na hora ao gravar, não grava duas vezes e volta com Desfazer", async () => {
+    const undo = { method: "PATCH", path: "/v1/investments/institutions/<id:4>", body: { detail_invite_dismissed: false } };
+    const gate = hold();
+    const calls = [];
+    install(base, [
+      { method: "PATCH", match: /institutions\/(<id:4>|%3Cid%3A4%3E)$/, reply: (c) => { calls.push(c); return c.data.detail_invite_dismissed === false ? ok({ institution: {} }) : gate.reply(); } },
+    ]);
+    mount();
+    await screen.findByText("R$ 112.540,00");
+    const later = screen.getByRole("button", { name: "Agora não" });
+    fireEvent.click(later);
+    fireEvent.click(later);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(calls).toHaveLength(1);
+    await act(async () => gate.release(ok({ institution: {}, undo })));
+    await screen.findByText("Convite escondido por 30 dias.");
+    expect(document.querySelector("[data-detail-invite]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(document.querySelector("[data-detail-invite]")).not.toBeNull());
+  });
+
+  it("item 6: a linha do celular e a do filtro têm o texto visível como nome (selos, idade e ganho entram)", async () => {
+    install(base);
+    mount({ isMobile: true });
+    await screen.findByText("R$ 112.540,00");
+    for (const row of document.querySelectorAll("[data-institution-row]")) {
+      expect(row.hasAttribute("aria-label")).toBe(false);
+      expect(computeAccessibleName(row).replace(/\s+/g, "")).toBe(row.textContent.replace(/[\s·]+/g, ""));
+    }
+    expect(document.querySelectorAll("[data-institution-row]").length).toBeGreaterThan(0);
+    fireEvent.click(legend("BRL", /Renda fixa/));
+    const filterRow = document.querySelector("[data-filter-row]");
+    expect(filterRow.hasAttribute("aria-label")).toBe(false);
+    expect(computeAccessibleName(filterRow)).toContain(filterRow.querySelector("span span:nth-child(2)").textContent);
+  });
+
+  it("item 7: no celular, se a primeira barra não é a moeda base, ela leva o título da moeda", async () => {
+    const data = clone(base);
+    data.classes_by_currency = data.classes_by_currency.filter((c) => c.currency === "USD");
+    install(data);
+    mount({ isMobile: true });
+    await screen.findByText(/Em dólar · /);
   });
 });
 
@@ -289,13 +404,13 @@ describe("B1 filtro por classe (R-I16)", () => {
     expect(screen.getByText("2 investimentos · R$ 56.348,00")).toBeTruthy();
     expect(screen.getByText("XP · vence 09/01/2027 · conferido há 15 dias")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remover filtro Renda fixa" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "CDB XP 110% do CDI, R$ 34.180,42" }));
+    fireEvent.click(screen.getByRole("button", { name: /^CDB XP 110% do CDI.*R\$ 34\.180,42$/ }));
     expect(navigate).toHaveBeenLastCalledWith("/investments/<id:8>");
     fireEvent.click(screen.getByRole("button", { name: "Remover filtro Renda fixa" }));
     expect(screen.getByText("Por instituição")).toBeTruthy();
     fireEvent.click(legend("BRL", /Sem detalhe/));
     expect(screen.getByText("1 instituição · R$ 12.098,40")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Nubank, R$ 12.098,40" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Nubank.*R\$ 12\.098,40$/ }));
     expect(navigate).toHaveBeenLastCalledWith("/accounts/<id:4>");
     fireEvent.keyDown(screen.getByRole("button", { name: "Remover filtro Sem detalhe" }), { key: "Escape" });
     expect(screen.getByText("Por instituição")).toBeTruthy();
