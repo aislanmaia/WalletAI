@@ -299,6 +299,25 @@ describe("CLI (run)", () => {
     );
   });
 
+  it("DEFAULT_PATHS inclui a Carteira de Investimentos (pasta, subpastas de Minhas Contas e as 6 páginas)", () => {
+    expect(DEFAULT_PATHS).toEqual(
+      expect.arrayContaining([
+        "src/ui/features/portfolio/**",
+        "src/ui/features/accounts/overview/**",
+        "src/ui/features/accounts/detail/**",
+        ...["InvestmentsPage", "InvestmentCreatePage", "IdleDeclarationPage", "InvestmentDetailPage", "PortfolioCheckPage", "AccountDetailPage"].map((n) => `src/ui/pages/${n}.jsx`),
+      ]),
+    );
+  });
+
+  it("caminho padrão da Carteira que ainda não existe é pulado em silêncio; ao existir, entra na varredura", () => {
+    const dir = make();
+    expect(run([], { cwd: dir, index }).out).not.toMatch(/não encontrado/);
+    mkdirSync(path.join(dir, "src/ui/features/portfolio/home"), { recursive: true });
+    writeFileSync(path.join(dir, "src/ui/features/portfolio/home/H.jsx"), "export const h = { fontSize: 13 };\n");
+    expect(run([], { cwd: dir, index }).out).toMatch(/portfolio\/home\/H\.jsx:1:/);
+  });
+
   it("pasta padrão de Cartões que ainda não existe é pulada em silêncio; caminho explícito inexistente continua erro", () => {
     const dir = make();
     const r = run([], { cwd: dir, index });
