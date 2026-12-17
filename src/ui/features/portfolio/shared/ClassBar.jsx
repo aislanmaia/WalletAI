@@ -60,7 +60,7 @@ function LegendRow({ part, isMobile, onClassPress, first }) {
     width: "100%",
     boxSizing: "border-box",
     padding: isMobile ? `0 ${SPACE[2]}px` : `${SPACE[6]}px ${SPACE[8]}px`,
-    ...(isMobile ? null : { margin: `0 -${SPACE[8]}px`, width: `calc(100% + ${SPACE[16]}px)` }),
+    ...(isMobile ? null : { margin: `0 -${SPACE[8]}px`, width: `calc(100% + ${SPACE[16]}px)` }), // tokens-ok: o fundo do hover sangra 8 de cada lado, o texto fica na borda da barra
     minHeight: isMobile ? TOUCH_TARGET : undefined,
     border: 0,
     borderTop: isMobile && !first ? `1px solid ${T.grayLight}` : 0,
