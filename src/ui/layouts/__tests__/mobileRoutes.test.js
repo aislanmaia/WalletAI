@@ -13,6 +13,7 @@ describe("mobileTopConfig (what the phone top shows per route)", () => {
     ["/recurring", "Recorrências"],
     ["/rhythm", "Ritmo de gastos"],
     ["/accounts", "Contas"],
+    ["/investments", "Meus Investimentos"],
     ["/cards", "Cartões"],
     ["/reports", "Relatórios"],
     ["/profile/account", "Meu Perfil"],
@@ -61,5 +62,29 @@ describe("profile on the phone", () => {
   it.each(["/profile/account", "/profile/organization", "/profile/integrations", "/profile/billing", "/profile/security"])("%s is a main screen: large title 'Meu Perfil' that collapses into the 44px bar", (path) => {
     expect(mobileTopConfig(path)).toEqual({ kind: "main", title: "Meu Perfil" });
     expect(mobileTopMode(mobileTopConfig(path))).toBe("large");
+  });
+});
+
+describe("mobileTopConfig: Carteira de Investimentos (SPEC-telas A7)", () => {
+  it("o lote é tela de dentro com '‹' sem rótulo e Cancelar (CF-M1)", () => {
+    expect(mobileTopConfig("/investments/check")).toEqual({
+      kind: "inner", title: "Conferir valores", back: { label: "", to: "/investments" }, action: { label: "Cancelar", to: "/investments" },
+    });
+  });
+
+  it.each(["/investments/new/quick", "/investments/new/complete", "/investments/idle/acc1"])("%s usa o molde do cadastro de Dívidas (CR-M1)", (path) => {
+    expect(mobileTopConfig(path)).toEqual({ kind: "inner", title: "", back: { label: "", to: "/investments" }, action: { label: "Cancelar", to: "/investments" } });
+  });
+
+  it("o detalhe do investimento tem título grande que sobe para a barra e volta para a lista (DI-M1)", () => {
+    expect(mobileTopConfig("/investments/pos1")).toEqual({ kind: "inner", title: "", back: { label: "Investimentos", to: "/investments" }, largeTitle: true });
+    expect(mobileTopMode(mobileTopConfig("/investments/pos1"))).toBe("compact");
+  });
+
+  it("o detalhe da conta (/accounts/$id) é tela de dentro com título grande (DC-M1); conciliar continua 'Conciliar extrato'", () => {
+    expect(mobileTopConfig("/accounts/acc1")).toEqual({ kind: "inner", title: "", back: { label: "Contas", to: "/accounts" }, largeTitle: true });
+    expect(mobileTopConfig("/accounts/acc1/reconcile")).toMatchObject({ kind: "inner", title: "Conciliar extrato" });
+    expect(mobileTopConfig("/accounts/acc1/reconcile/imp1")).toMatchObject({ kind: "inner", title: "Conciliar extrato" });
+    expect(mobileTopConfig("/accounts/acc1/reconcile/imp1/undo")).toMatchObject({ kind: "inner", title: "Desfazer importação" });
   });
 });

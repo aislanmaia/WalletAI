@@ -13,6 +13,7 @@ const MAIN_TITLES = {
   accounts: "Contas",
   cards: "Cartões",
   debts: "Dívidas",
+  investments: "Meus Investimentos",
   reports: "Relatórios",
   profile: "Meu Perfil",
 };
@@ -28,6 +29,19 @@ export function mobileTopConfig(pathname) {
     if (third === "reconcile") return { kind: "inner", title: parts[4] === "undo" ? "Desfazer importação" : "Conciliar fatura", back };
     if (third === "commitments") return { kind: "inner", title: "Compromissos", back };
     return { kind: "inner", title: "Lançamentos do cartão", back };
+  }
+  if (seg === "investments" && id) {
+    // Carteira (SPEC-telas A7): lote e cadastro são telas de dentro com "‹" sem rótulo e "Cancelar" à direita (CF-M1, CR-M1);
+    // o detalhe do investimento tem o nome como título grande que sobe para a barra (DI-M1). A tela troca o rótulo do
+    // voltar pela instituição quando souber (`useMobileTop`).
+    const home = "/investments";
+    if (id === "check") return { kind: "inner", title: "Conferir valores", back: { label: "", to: home }, action: { label: "Cancelar", to: home } };
+    if (id === "new" || id === "idle") return { kind: "inner", title: "", back: { label: "", to: home }, action: { label: "Cancelar", to: home } };
+    return { kind: "inner", title: "", back: { label: "Investimentos", to: home }, largeTitle: true };
+  }
+  // Detalhe da conta (DC-M1): uma rota só para a conta corrente e a instituição; a tela diz de onde veio (`useMobileTop`).
+  if (seg === "accounts" && id && !third) {
+    return { kind: "inner", title: "", back: { label: "Contas", to: "/accounts" }, largeTitle: true };
   }
   if (seg === "accounts" && id) {
     return { kind: "inner", title: third === "reconcile" && parts[4] === "undo" ? "Desfazer importação" : "Conciliar extrato", back: { label: "Contas", to: "/accounts" } };

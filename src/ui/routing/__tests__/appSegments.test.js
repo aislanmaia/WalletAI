@@ -3,6 +3,8 @@ import {
   AUTH_ROUTE_SEGMENTS,
   finclaMainOutletRemountKey,
   firstPathSegment,
+  accountRouteParams,
+  investmentRouteParams,
   isAuthRouteSegment,
 } from "../appSegments.js";
 
@@ -73,5 +75,48 @@ describe("appSegments", () => {
     expect(finclaMainOutletRemountKey("/debts/new/quick")).toBe("/debts");
     expect(finclaMainOutletRemountKey("/debts/new/complete")).toBe("/debts");
     expect(finclaMainOutletRemountKey("/debts/abc")).toBe("/debts/abc");
+  });
+});
+
+describe("appSegments: Carteira de Investimentos (SPEC-telas A7)", () => {
+  it("investments é segmento autenticado (o menu e o título do celular dependem disso)", () => {
+    expect(AUTH_ROUTE_SEGMENTS).toContain("investments");
+    expect(isAuthRouteSegment("investments")).toBe(true);
+  });
+
+  it("a lista e o cadastro compartilham a chave de remontagem (lista fica montada atrás no computador)", () => {
+    const k = finclaMainOutletRemountKey;
+    expect(k("/investments")).toBe("/investments");
+    expect(k("/investments/new/quick")).toBe("/investments");
+    expect(k("/investments/new/complete")).toBe("/investments");
+    expect(k("/investments/new/quick/")).toBe("/investments");
+  });
+
+  it("lote, detalhe e 'O que tem aqui?' remontam (chave própria)", () => {
+    const k = finclaMainOutletRemountKey;
+    expect(k("/investments/check")).not.toBe(k("/investments"));
+    expect(k("/investments/pos1")).not.toBe(k("/investments"));
+    expect(k("/investments/idle/acc1")).not.toBe(k("/investments"));
+    expect(k("/investments/new/other")).not.toBe(k("/investments"));
+  });
+
+  it("investmentRouteParams: id, modo, conta e lote; new, check e idle nunca são id", () => {
+    const none = { positionId: null, mode: null, accountId: null, check: false };
+    expect(investmentRouteParams("/investments")).toEqual(none);
+    expect(investmentRouteParams("/investments/pos%201")).toEqual({ ...none, positionId: "pos 1" });
+    expect(investmentRouteParams("/investments/new/quick")).toEqual({ ...none, mode: "quick" });
+    expect(investmentRouteParams("/investments/new/COMPLETE")).toEqual({ ...none, mode: "complete" });
+    expect(investmentRouteParams("/investments/check")).toEqual({ ...none, check: true });
+    expect(investmentRouteParams("/investments/idle/acc1")).toEqual({ ...none, accountId: "acc1" });
+    for (const bad of ["/investments/new", "/investments/new/other", "/investments/new/quick/x", "/investments/check/x", "/investments/idle", "/investments/idle/a/b", "/investments/p/extra", "/accounts/a", "/"]) {
+      expect(investmentRouteParams(bad)).toEqual(none);
+    }
+  });
+
+  it("accountRouteParams: só /accounts/{id}; conciliar e a lista não são o detalhe", () => {
+    expect(accountRouteParams("/accounts/acc1")).toEqual({ accountId: "acc1" });
+    expect(accountRouteParams("/accounts")).toEqual({ accountId: null });
+    expect(accountRouteParams("/accounts/acc1/reconcile")).toEqual({ accountId: null });
+    expect(accountRouteParams("/investments/acc1")).toEqual({ accountId: null });
   });
 });
