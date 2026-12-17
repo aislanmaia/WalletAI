@@ -91,6 +91,19 @@ describe("gravar por E8 (PATCH)", () => {
     expect(body).toEqual({ ticker: "VALE3", quantity: "0.5", dividends_received: null });
   });
 
+  it("posição sem product_type: mostra “Outro”, mas trocar só o nome manda só o nome (sem product_type)", async () => {
+    let body;
+    const quick = positionDetail({ product_type: null, name: "Registro rápido", conditions: { ...positionDetail().conditions, product_type: null, yield_kind: null, yield_value: null, maturity_on: null, liquidity: null } });
+    http = installCreateHttp({ over: [GET(quick), PATCH((c) => { body = c.data; return ok({ position: quick, undo: null }); })] });
+    mount();
+    await screen.findByDisplayValue("Registro rápido");
+    type("Nome", "Renomeado");
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toEqual({ name: "Renomeado" });
+    expect("product_type" in body).toBe(false);
+  });
+
   it("sem mudança não chama o servidor: volta ao detalhe", async () => {
     http = installCreateHttp({ over: [GET(), PATCH(() => ok({ position: positionDetail(), undo: null }))] });
     const { navigate } = mount();
