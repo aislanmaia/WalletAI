@@ -6,7 +6,8 @@
 
 const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const finite = (n) => typeof n === "number" && Number.isFinite(n);
-const amountOf = (money) => (money && Number.isFinite(Number(money.amount)) ? Number(money.amount) : null);
+// `amount: null` é "não sei", nunca zero (`Number(null)` é 0).
+const amountOf = (money) => (money && money.amount != null && money.amount !== "" && Number.isFinite(Number(money.amount)) ? Number(money.amount) : null);
 
 /** "2026-08" ou "2026-11-20" → "ago" / "nov". */
 export function monthLabel(value) {

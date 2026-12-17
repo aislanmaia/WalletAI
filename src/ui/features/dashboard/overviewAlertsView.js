@@ -20,7 +20,8 @@ export const CARD_MAX_LINES = 3;
 const MONTHS_LONG = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-const num = (money) => (money ? Number(money.amount) : null);
+// `amount: null` é "não sei": vira `null` (e "—"), nunca `Number(null)` = 0.
+const num = (money) => (money && money.amount != null && money.amount !== "" ? Number(money.amount) : null);
 const ABSENT = "—";
 /** Com centavos (lançamentos). Ausência é "—", nunca zero. */
 export const moneyText = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(num(money), money.currency) : ABSENT);
