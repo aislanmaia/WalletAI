@@ -21,7 +21,12 @@ const BOM = {
   level: "on_track",
   parts: [{ text: "Gastou " }, { text: "R$ 613", bold: true }, { text: " a menos que o previsto até hoje" }],
   detailParts: [{ text: "Mês deve fechar dentro da renda" }],
-  detail: { spent: 1387, expected: 2000, diff: -613, points: -15.325, monthlyIncome: 4000, periodIncome: 4000, currency: "BRL", tone: "green", fullMonth: true, elapsedDays: 15, periodDays: 30, range: { start: "2026-04-01", end: "2026-04-30" } },
+  // `forecast` e `growth` chegam prontos do servidor (`pace.forecast`, `pace.growth`): 1387 ÷ 15 × 30 = 2774 de previsão.
+  detail: {
+    spent: 1387, expected: 2000, diff: -613, points: -15.325, monthlyIncome: 4000, periodIncome: 4000, currency: "BRL", tone: "green", fullMonth: true, elapsedDays: 15, periodDays: 30, range: { start: "2026-04-01", end: "2026-04-30" },
+    forecast: { projected: 2774, projectedRound: 2774, incomeRound: 4000, diff: -1226, surplus: 1226, spentPerDay: 92.47, overIncome: 0, remainingDays: 15, target: null },
+    growth: [],
+  },
 };
 const CATS = { id: "c1", level: "on_track", type: "categories_on_track", on_track_baseline_months: [], on_track_categories: [] };
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
@@ -187,7 +192,7 @@ describe("AlertsDrawer — detalhe do ritmo", () => {
   });
 
   it("âmbar: título do gasto acima do previsto, 'Diferença' e 'Para fechar dentro da renda'", () => {
-    const over = { ...BOM, level: "attention", detailParts: [{ text: "Gasto acima do previsto até hoje" }], detail: { ...BOM.detail, spent: 2100, diff: 100, points: 2.5, tone: "amber" } };
+    const over = { ...BOM, level: "attention", detailParts: [{ text: "Gasto acima do previsto até hoje" }], detail: { ...BOM.detail, spent: 2100, diff: 100, points: 2.5, tone: "amber", forecast: { projected: 4200, projectedRound: 4200, incomeRound: 4000, diff: 200, surplus: 0, spentPerDay: 140, overIncome: 0, remainingDays: 15, target: 127 } } };
     mount(response, { alertId: "rhythm", rhythm: over });
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Gasto acima do previsto até hoje");
     expect(screen.getByTestId("alert-diff").parentElement).toHaveTextContent("DiferençaR$ 200");

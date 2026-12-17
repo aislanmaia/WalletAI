@@ -135,3 +135,99 @@ export function overviewApi(options = {}) {
 
   return { state, calls, handlers };
 }
+
+// ── Um período montado a partir de poucos números ──────────────────────────────────────────────────
+const pad2 = (n) => String(n).padStart(2, "0");
+const parseYmd = (s) => new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
+const fmtYmd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const addDays = (s, n) => {
+  const d = parseYmd(s);
+  d.setDate(d.getDate() + n);
+  return fmtYmd(d);
+};
+const daysBetween = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 86400000);
+const round2 = (n) => Math.round(n * 100) / 100;
+const whole = (n) => Math.round(n);
+
+/** Pontos de atraso do ritmo: até 10 pontos acima do previsto é atenção; acima disso, urgente (regra do servidor). */
+const paceLevel = (points) => (points <= 0 ? "on_track" : points <= 10 ? "attention" : "urgent");
+
+/**
+ * Resposta de um PERÍODO de um mês montada a partir dos números que importam ao ritmo (o resto vem do exemplo do contrato):
+ * `declaredIncome` = renda mensal de referência (`null` = sem renda: sem previsto), `totalIncome` = receita do período,
+ * `spent` = gasto bruto, `refunds` = estornos. Faz o mesmo que o servidor: previsto até hoje = renda × dias passados ÷ dias do
+ * período; diferença em pontos da renda; nível pelo limite de 10 pontos; previsão (`pace.forecast`) e a curva diária.
+ */
+export function overviewForPeriod({ today = "2026-04-15", start, end, declaredIncome = 4800, totalIncome = 3000, spent = 2000, refunds = 0, over = {}, scenario = "overview_current_month" } = {}) {
+  const days = daysBetween(start, end) + 1;
+  const containsToday = start <= today && today <= end;
+  const state = containsToday ? "current" : end < today ? "closed" : "future";
+  const elapsed = state === "current" ? daysBetween(start, today) + 1 : state === "closed" ? days : 0;
+  const upTo = state === "current" ? today : end;
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  const lastOfMonth = fmtYmd(new Date(Number(end.slice(0, 4)), Number(end.slice(5, 7)), 0));
+  const net = spent - refunds;
+  const reference = declaredIncome != null && sameMonth ? { monthly_income: money(declaredIncome), period_income: money(declaredIncome), prorated: !(start.endsWith("-01") && end === lastOfMonth) } : null;
+  const expectedToDate = reference && elapsed > 0 ? (declaredIncome * elapsed) / days : null;
+  const diff = expectedToDate === null ? null : net - expectedToDate;
+  const points = diff === null ? null : (diff / declaredIncome) * 100;
+  const pace = expectedToDate === null
+    ? null
+    : (() => {
+        const projected = (net / elapsed) * days;
+        const left = declaredIncome - net;
+        const remaining = days - elapsed;
+        return {
+          applies_to_today: containsToday,
+          monthly_income: money(declaredIncome),
+          period_income: money(declaredIncome),
+          expected_to_date: money(round2(expectedToDate)),
+          spent_to_date: money(net),
+          diff: money(round2(diff)),
+          points: round2(points),
+          level: paceLevel(points),
+          elapsed_days: elapsed,
+          period_days: days,
+          days_in_month: days,
+          full_month: reference.prorated === false,
+          forecast: {
+            projected: money(round2(projected)),
+            projected_whole: money(whole(projected)),
+            income_whole: money(whole(declaredIncome)),
+            diff_whole: money(whole(projected) - whole(declaredIncome)),
+            surplus_whole: money(Math.max(0, whole(declaredIncome) - whole(projected))),
+            spent_per_day: money(round2(net / elapsed)),
+            spent_per_day_whole: money(whole(net / elapsed)),
+            over_income: money(Math.max(0, net - declaredIncome)),
+            over_income_whole: money(Math.max(0, whole(net - declaredIncome))),
+            remaining_days: remaining,
+            target_per_day: remaining > 0 && left > 0 ? money(round2(left / remaining)) : null,
+            target_per_day_whole: remaining > 0 && left > 0 ? money(whole(left / remaining)) : null,
+          },
+          growth: [],
+        };
+      })();
+  const curveSpent = elapsed > 0 ? Array.from({ length: elapsed }, (_, i) => ({ date: addDays(start, i), cumulative: (i === elapsed - 1 ? net : round2((net * (i + 1)) / elapsed)).toFixed(2) })) : [];
+  const curveExpected = reference && sameMonth ? Array.from({ length: days }, (_, i) => ({ date: addDays(start, i), value: round2((declaredIncome * (i + 1)) / days).toFixed(2) })) : [];
+  return overviewResponse(
+    {
+      period: { start, end, today, state, contains_today: containsToday, up_to: upTo, is_whole_month: start.endsWith("-01") && end === lastOfMonth, within_one_month: sameMonth, days, elapsed_days: elapsed },
+      assessment: { statement_month: start.slice(0, 7) },
+      totals: {
+        from: start,
+        up_to: upTo,
+        has_activity: totalIncome > 0 || spent > 0,
+        income: money(totalIncome),
+        gross_expenses: money(spent),
+        refunds: money(refunds),
+        expenses: money(net),
+        result: money(totalIncome - net),
+        income_reference: reference,
+      },
+      pace,
+      spending_curve: { from: start, up_to: upTo, last_point_date: elapsed > 0 ? addDays(start, elapsed - 1) : null, spent: curveSpent, expected: curveExpected },
+      ...over,
+    },
+    scenario,
+  );
+}

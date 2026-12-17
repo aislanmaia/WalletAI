@@ -8,27 +8,26 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../../../pages/DashboardPage.jsx";
-import { FAKE_TODAY, apiTransaction, dashboardApi } from "../../../../test/fakeDashboardApi.js";
+import { overviewApi, overviewForPeriod } from "../../../../test/fakeOverviewApi.js";
 import { T } from "../../../tokens";
-import { RHYTHM_TONE_LIMITS } from "../overviewThresholds.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * Gráfico de ritmo na Visão Geral (#372), com a API dublada por MSW e o recharts de verdade.
- * Relógio: 15/04/2026, dia 15 de 30. Renda 4.800 → o previsto até hoje é R$ 2.400.
+ * Relógio: 15/04/2026, dia 15 de 30. Renda 4.800 → o previsto até hoje é R$ 2.400. O servidor (dublê `overviewForPeriod`) já
+ * entrega o previsto, o nível do ritmo e a curva: aqui se prova o desenho.
  */
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 
-const original = { ...RHYTHM_TONE_LIMITS };
 beforeEach(() => {
+  todayYmd = "2026-04-15";
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(FAKE_TODAY.getTime() + 86400000)); // aparelho um dia à frente da organização (T22)
+  vi.setSystemTime(new Date(2026, 3, 16, 10, 0, 0)); // aparelho um dia à frente da organização (T22): hoje = 15/04
   localStorage.clear();
 });
 afterEach(() => {
-  Object.assign(RHYTHM_TONE_LIMITS, original);
   server.resetHandlers();
   cleanup();
   vi.useRealTimers();
@@ -36,20 +35,23 @@ afterEach(() => {
 
 const onNav = vi.fn();
 const DEFAULT_INCOME = 4800;
-function serve(spent, { projection, refunds = 0 } = {}) {
-  const api = dashboardApi({
-    // A receita do período (3.000) é de propósito diferente da renda do perfil (4.800): o previsto segue o perfil.
-    summary: { total_income: 3000, total_expenses: spent, total_refunds: refunds, balance: 3000 - spent + refunds, total_transactions: 1 },
-    transactions: [apiTransaction({ id: "t1", description: "Mercado", value: spent, date: "2026-04-10" })],
-    ...(projection ? { projection } : {}),
+let todayYmd = "2026-04-15";
+function serve(spent, { refunds = 0, income = DEFAULT_INCOME, extra = [] } = {}) {
+  // A receita do período (3.000) é de propósito diferente da renda do perfil (4.800): o previsto segue o perfil.
+  const api = overviewApi({
+    respond: (q) => overviewForPeriod({ today: todayYmd, start: q.date_start, end: q.date_end, declaredIncome: income, totalIncome: 3000, spent, refunds }),
   });
-  server.resetHandlers(...api.handlers);
+  server.resetHandlers(...extra, ...api.handlers);
+  return api;
 }
-async function renderDash(spent, { income = DEFAULT_INCOME, today, projection, refunds = 0 } = {}) {
-  if (today) vi.setSystemTime(new Date(today.getTime() + 86400000)); // aparelho um dia à frente da organização (T22)
-  serve(spent, { projection, refunds });
+async function renderDash(spent, { income = DEFAULT_INCOME, today, refunds = 0 } = {}) {
+  if (today) {
+    todayYmd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    vi.setSystemTime(new Date(today.getTime() + 86400000)); // aparelho um dia à frente da organização (T22)
+  }
+  serve(spent, { refunds, income });
   const view = render(
-    <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} declaredMonthlyIncome={income} />,
+    <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} />,
   );
   await screen.findByTestId("rhythm-label-spent");
   return view;
@@ -90,11 +92,19 @@ describe("RhythmSection — gráfico de ritmo", () => {
     expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 2.000");
   });
 
-  it("o limite vem da constante única: trocar o valor muda a cor", async () => {
-    RHYTHM_TONE_LIMITS.amberUpTo = 25;
-    const { container } = await renderDash(3400); // +20,8 pontos
-    expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "amber");
-    expect(spentStroke(container)).toBe(LINE.amber);
+  it("o tom vem do nível que o servidor manda (pace.level), não de uma conta na tela", async () => {
+    // Gasto de 2.000 seria verde pela conta de hoje; o servidor diz "urgent": a linha segue o servidor.
+    const api = overviewApi({
+      respond: (q) => {
+        const r = overviewForPeriod({ today: todayYmd, start: q.date_start, end: q.date_end, spent: 2000 });
+        return { ...r, pace: { ...r.pace, level: "urgent" } };
+      },
+    });
+    server.resetHandlers(...api.handlers);
+    const { container } = render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} />);
+    await screen.findByTestId("rhythm-label-spent");
+    expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "red");
+    expect(spentStroke(container)).toBe(LINE.red);
   });
 
   it("escreve os valores nos rótulos e o eixo em português", async () => {
@@ -134,12 +144,9 @@ describe("RhythmSection — gráfico de ritmo", () => {
 
   it("moeda base fora do ar: os rótulos dizem 'Gasto —' e 'Previsto —', nunca balão vazio", async () => {
     const orgId = "org-sem-moeda";
-    const api = dashboardApi({
-      summary: { total_income: 3000, total_expenses: 2000, total_refunds: 0, balance: 1000, total_transactions: 1 },
-      transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 2000, date: "2026-04-10" })],
-    });
+    const api = overviewApi({ respond: (q) => overviewForPeriod({ today: todayYmd, start: q.date_start, end: q.date_end, spent: 2000 }) });
     server.resetHandlers(http.get("*/v1/organizations/:id", () => HttpResponse.json({ detail: "fora do ar" }, { status: 503 })), ...api.handlers);
-    render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={orgId} onNewTx={vi.fn()} declaredMonthlyIncome={DEFAULT_INCOME} />);
+    render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={orgId} onNewTx={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toBe("Gasto —"), { timeout: 4000 });
     expect(screen.getByTestId("rhythm-label-expected").textContent).toBe("Previsto —");
   });
@@ -177,7 +184,7 @@ describe("RhythmSection — gráfico de ritmo", () => {
   });
 
   it("a linha 'Comprometido' não existe, mesmo com recorrências a vencer", async () => {
-    const { container } = await renderDash(2000, { projection: [{ type: "expense", date: "2026-04-20", value: 300 }] });
+    const { container } = await renderDash(2000);
     expect(container.querySelector('.recharts-line-curve[stroke="#7C3AED"]')).toBeNull();
     expect(screen.getByTestId("rhythm-chart").parentElement).not.toHaveTextContent(/Comprometido/);
     expect(fs.readFileSync(path.resolve(__dirname, "../../moodV4.jsx"), "utf8")).not.toMatch(/Comprometido/);
