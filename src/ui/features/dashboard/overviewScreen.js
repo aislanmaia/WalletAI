@@ -236,9 +236,10 @@ export function buildOverviewScreen(data, ctx) {
   const { pace, paceTone } = paceView(data?.pace ?? null);
   const income = data?.totals?.income_reference ?? null;
   const assessment = data?.assessment ?? null;
-  const statementMonthKey = assessment?.statement_month ?? period?.start ?? null;
+  // The month comes from the server or from the period on screen; never from the device clock (date foundation lock).
+  const statementMonthKey = assessment?.statement_month ?? period?.start ?? ctx.appliedRange?.start ?? null;
   const monthIndex = Number(MONTH_NUMBER.exec(String(statementMonthKey ?? ""))?.[1]) - 1;
-  const statementMonth = monthName(Number.isFinite(monthIndex) ? monthIndex : new Date().getMonth());
+  const statementMonth = Number.isFinite(monthIndex) ? monthName(monthIndex) : "";
   const balance = data?.balance ?? null;
   const accountBalances = accountBalancesView(balance);
   const statement = assessment?.situation
