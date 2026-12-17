@@ -271,6 +271,13 @@ describe("Q-B6-2 · modo edição: formFromPosition, positionPatchBody, validate
     expect(positionPatchBody({ ...eq, dividendsText: "" }, eq)).toEqual({ dividends_received: null });
     expect(positionPatchBody({ ...eq, quantityText: "150", averageText: "31,50", ticker: " vale3 " }, eq)).toEqual({ ticker: "VALE3", quantity: "150", average_price: "31.50" });
   });
+  it("posição sem product_type (registro rápido): o formulário mostra “Outro”, mas o PATCH nunca manda product_type sem a pessoa escolher", () => {
+    const quick = positionDetail({ product_type: null, conditions: { ...positionDetail().conditions, product_type: null } });
+    const base = formFromPosition(quick);
+    expect(base.productType).toBe("other");
+    expect(positionPatchBody({ ...base, name: "Renomeado" }, base)).toEqual({ name: "Renomeado" });
+    expect(positionPatchBody(base, base)).toEqual({});
+  });
   it("validação do modo edição ignora o que não se edita e mantém os textos de A8", () => {
     const eq = formFromPosition(equityDetail());
     expect(validateEditStep({ ...eq, ticker: "", quantityText: "" })).toMatchObject({ ticker: "Informe o código.", quantity: "Informe a quantidade." });
