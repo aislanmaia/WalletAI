@@ -1,14 +1,8 @@
 import React from "react";
 
-import { SPACE, T } from "../tokens.js";
-import { TYPE } from "../typography.js";
+import { InvestmentDetailScreen } from "../features/portfolio/detail/InvestmentDetailScreen.jsx";
 
-/** ESQUELETO de `/investments/$positionId` (B6). O conteúdo é do pacote T4. O nome do investimento vira o título quando houver dados. */
+/** `/investments/$positionId` (B6). A organização e o id vêm do mapa `pages` do `App`; a chave descarta a tela ao trocar de organização ou de investimento. */
 export function InvestmentDetailPage({ isMobile = false, organizationId, positionId }) {
-  void organizationId;
-  return (
-    <div data-page="investment-detail" data-position-id={positionId ?? undefined} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
-      <h1 style={{ ...(isMobile ? TYPE.largeTitle : TYPE.emptyTitle), margin: 0, color: T.ink }}>Investimento</h1>
-    </div>
-  );
+  return <InvestmentDetailScreen key={`${organizationId}:${positionId}`} organizationId={organizationId} positionId={positionId} isMobile={isMobile} />;
 }
