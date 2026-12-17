@@ -124,3 +124,17 @@ describe("achado 3: 'Tentar de novo' relê também as seções que dependem da q
     expect(asked).toEqual(expect.arrayContaining(["invoices_due", "balance", "assessment", "alerts"]));
   });
 });
+
+describe("achado 4: a seção do ritmo da renda (pace) que falha mostra o erro dela, com a nova tentativa própria", () => {
+  it("o erro aparece no lugar da barra de renda; 'Tentar de novo' pede o pace e a marca volta", async () => {
+    serve({ sectionErrors: { pace: "piece_failed" } });
+    await renderDash();
+    const text = await screen.findByText("Não foi possível carregar o ritmo da renda.");
+    expect(screen.queryByTestId("overview-income-mark")).toBeNull();
+    delete api.state.sectionErrors.pace;
+    fireEvent.click(within(text.closest('[data-testid="section-error"]')).getByRole("button", { name: "Tentar de novo" }));
+    await screen.findByTestId("overview-income-mark");
+    expect(api.calls.overview.at(-1).sections.split(",")).toEqual(expect.arrayContaining(["pace"]));
+    expect(screen.queryByText("Não foi possível carregar o ritmo da renda.")).toBeNull();
+  });
+});

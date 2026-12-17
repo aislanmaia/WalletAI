@@ -163,6 +163,8 @@ export function useDashboardModel({
     overview: sectionStatus(["assessment"], { errorOnWholeFailure: false }),
     // O ritmo se desenha sobre o total do período: sem os totais (ou sem a curva) o bloco erra.
     rhythm: sectionStatus(["totals", "spending_curve"]),
+    // O ritmo da renda (a marca e o tom da barra): sozinho pode falhar sem derrubar os totais.
+    pace: sectionStatus(["pace"], { errorOnWholeFailure: false }),
     where: sectionStatus(["spending_by_category"]),
     recent: sectionStatus(["recent_transactions"]),
   };
@@ -171,6 +173,7 @@ export function useDashboardModel({
     stats: () => retryNames(["totals"]),
     balance: () => retryNames(["balance"]),
     rhythm: () => retryNames(["totals", "spending_curve"].filter((n) => sectionFailed(n))),
+    pace: () => retryNames(["pace"]),
     where: () => retryNames(["spending_by_category"]),
     recent: () => retryNames(["recent_transactions"]),
     upcoming: () => retryNames(["upcoming_recurring"]),
