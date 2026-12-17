@@ -29,6 +29,17 @@ beforeEach(() => { notifyPortfolioChanged.mockReset(); replayUndo.mockReset(); r
 afterEach(async () => { clearPortfolioNotice(); await flush(); cleanup(); });
 
 describe("portfolioNotice (aviso pós-gravação com Desfazer, sem cronômetro)", () => {
+  it("Desfazer recusado com 409 NEWER_CHECK_EXISTS (F31): diz para desfazer primeiro a conferência mais recente", async () => {
+    replayUndo.mockRejectedValue(httpError(409, "NEWER_CHECK_EXISTS", {}));
+    showPortfolioNotice({ id: "n9", text: "Conferência salva.", undo: BE_UNDO, organizationId: "org-1" });
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
+    await flush();
+    expect(screen.getByText("Desfaça primeiro a conferência mais recente desta instituição.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Desfazer/ })).toBeNull();
+    expect(notifyPortfolioChanged).not.toHaveBeenCalled();
+  });
+
   it("mostra o texto e o Desfazer fora da árvore da tela (sobrevive a ela desmontar)", async () => {
     const { unmount } = render(<div>tela</div>);
     showPortfolioNotice({ id: "n1", text: "3 conferências salvas em 15/12.", undo: { run: vi.fn() } });

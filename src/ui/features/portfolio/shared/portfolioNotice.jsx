@@ -13,6 +13,9 @@ import { notifyPortfolioChanged } from "../model/portfolioInvalidation.js";
  * própria no `body`. Um só aviso por vez; sai ao clicar em “Desfazer”, quando outro entra, quando a rota sai de
  * `arrivePath` (próxima ação) ou quando a organização muda.
  */
+/** F31: o E14 só desfaz a conferência mais nova da instituição (409 `NEWER_CHECK_EXISTS`). */
+const NEWER_CHECK_NOTICE = "Desfaça primeiro a conferência mais recente desta instituição.";
+
 let host = null;
 let root = null;
 let stopRouter = null;
@@ -67,8 +70,9 @@ export function showPortfolioNotice({ id, text, undo = null, isMobile = false, o
       });
     }
   };
-  const failed = () => {
-    render({ id: `${id}:undo-failed`, label: SAVE_FAILED_NOTICE }, undefined, isMobile, dataSpec);
+  const failed = (error) => {
+    const newer = error?.response?.data?.detail?.error === "NEWER_CHECK_EXISTS";
+    render({ id: `${id}:undo-failed`, label: newer ? NEWER_CHECK_NOTICE : SAVE_FAILED_NOTICE }, undefined, isMobile, dataSpec);
     watchRouter();
   };
   const undoKey = undo && !undo.run && undo.path ? newUndoKey() : null;
@@ -80,8 +84,8 @@ export function showPortfolioNotice({ id, text, undo = null, isMobile = false, o
           await run();
           if (organizationId) notifyPortfolioChanged(organizationId, { accountId, positionId });
           onUndone?.();
-        } catch {
-          failed();
+        } catch (error) {
+          failed(error);
         }
       }
     : undefined;
