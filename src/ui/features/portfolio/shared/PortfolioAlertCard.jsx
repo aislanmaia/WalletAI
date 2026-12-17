@@ -8,9 +8,9 @@ import { TYPE } from "../../../typography";
 import { alertAriaName, alertBadge, alertName, alertPrimaryLabel, alertSentence } from "./alertModel.js";
 import { SnoozeMenu } from "./SnoozeMenu.jsx";
 
-const pill = { ...TYPE.stateTag, display: "inline-flex", alignItems: "center", gap: SPACE[6], padding: "3px 10px", borderRadius: RADIUS.pill, background: T.amberLight, color: T.amberInk, whiteSpace: "nowrap", alignSelf: "flex-start" }; // tokens-ok: PILL_PAD
+const pill = { ...TYPE.stateTag, display: "inline-flex", alignItems: "center", gap: SPACE[4], padding: "3px 8px", lineHeight: "14px", borderRadius: RADIUS.pill, background: T.amberLight, color: T.amberInk, whiteSpace: "nowrap", alignSelf: "flex-start" }; // tokens-ok: PILL_PAD
 
-const link = { ...TYPE.chipValue, background: "transparent", border: 0, padding: `0 ${SPACE[8]}px`, color: T.inkMid, cursor: "pointer", font: "inherit", minHeight: CONTROL_H.sm, borderRadius: RADIUS.option };
+const link = { ...TYPE.chipValue, background: "transparent", border: 0, padding: `0 ${SPACE[14]}px`, color: T.inkMid, cursor: "pointer", minHeight: CONTROL_H.md, borderRadius: RADIUS.control };
 
 /**
  * Aviso da carteira (B10 §3, R-AV2/R-AV3): selo âmbar escrito, frase com o nome em negrito e a ação principal em contorno
@@ -35,14 +35,14 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
       type="button"
       aria-label={alertAriaName(alert)}
       onClick={() => onOpen?.(alert)}
-      style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[6], textAlign: "left", background: "transparent", border: 0, padding: 0, cursor: "pointer", font: "inherit", color: T.ink, minHeight: isMobile ? TOUCH_TARGET : undefined }}
+      style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? undefined : "center", flexWrap: isMobile ? undefined : "wrap", gap: isMobile ? SPACE[6] : SPACE[8], textAlign: "left", background: "transparent", border: 0, padding: 0, cursor: "pointer", fontFamily: "inherit", color: T.ink, minHeight: isMobile ? TOUCH_TARGET : undefined }}
     >
       <span data-alert-badge style={pill}>
         <span aria-hidden="true" style={{ width: SPACE[6], height: SPACE[6], borderRadius: RADIUS.pill, background: T.amber, flex: "none" }} />
         {badge.label}
       </span>
-      <span style={{ ...TYPE.rowText, color: T.ink }}>
-        {sentence.map((part, i) => (part.strong ? <strong key={i}>{part.text}</strong> : <span key={i}>{part.text}</span>))}
+      <span style={{ ...(isMobile ? TYPE.support : TYPE.rowText), color: T.inkMid }}>
+        {sentence.map((part, i) => (part.strong ? <strong key={i} style={{ color: T.ink, ...(isMobile ? { fontWeight: TYPE.chipValue.fontWeight } : null) }}>{part.text}</strong> : <span key={i}>{part.text}</span>))}
       </span>
     </button>
   );
@@ -52,14 +52,14 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
       type="button"
       disabled={busy}
       onClick={() => onPrimary?.(alert)}
-      style={{ ...TYPE.chipValue, minHeight: isMobile ? TOUCH_TARGET : CONTROL_H.sm, padding: `0 ${SPACE[14]}px`, borderRadius: RADIUS.control, border: `1.5px solid ${T.amber}`, background: T.surface, color: T.amberInk, cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1, whiteSpace: "nowrap" }} // tokens-ok: contorno âmbar de 1,5 da prancha
+      style={{ ...TYPE.chipValue, minHeight: isMobile ? TOUCH_TARGET : CONTROL_H.md, padding: `0 ${SPACE[14]}px`, borderRadius: RADIUS.control, border: `1.5px solid ${T.amber}`, background: T.surface, color: T.amberInk, cursor: busy ? "default" : "pointer", whiteSpace: "nowrap", ...(isMobile ? null : { opacity: busy ? 0.6 : actionsVisible ? 1 : 0 }) }} // tokens-ok: contorno âmbar de 1,5 da prancha
     >
       {alertPrimaryLabel(alert)}
     </button>
   );
 
   const secondary = readOnly || isMobile ? null : (
-    <div style={{ display: "flex", gap: SPACE[2], opacity: actionsVisible ? 1 : 0, transition: "opacity 120ms" }}>
+    <div style={{ display: "flex", gap: SPACE[4], opacity: actionsVisible ? 1 : 0 }}>
       <button ref={snoozeRef} type="button" disabled={busy} onClick={() => setMenuOpen((open) => !open)} style={link}>Adiar</button>
       <button type="button" disabled={busy} onClick={() => onDismiss?.(alert)} style={link}>Dispensar</button>
     </div>
@@ -78,13 +78,14 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocusWithin(true)}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false); }}
-      style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "stretch" : "center", gap: isMobile ? SPACE[10] : SPACE[16], padding: isMobile ? SPACE[14] : `${SPACE[14]}px ${SPACE[16]}px`, background: T.surface, border: isMobile ? 0 : `1px solid ${T.border}`, borderRadius: isMobile ? 0 : RADIUS.panel, position: "relative" }}
+      style={{ display: "flex", flexDirection: isMobile && variant === "inline" ? "column" : "row", alignItems: isMobile && variant === "inline" ? "stretch" : "center", gap: isMobile ? SPACE[10] : SPACE[12], minHeight: isMobile ? undefined : 56, padding: isMobile ? SPACE[14] : `${SPACE[8]}px ${SPACE[8]}px ${SPACE[8]}px ${SPACE[14]}px`, background: T.surface, border: isMobile ? 0 : `1px solid ${T.border}`, borderRadius: isMobile ? 0 : RADIUS.chip, position: "relative" }}
     >
       {body}
       <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap" }}>
+        {isMobile && variant === "list" ? null : primary}
         {secondary}
-        {primary}
         {moreButton}
+        {variant === "inline" && isMobile ? null : <span data-chevron aria-hidden="true" style={{ fontSize: 18, lineHeight: 1, color: T.inkGhost, padding: `0 ${SPACE[6]}px` }}>›</span>}{/* tokens-ok: › de 18 (AV7) */}
       </div>
     </div>
   );

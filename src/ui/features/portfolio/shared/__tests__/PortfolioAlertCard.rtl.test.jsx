@@ -131,3 +131,30 @@ describe("PortfolioAlertCard · celular", () => {
     expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
   });
 });
+
+describe("PortfolioAlertCard · uma linha (B10 AV2/AV7, prancha 16/12)", () => {
+  it("computador: selo e frase na mesma linha, ações escondidas até o mouse/foco e “›” sempre", () => {
+    const { container } = mount(cdb);
+    const body = screen.getByRole("button", { name: /Abrir/ });
+    expect(body.style.flexDirection).toBe("row");
+    expect(container.querySelector("[data-chevron]")).not.toBeNull();
+    const primary = screen.getByRole("button", { name: "Ver o investimento" });
+    expect(primary.style.opacity).toBe("0");
+    fireEvent.mouseEnter(container.querySelector("[data-alert-card]"));
+    expect(primary.style.opacity).toBe("1");
+    expect(screen.getByRole("button", { name: "Adiar" }).parentElement.style.opacity).toBe("1");
+  });
+
+  it("computador: foco por teclado dentro do cartão também revela as ações", () => {
+    const { container } = mount(cdb);
+    fireEvent.focus(screen.getByRole("button", { name: "Dispensar" }));
+    expect(screen.getByRole("button", { name: "Ver o investimento" }).style.opacity).toBe("1");
+    expect(container.querySelector("[data-alert-card]")).not.toBeNull();
+  });
+
+  it("celular (lista): sem botão de ação principal, só selo, frase e “›”; abrir leva ao alvo", () => {
+    const { container } = render(<PortfolioAlertCard alert={cdb} today={TODAY} isMobile {...handlers()} />);
+    expect(screen.queryByRole("button", { name: "Ver o investimento" })).toBeNull();
+    expect(container.querySelector("[data-chevron]")).not.toBeNull();
+  });
+});

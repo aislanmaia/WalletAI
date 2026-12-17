@@ -41,6 +41,18 @@ describe("DetailInvite", () => {
     expect(screen.getByText("R$ 12.098,40").tagName).toBe("STRONG");
   });
 
+  it("celular (I-M14): ícone de 36 ao lado do texto, botões lado a lado, padding de CARD_PAD.mobile", () => {
+    const { container } = render(<DetailInvite {...props} isMobile onPrimary={() => {}} onLater={() => {}} />);
+    const section = container.querySelector("[data-detail-invite]");
+    expect(section.style.flexDirection).toBe("row");
+    expect(section.style.padding).toBe("14px 16px");
+    const icon = section.querySelector("span[aria-hidden='true']");
+    expect(icon.style.width).toBe("36px");
+    const buttons = screen.getByRole("button", { name: "Agora não" }).parentElement;
+    expect(buttons.style.flexDirection).toBe("row");
+    expect(buttons.contains(screen.getByRole("button", { name: props.primaryLabel }))).toBe(true);
+  });
+
   it("celular: o mesmo texto, botões de 44 de altura", () => {
     render(<DetailInvite {...props} isMobile onPrimary={() => {}} onLater={() => {}} />);
     expect(screen.getByRole("button", { name: "Agora não" }).style.minHeight).toBe("44px");
