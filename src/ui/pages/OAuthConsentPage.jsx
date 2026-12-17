@@ -274,7 +274,7 @@ function PermissionBlock({ narrow, wantsWrite, allowWrite, onToggleWrite, disabl
         {narrow ? null : <Eye size={ICON} color={T.ink} aria-hidden="true" style={{ flexShrink: 0 }} />}
         <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? SPACE[4] : SPACE[2] }}>
           <span style={{ ...TYPE.rowName }}>Só ver</span>
-          <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>Contas, saldos, cartões, faturas, lançamentos, orçamentos e metas</span>
+          <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>Contas, saldos, cartões, faturas, lançamentos, dívidas, orçamentos e metas</span>
         </span>
       </div>
       {wantsWrite ? (
@@ -282,7 +282,7 @@ function PermissionBlock({ narrow, wantsWrite, allowWrite, onToggleWrite, disabl
           {narrow ? null : <Pencil size={ICON} color={allowWrite && !portfolioOn ? T.ink : T.inkGhost} aria-hidden="true" style={{ flexShrink: 0 }} />}
           <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? SPACE[4] : SPACE[2] }}>
             <span style={{ ...TYPE.rowName }}>Criar e editar lançamentos</span>
-            <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>O app poderá registrar e corrigir lançamentos, orçamentos e metas. Tudo fica marcado e pode ser desfeito em Meu Perfil → Integrações.</span>
+            <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>O app poderá registrar e corrigir lançamentos, dívidas, orçamentos e metas. Tudo fica marcado e pode ser desfeito em Meu Perfil → Integrações.</span>
             {portfolioOn ? <span style={{ ...TYPE.note, color: T.inkGhost }}>A carteira é só leitura</span> : null}
           </span>
           <input
