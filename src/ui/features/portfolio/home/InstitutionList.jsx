@@ -111,11 +111,13 @@ function MobileRow({ inst, today, inProgress, monthLabel, onOpen }) {
       <span style={cell(2, 1, { ...MONEY_SIZES.row, color: T.ink, textAlign: "right", whiteSpace: "nowrap" })}>{fmtMoney(inst.value)}</span>
       <span style={cell(3, "1 / -1", { alignSelf: "center" })}><Chevron /></span>
       <span style={cell(1, 2, { ...TYPE.rowMeta, color: T.inkGhost, display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE[4]}px ${SPACE[6]}px` })}>
-        {meta.never ? <ValueOriginTag kind="stale" label={meta.never} /> : null}
-        {meta.kindWord ? <span>{meta.kindWord}</span> : null}
-        {meta.seals.map((seal) => <ValueOriginTag key={seal.label} kind={seal.kind} label={seal.label} />)}
-        {meta.age ? <span>{meta.age}</span> : null}
-        {meta.extra ? <span><span style={strong}>{meta.extra}</span></span> : null}
+        {[
+          meta.never ? <ValueOriginTag key="never" kind="stale" label={meta.never} /> : null,
+          meta.kindWord ? <span key="kind">{meta.kindWord}</span> : null,
+          ...meta.seals.map((seal) => <ValueOriginTag key={seal.label} kind={seal.kind} label={seal.label} />),
+          meta.age ? <span key="age">{meta.age}</span> : null,
+          meta.extra ? <span key="extra" style={strong}>{meta.extra}</span> : null,
+        ].filter(Boolean).flatMap((node, i) => (i === 0 ? [node] : [<span key={`dot-${i}`} aria-hidden="true">·</span>, node]))}
       </span>
       <span style={cell(2, 2, { ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right", whiteSpace: "nowrap", display: "flex", flexDirection: "column", alignItems: "flex-end" })}>
         {estimated ? <ValueOriginTag kind="estimated" /> : gainNode}
