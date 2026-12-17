@@ -42,6 +42,8 @@ export function useOverview(params) {
     data: initialHit?.value ?? null,
     /** Carimbo do dado vindo do cache (`null` = veio de uma leitura desta tela: sempre atual). */
     dataStamp: initialHit?.stamp ?? null,
+    /** Dia da organização em que `data` foi lido: dado de outro dia nunca vale como atual (esmaece até o novo chegar). */
+    dataDay: initialHit?.stamp.day ?? day,
     /** Chave a que `data` pertence (pode ser a de um período anterior, mantido enquanto o novo chega). */
     dataKey: key,
     error: null,
@@ -71,7 +73,7 @@ export function useOverview(params) {
   if (active) {
     if (state.org === organizationId && state.dataKey === key) {
       data = state.data ?? cached;
-      placeholder = state.data != null ? isStaleStamp(state.dataStamp, stamp) : Boolean(cachedHit?.stale);
+      placeholder = state.data != null ? isStaleStamp(state.dataStamp, stamp) || dayMoved(state.dataDay, day) : Boolean(cachedHit?.stale);
     } else {
       // Erro da chamada inteira neste pedido e nada dele para mostrar: sem dado (a tela mostra o erro). O período
       // anterior só serve de apoio ENQUANTO o novo carrega; depois de falhar, não pode ficar como se fosse atual.
@@ -88,6 +90,8 @@ export function useOverview(params) {
     if (!cur.active) return;
     const { organizationId: org, dateStart: ds, dateEnd: de, sections: secs, recentLimit: rl, upcomingDays: ud } = cur.params;
     const myKey = cur.key;
+    // O contexto de QUANDO o pedido sai (não de quando a resposta chega): é o que o dado guardado vale.
+    const myStamp = cur.stamp;
     const myGeneration = overviewCacheGeneration();
     const mySeq = ++seq.current;
     const myTicket = nextWriteTicket(myKey);
@@ -102,6 +106,7 @@ export function useOverview(params) {
         key: myKey,
         data: own ? (prev.data ?? hit?.value ?? null) : (hit?.value ?? (sameOrg ? prev.data : null)),
         dataStamp: keepsPrev ? prev.dataStamp : hit?.stamp ?? null,
+        dataDay: keepsPrev || (own && prev.data != null) ? prev.dataDay : hit?.stamp.day ?? (sameOrg ? prev.dataDay : myStamp.day),
         dataKey: own || hit ? myKey : sameOrg ? prev.dataKey : myKey,
         error: null,
         fetching: true,
@@ -109,9 +114,11 @@ export function useOverview(params) {
     });
     try {
       const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: secs, recentLimit: rl, upcomingDays: ud });
-      if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, res, myGeneration, live.current.stamp);
+      if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, res, myGeneration, myStamp);
       if (mySeq !== seq.current) return;
-      setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataStamp: null, dataKey: myKey, error: null, fetching: false } : prev));
+      // Respondeu num contexto que já não vale (a moeda base mudou no caminho): fica esmaecido até a leitura nova.
+      const arrivedStale = isStaleStamp(myStamp, live.current.stamp);
+      setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataStamp: arrivedStale ? myStamp : null, dataDay: myStamp.day, dataKey: myKey, error: null, fetching: false } : prev));
     } catch (e) {
       if (mySeq !== seq.current) return;
       setState((prev) => (prev.org === org ? { ...prev, key: myKey, error: e, fetching: false } : prev));
@@ -125,6 +132,7 @@ export function useOverview(params) {
     if (!cur.active || names.length === 0) return;
     const { organizationId: org, dateStart: ds, dateEnd: de, recentLimit: rl, upcomingDays: ud } = cur.params;
     const myKey = cur.key;
+    const myStamp = cur.stamp;
     const myGeneration = overviewCacheGeneration();
     const myVersion = baseVersion.current;
     const myRetry = ++retryId.current;
@@ -140,7 +148,7 @@ export function useOverview(params) {
         if (prev.org !== org || prev.dataKey !== myKey || !prev.data) return prev;
         const next = names.reduce((acc, n) => mergeSection(acc, res, n), prev.data);
         // Fechou a lista de erros: virou uma resposta completa e passa a ser a atual.
-        if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration, live.current.stamp);
+        if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration, myStamp);
         return { ...prev, data: next, dataStamp: null };
       });
     } catch {
@@ -158,7 +166,7 @@ export function useOverview(params) {
       return;
     }
     load();
-  }, [key, refreshToken, active, load]);
+  }, [key, refreshToken, active, load, day]);
 
   // Orçamento alterado e cartão criado: o servidor já descartou o próprio cache na escrita.
   useEffect(() => {
@@ -191,6 +199,9 @@ export function useOverview(params) {
     retryingSection: retrying && retrying.key === key ? retrying.name : null,
   };
 }
+
+/** O dado é de um dia da organização e a tela já está em outro (os dois conhecidos). */
+const dayMoved = (dataDay, day) => dataDay != null && day != null && dataDay !== day;
 
 /** Junta só a chave `name` de `partial` em `base`; a lista de erros troca só as entradas daquela seção. */
 export function mergeSection(base, partial, name) {
