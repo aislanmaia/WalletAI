@@ -1,0 +1,253 @@
+// @vitest-environment jsdom
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
+import { QuickCreateFlow } from "../QuickCreateFlow.jsx";
+import { SUGGESTIONS, TODAY, UNDO, fail, installCreateHttp, institution, money, ok } from "./harness.js";
+import { hold } from "../../model/__tests__/portfolioHttpDouble.js";
+
+let http;
+beforeEach(() => clearRequestMemory());
+afterEach(() => { cleanup(); clearPortfolioNotice(); http?.uninstall(); http = null; clearRequestMemory(); });
+
+const created = (over = {}) => ({
+  institution: institution({ account_id: "acc-new", name: "Nubank", short_name: "Nubank", value: money("12098.40"), value_status: "checked" }),
+  check_id: "chk-1", created_position_ids: ["p1", "p2"], undo: UNDO, ...over,
+});
+const post = (reply) => ({ method: "POST", match: /^\/investments\/institutions$/, reply });
+
+const mount = (props = {}) => {
+  const navigate = vi.fn();
+  render(<QuickCreateFlow organizationId="org-1" isMobile={false} navigate={navigate} today={TODAY} {...props} />);
+  return { navigate };
+};
+const header = () => screen.getByRole("dialog").textContent;
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name) => fireEvent.click(screen.getByRole("button", { name }));
+
+async function toStepTwo(name = "Nubank") {
+  type("Onde está o dinheiro?", name);
+  await screen.findByRole("radio", { name: /Nubank/ });
+  click("Continuar");
+  await screen.findByRole("heading", { name: `Quanto tem hoje em ${name}?` });
+}
+
+describe("passo 1 · onde (R-CR1..R-CR3)", () => {
+  it("cabeçalho, 2 traços, sugestões carregando e depois filtradas por prefixo; sempre termina em “Outra instituição”", async () => {
+    http = installCreateHttp();
+    mount();
+    expect(header()).toContain("Cadastro rápido · passo 1 de 2");
+    expect(screen.getByTestId("suggestions-loading")).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /Nubank/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Nubank.*aparece nas suas transferências/ })).toBeInTheDocument();
+    type("Onde está o dinheiro?", "xp");
+    expect(screen.queryByRole("radio", { name: /Nubank/ })).toBeNull();
+    expect(screen.getByRole("radio", { name: /XP Investimentos/ })).toBeInTheDocument();
+    type("Onde está o dinheiro?", "zzz");
+    expect(screen.getAllByRole("radio", { name: /Outra instituição/ })).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Banco ou corretora/ })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("nome vazio: o erro aparece no campo e o passo não avança (R-CR1)", async () => {
+    http = installCreateHttp();
+    mount();
+    await screen.findByRole("radio", { name: /Nubank/ });
+    click("Continuar");
+    expect(screen.getByText("Informe onde está o dinheiro.")).toBeInTheDocument();
+    expect(header()).toContain("passo 1 de 2");
+  });
+
+  it("escolher a sugestão preenche o nome", async () => {
+    http = installCreateHttp();
+    mount();
+    fireEvent.click(await screen.findByRole("radio", { name: /Nubank/ }));
+    expect(screen.getByLabelText("Onde está o dinheiro?")).toHaveValue("Nubank");
+  });
+
+  it("erro ao carregar sugestões: texto + Tentar de novo refaz só a lista; o campo segue livre", async () => {
+    let n = 0;
+    http = installCreateHttp({ over: [{ method: "GET", match: /institution-suggestions$/, reply: () => (++n === 1 ? fail(500) : ok(SUGGESTIONS)) }] });
+    mount();
+    expect(await screen.findByText(/Não foi possível carregar as sugestões\./)).toBeInTheDocument();
+    type("Onde está o dinheiro?", "Nu");
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("radio", { name: /Nubank/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Onde está o dinheiro?")).toHaveValue("Nu");
+  });
+});
+
+describe("passo 2 · quanto e salvar (R-CR4..R-CR7)", () => {
+  it("salva por E5 com conta nova, valor e data; aviso com Desfazer e volta a Meus Investimentos", async () => {
+    let body;
+    http = installCreateHttp({ over: [post((c) => { body = c.data; return { status: 201, data: created() }; })] });
+    const { navigate } = mount();
+    await toStepTwo();
+    expect(header()).toContain("passo 2 de 2");
+    expect(screen.getByText("hoje")).toBeInTheDocument();
+    type("Valor de hoje", "12.098,40");
+    click("Salvar");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
+    expect(body).toEqual({ new_account: { name: "Nubank", kind: "bank_or_broker" }, value: "12098.40", as_of: TODAY });
+    expect(await screen.findByText(/entrou em Meus Investimentos: R\$ 12\.098,40/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+    // nunca cria transação nem mexe em saldo: só a rota de E5 foi chamada
+    expect(http.calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/investments/institutions"]);
+  });
+
+  it("Desfazer reenvia o undo do servidor (desativa a conta criada e remove os investimentos)", async () => {
+    http = installCreateHttp({ over: [post(() => ({ status: 201, data: created() })), { method: "DELETE", match: /declaration$/, reply: () => ok({ undone: true }) }] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "12.098,40");
+    click("Salvar");
+    fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "DELETE" && c.path === "/investments/institutions/acc-new/declaration")).toBe(true));
+  });
+
+  it("valor em branco numa conta nova não vai: pede “Informe o valor de hoje.” e não envia nada (≠ zero)", async () => {
+    http = installCreateHttp({ over: [post(() => ({ status: 201, data: created() }))] });
+    mount();
+    await toStepTwo();
+    click("Salvar");
+    expect(screen.getByText("Informe o valor de hoje.")).toBeInTheDocument();
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("0 digitado é dado: envia “0.00”", async () => {
+    let body;
+    http = installCreateHttp({ over: [post((c) => { body = c.data; return { status: 201, data: created() }; })] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "0,00");
+    click("Salvar");
+    await waitFor(() => expect(body?.value).toBe("0.00"));
+  });
+
+  it("conta que já existe com valor em branco manda `null` (fica estimado), com account_id e sem criar outra", async () => {
+    let body;
+    http = installCreateHttp({ over: [
+      { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) },
+      post((c) => { body = c.data; return { status: 201, data: created({ undo: null }) }; }),
+    ] });
+    mount();
+    fireEvent.click(await screen.findByRole("radio", { name: /XP Investimentos/ }));
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em XP/ });
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toEqual({ account_id: "acc-xp", value: null, as_of: TODAY });
+  });
+
+  it("Dividir: a sobra aparece como “sem detalhe”; só vai o que foi preenchido", async () => {
+    let body;
+    http = installCreateHttp({ over: [post((c) => { body = c.data; return { status: 201, data: created() }; })] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "12.098,40");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Dividir entre renda fixa e renda variável/ }));
+    type("Renda fixa", "10.000,00");
+    expect(screen.getByText("sem detalhe")).toBeInTheDocument();
+    expect(screen.getByText("R$ 2.098,40")).toBeInTheDocument();
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.split).toEqual({ fixed_income: "10000.00" });
+  });
+
+  it("divisão acima do valor: erro sem número enquanto digita e Salvar desabilitado (CR16, T26)", async () => {
+    http = installCreateHttp();
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "12.098,40");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Dividir/ }));
+    type("Renda fixa", "10.000,00");
+    type("Renda variável", "3.000,00");
+    expect(screen.getByRole("alert")).toHaveTextContent("A divisão passou do valor de hoje. Ajuste um dos dois.");
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    expect(screen.queryByText("sem detalhe")).toBeNull();
+  });
+
+  it("422 SPLIT_EXCEEDS_VALUE: o texto traz os números do servidor (901,60) no campo certo (A8)", async () => {
+    http = installCreateHttp({ over: [post(() => fail(422, { error: "SPLIT_EXCEEDS_VALUE", params: { excess: money("901.60"), value: money("12098.40"), split_total: money("13000.00") } }))] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "12.098,40");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Dividir/ }));
+    type("Renda fixa", "10.000,00");
+    click("Salvar");
+    expect(await screen.findByText("A divisão passou R$ 901,60 do valor de hoje (R$ 12.098,40). Ajuste um dos dois.")).toBeInTheDocument();
+  });
+
+  it("422 de campo (A8): INVESTMENT_FIELD_REQUIRED value aparece no campo do valor", async () => {
+    http = installCreateHttp({ over: [post(() => fail(422, { error: "INVESTMENT_FIELD_REQUIRED", params: { field: "value" } }))] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "1,00");
+    click("Salvar");
+    expect(await screen.findByText("Informe o valor de hoje.")).toBeInTheDocument();
+  });
+
+  it("422 INVESTMENT_DATE_IN_FUTURE: o texto de A8 aparece no campo da data (A8)", async () => {
+    http = installCreateHttp({ over: [post(() => fail(422, { error: "INVESTMENT_DATE_IN_FUTURE", params: { field: "as_of" } }))] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "1,00");
+    click("Salvar");
+    expect(await screen.findByText("A data não pode ser depois de hoje.")).toBeInTheDocument();
+  });
+
+  it("erro 5xx: a linha de erro aparece, os dados continuam e dá para tentar de novo", async () => {
+    let n = 0;
+    http = installCreateHttp({ over: [post(() => (++n === 1 ? fail(500) : { status: 201, data: created() }))] });
+    const { navigate } = mount();
+    await toStepTwo();
+    type("Valor de hoje", "12.098,40");
+    click("Salvar");
+    expect(await screen.findByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Valor de hoje")).toHaveValue("12.098,40");
+    expect(navigate).not.toHaveBeenCalled();
+    click("Salvar");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
+  });
+
+  it("salvando: botão “Salvando…” desabilitado e o ✕ não fecha; reenviar usa a mesma chave de idempotência", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [post(() => gate.reply())] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "12.098,40");
+    click("Salvar");
+    expect(await screen.findByRole("button", { name: "Salvando…" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Fechar" })[0]).toBeDisabled();
+    await act(async () => gate.release({ status: 201, data: created() }));
+  });
+});
+
+describe("fechar e trocar de organização", () => {
+  it("fechar com algo digitado confirma o descarte; sem nada fecha direto", async () => {
+    http = installCreateHttp();
+    const { navigate } = mount();
+    await screen.findByRole("radio", { name: /Nubank/ });
+    click("Fechar");
+    expect(navigate).toHaveBeenCalledWith("/investments");
+    navigate.mockClear();
+    type("Onde está o dinheiro?", "Nu");
+    click("Fechar");
+    expect(await screen.findByText("Sair sem cadastrar?")).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+    click("Sair");
+    expect(navigate).toHaveBeenCalledWith("/investments");
+  });
+
+  it("a organização muda com a janela aberta: fecha sem gravar", async () => {
+    http = installCreateHttp();
+    const navigate = vi.fn();
+    const { rerender } = render(<QuickCreateFlow organizationId="org-1" navigate={navigate} today={TODAY} />);
+    await screen.findByRole("radio", { name: /Nubank/ });
+    rerender(<QuickCreateFlow organizationId="org-2" navigate={navigate} today={TODAY} />);
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+});

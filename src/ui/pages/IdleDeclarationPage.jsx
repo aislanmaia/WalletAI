@@ -1,14 +1,17 @@
 import React from "react";
+import { useRouter } from "@tanstack/react-router";
 
-import { SPACE, T } from "../tokens.js";
-import { TYPE } from "../typography.js";
+import { IdleDeclarationFlow } from "../features/portfolio/create/IdleDeclarationFlow.jsx";
+import { navigateTo } from "./InvestmentCreatePage.jsx";
 
-/** ESQUELETO de `/investments/idle/$accountId` (B5 “O que tem aqui?”). O conteúdo é do pacote T3. */
-export function IdleDeclarationPage({ isMobile = false, organizationId, accountId }) {
-  void organizationId;
-  return (
-    <div data-page="idle-declaration" data-account-id={accountId ?? undefined} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
-      <h1 style={{ ...(isMobile ? TYPE.largeTitle : TYPE.emptyTitle), margin: 0, color: T.ink }}>O que tem aqui?</h1>
-    </div>
-  );
+/** `/investments/idle/$accountId` (B5 “O que tem aqui?”): janela no computador, página no celular. `?from=account` volta ao detalhe da conta. */
+export function IdleDeclarationPage({ isMobile = false, organizationId, accountId, navigate: navigateProp = null, from = null }) {
+  const router = useRouter({ warn: false });
+  const navigate = React.useCallback((path) => {
+    if (navigateProp) navigateProp(path);
+    else navigateTo(router, path);
+  }, [navigateProp, router]);
+  const origin = from ?? (router?.state?.location?.search?.from ? String(router.state.location.search.from) : null);
+  if (!accountId) return <div data-page="idle-declaration" />;
+  return <IdleDeclarationFlow organizationId={organizationId} accountId={accountId} isMobile={isMobile} navigate={navigate} router={router} from={origin} />;
 }
