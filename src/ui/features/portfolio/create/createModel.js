@@ -7,7 +7,7 @@
  * que ficou em branco.
  */
 import { currencyInfo } from "../../../money/currencyRegistry.js";
-import { moneyInputStatus, parseMoneyInputFor } from "../../../money/moneyInput.js";
+import { currencyUsesDotDecimal, moneyInputStatus, parseMoneyInputFor } from "../../../money/moneyInput.js";
 import { amountOf, fmtDate, fmtMoney, ABSENT } from "../model/portfolioFormat.js";
 
 export const INVESTMENTS_PATH = "/investments";
@@ -32,13 +32,44 @@ export function readAmount(text, currency = "BRL") {
   return { status: "ok", decimal: n.toFixed(placesOf(currency)) };
 }
 
-/** Número decimal (quantidade, taxa) do campo: aceita vírgula; vazio `empty`, ilegível ou ≤ 0 `invalid`. */
+/**
+ * Número decimal (quantidade, taxa) do campo; vazio `empty`, ilegível ou ≤ 0 `invalid`. Com vírgula e ponto vale o que vem por último
+ * como decimal (“1.234,56”, “1,234.56”); só vírgula = decimal; só um ponto = decimal (“0.005” nunca vira 5); vários pontos = milhar.
+ */
 export function readNumber(text) {
-  const raw = String(text ?? "").trim();
+  const raw = String(text ?? "").trim().replace(/\s/g, "");
   if (raw === "") return { status: "empty", decimal: null };
-  const normalized = raw.replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  const lastComma = raw.lastIndexOf(",");
+  const lastDot = raw.lastIndexOf(".");
+  let normalized;
+  if (lastComma >= 0 && lastDot >= 0) {
+    const decimalMark = lastComma > lastDot ? "," : ".";
+    const thousandsMark = decimalMark === "," ? "." : ",";
+    normalized = raw.split(thousandsMark).join("").replace(decimalMark, ".");
+  } else if (lastComma >= 0) {
+    normalized = (raw.match(/,/g) ?? []).length > 1 ? raw.split(",").join("") : raw.replace(",", ".");
+  } else {
+    normalized = (raw.match(/\./g) ?? []).length > 1 ? raw.split(".").join("") : raw;
+  }
   if (!/^\d+(\.\d+)?$/.test(normalized) || Number(normalized) <= 0) return { status: "invalid", decimal: null };
   return { status: "ok", decimal: normalized };
+}
+
+/**
+ * O texto que o campo de valor lê de volta: casas da moeda pelo registro (iene sem casas) e o separador da moeda (US$ “5,000.00”,
+ * R$ “5.000,00”). Sem número, vazio: ausência nunca vira zero.
+ */
+export function prefilledAmount(amount, currency = "BRL") {
+  const n = amount == null || amount === "" ? NaN : Number(amount);
+  if (!Number.isFinite(n)) return "";
+  const places = placesOf(currency);
+  return n.toLocaleString(currencyUsesDotDecimal(currency) ? "en-US" : "pt-BR", { minimumFractionDigits: places, maximumFractionDigits: places });
+}
+
+/** `?amount=` da página “O que tem aqui?” (F36): decimal com ponto, maior que zero; qualquer outra coisa é ignorada (sem prefill e sem erro). */
+export function readAmountParam(text) {
+  const raw = text == null ? "" : String(text).trim();
+  return /^\d+(\.\d+)?$/.test(raw) && Number(raw) > 0 ? raw : null;
 }
 
 const toUnits = (decimal, places) => {
@@ -246,6 +277,9 @@ const REQUIRED = Object.freeze({
   applied_on: "Informe quando você aplicou.",
   ticker: "Informe o código.",
   quantity: "Informe a quantidade.",
+  // Rascunho de copy: A8 não tem texto para estes dois campos da ação.
+  average_price: "Informe o preço médio.",
+  unit_price: "Informe o preço de hoje.",
   name: "Informe o nome.",
 });
 const INVALID = "Confira este campo.";
@@ -274,7 +308,7 @@ export function validateInvestmentStep(step, form, { today = null, currency = "B
       need(errors, "quantity", readNumber(form.quantityText).status);
       need(errors, "average_price", readAmount(form.averageText, currency).status);
       const unit = readAmount(form.unitText, currency).status;
-      if (unit === "empty") errors.unit_price = REQUIRED.value;
+      if (unit === "empty") errors.unit_price = REQUIRED.unit_price;
       else if (unit === "invalid") errors.unit_price = INVALID;
       if (readAmount(form.dividendsText, currency).status === "invalid") errors.dividends_received = INVALID;
     } else if (kind === "crypto") {

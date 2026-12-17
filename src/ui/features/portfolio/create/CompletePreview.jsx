@@ -13,19 +13,21 @@ import { formKindOf, maturityReward, readAmount } from "./createModel.js";
  * (cancelada); erro de validação (422) é “ainda sem prévia”, nunca um zero. `{ status, data }`.
  */
 export function usePositionPreview({ organizationId, body, enabled = true }) {
-  const [state, setState] = useState({ status: "idle", data: null });
+  const [state, setState] = useState({ status: "idle", data: null, signature: null });
   const signature = enabled && body ? JSON.stringify(body) : null;
   useEffect(() => {
-    if (!signature) { setState({ status: "idle", data: null }); return undefined; }
-    setState((prev) => ({ status: "loading", data: prev.data && prev.signature === signature ? prev.data : null, signature: prev.signature }));
+    if (!signature) { setState({ status: "idle", data: null, signature: null }); return undefined; }
+    setState((prev) => (prev.signature === signature && prev.status === "ready" ? prev : { status: "loading", data: null, signature }));
     const controller = new AbortController();
     const timer = setTimeout(() => {
       previewPosition(organizationId, JSON.parse(signature), { signal: controller.signal })
         .then((data) => { if (!controller.signal.aborted) setState({ status: "ready", data, signature }); })
-        .catch(() => { if (!controller.signal.aborted) setState({ status: "idle", data: null }); });
+        .catch(() => { if (!controller.signal.aborted) setState({ status: "idle", data: null, signature }); });
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [organizationId, signature]);
+  // No quadro em que o corpo muda a resposta antiga ainda está no estado: ela nunca vale para o corpo novo.
+  if (signature && state.signature !== signature) return { status: "loading", data: null };
   return state;
 }
 

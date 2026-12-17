@@ -49,7 +49,7 @@ export function CompleteCreateFlow({ today: todayProp = null, ...props }) {
   return <CompleteContent {...props} today={block.today} />;
 }
 
-function CompleteContent({ organizationId, isMobile = false, navigate, router = null, accountId: originAccountId = null, today }) {
+function CompleteContent({ organizationId, isMobile = false, navigate, router = null, accountId: originAccountId = null, from = null, today }) {
   const base = useOrganizationBaseCurrency(organizationId);
   const clientView = useClientView();
   const firstOrg = useRef(organizationId);
@@ -70,12 +70,15 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const institution = useInstitution({ organizationId, accountId });
   const currency = institution.data?.currency ?? base.currency ?? "BRL";
   const shortName = institution.data?.short_name ?? institution.data?.name ?? null;
-  const returnPath = originAccountId ? `/accounts/${originAccountId}` : INVESTMENTS_PATH;
+  // A conta pré-selecionada (`accountId`) não diz de onde a pessoa veio: só `from="account"` volta ao detalhe da conta.
+  const cameFromAccount = from === "account" && Boolean(originAccountId);
+  const returnPath = cameFromAccount ? `/accounts/${originAccountId}` : INVESTMENTS_PATH;
   const { save, pending, error: saveError } = useSaveInvestment({ organizationId, isMobile, router, arrivePath: returnPath });
 
   // R-CC8: instituição com dinheiro sem detalhe começa pelo “O que tem aqui?”.
   const bucketRedirect = accountId && institution.status === "ready" && hasBucket(institution.data);
-  useEffect(() => { if (bucketRedirect) navigate(`/investments/idle/${accountId}`); }, [bucketRedirect, accountId, navigate]);
+  const idleOrigin = cameFromAccount && accountId === originAccountId ? "?from=account" : "";
+  useEffect(() => { if (bucketRedirect) navigate(`/investments/idle/${accountId}${idleOrigin}`); }, [bucketRedirect, accountId, idleOrigin, navigate]);
 
   const needsInstitution = !originAccountId;
   const flow = completeSteps(form.productType);
@@ -98,6 +101,8 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   ), [current, probe, accountId, currency]);
   const preview = usePositionPreview({ organizationId, body: previewBody });
   const suggestedName = preview.data?.suggested_name ?? null;
+  // Salvar espera a prévia do que está na tela: sem ela cairia o nome sugerido e a checagem do excesso.
+  const previewLoading = Boolean(previewBody) && preview.status === "loading";
 
   const dirty = Boolean(form.appliedText || form.valueText || form.ticker || form.name || institutionForm.name);
   const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
@@ -203,7 +208,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const isLast = index === steps.length - 1;
   const question = current === "terms" ? termsTitle(form.productType) : TITLES[current];
   const primary = isLast
-    ? { label: pending ? "Salvando…" : "Salvar investimento", onClick: submit, disabled: pending }
+    ? { label: pending ? "Salvando…" : "Salvar investimento", onClick: submit, disabled: pending || previewLoading }
     : { label: "Continuar", onClick: next };
 
   let body = null;

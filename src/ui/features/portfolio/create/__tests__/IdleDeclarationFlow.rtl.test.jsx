@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
+import { hold } from "../../model/__tests__/portfolioHttpDouble.js";
 import { IdleDeclarationFlow } from "../IdleDeclarationFlow.jsx";
 import { bucketPosition, fail, installCreateHttp, institution, money, ok } from "./harness.js";
 
@@ -163,6 +164,7 @@ describe("“O resto está parado mesmo” (OT9, R-OT5)", () => {
     await screen.findByRole("dialog");
     fireEvent.click(await screen.findByRole("radio", { name: /O resto está parado mesmo/ }));
     expect(screen.getByRole("radio", { name: /O resto está parado mesmo/ })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
     click("Salvar");
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
     expect(body).toMatchObject({ items: [], acknowledge_rest: true, source_bucket: "idle_cash" });
@@ -270,5 +272,107 @@ describe("fechar e erros", () => {
     rerender(<IdleDeclarationFlow organizationId="org-2" accountId="acc-xp" navigate={navigate} />);
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments"));
     expect(http.calls.filter((c) => c.method === "POST" && !/preview/.test(c.path))).toHaveLength(0);
+  });
+});
+
+describe("review #3 · Incluir duas vezes (ação, esperando a prévia do servidor)", () => {
+  it("o item entra uma vez só e o botão fica desabilitado enquanto espera", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /\/positions\/preview$/, reply: gate.reply }] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "stock" } });
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre a ação" });
+    type("Código na bolsa", "ITUB4"); type("Quantidade", "100"); type("Preço médio", "30,00"); type("Preço de hoje", "35,00");
+    const incluir = screen.getByRole("button", { name: "Incluir" });
+    fireEvent.click(incluir);
+    fireEvent.click(incluir);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Incluir" })).toBeDisabled());
+    gate.release(ok({ value: money("3500.00") }));
+    await waitFor(() => expect(screen.getAllByTestId("idle-item")).toHaveLength(1));
+    expect(http.count(/\/positions\/preview$/)).toBe(1);
+  });
+});
+
+describe("review #4 · prévia velha nunca vale (Salvar espera a prévia do que está na lista)", () => {
+  it("depois de editar um item que passava, Salvar fica desabilitado até a prévia nova e nunca abre “De onde veio?” com o excesso velho", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [XP(), {
+      method: "POST", match: /bucket-declarations\/preview$/,
+      reply: (c) => ((c.data.items ?? []).some((i) => i.value === "3000.00") ? gate.reply() : previewReply(c)),
+    }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro({ quanto: "5.500,00" });
+    await screen.findByText("Já informado · R$ 5.500,00 de R$ 5.000,00");
+    click("Editar Tesouro Selic 2029");
+    type("Quanto", "3.000,00");
+    click("Continuar");
+    click("Incluir");
+    await waitFor(() => expect(screen.getAllByTestId("idle-item")).toHaveLength(1));
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(screen.queryByRole("dialog", { name: "De onde veio o resto?" })).toBeNull();
+    gate.release(previewReply({ data: { items: [{ value: "3000.00" }] } }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+  });
+});
+
+describe("review #5 · origem nos dois sentidos", () => {
+  it("sem detalhe nenhum, vai ao cadastro completo levando `from=account` só se a origem foi a conta", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution()) }] });
+    const { navigate } = mount({ from: "account" });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments/new/complete?account=acc-xp&from=account"));
+  });
+});
+
+describe("review #6 · o “Quanto” nasce com as casas da moeda", () => {
+  it("conta em US$: “5,000.00”; conta em BRL segue “5.000,00”", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution({ currency: "USD", positions: [bucketPosition({ currency: "USD", value: money("5000.00", "USD") })] })) },
+      { method: "POST", match: /preview$/, reply: () => ok({ available: money("5000.00", "USD"), items_total: money("0.00", "USD"), bucket_after: money("5000.00", "USD"), new_money_declared: null, exceeds: false, excess: null }) }] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await waitFor(() => expect(screen.getByLabelText("Quanto")).toHaveValue("5,000.00"));
+  });
+});
+
+describe("review #7 · “O resto está parado mesmo” some junto com a sobra", () => {
+  it("marcou, depois usou o resto todo: o corpo não leva acknowledge_rest", async () => {
+    let body;
+    http = installCreateHttp({ over: [XP(), {
+      method: "POST", match: /bucket-declarations\/preview$/,
+      reply: (c) => { const total = (c.data.items ?? []).reduce((a, i) => a + Number(i.value), 0); return ok({ available: money("5000.00"), items_total: money(total.toFixed(2)), bucket_after: money(Math.max(0, 5000 - total).toFixed(2)), new_money_declared: null, exceeds: total > 5000, excess: null }); },
+    }, { method: "POST", match: /bucket-declarations$/, reply: (c) => { body = c.data; return { status: 201, data: declared() }; } }] });
+    mount();
+    await screen.findByRole("dialog");
+    fireEvent.click(await screen.findByRole("radio", { name: /O resto está parado mesmo/ }));
+    await addTesouro({ quanto: "5.000,00" });
+    await waitFor(() => expect(screen.queryByRole("radio", { name: /O resto está parado mesmo/ })).toBeNull());
+    // Salvar espera a prévia nova; clicar de novo é inofensivo enquanto estiver desabilitado.
+    await waitFor(() => { fireEvent.click(screen.getByRole("button", { name: "Salvar" })); expect(body).toBeDefined(); });
+    expect(body.acknowledge_rest).toBe(false);
+  });
+});
+
+describe("F36 · ?amount= preenche o “Quanto” do item novo", () => {
+  const openNew = async (props) => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount(props);
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+  };
+  it("valor válido vira o “Quanto”, nas casas da moeda", async () => {
+    await openNew({ amount: "1500.5" });
+    expect(screen.getByLabelText("Quanto")).toHaveValue("1.500,50");
+  });
+  it.each([["-5"], ["abc"], ["0"]])("%s é ignorado: o “Quanto” nasce com o que falta", async (amount) => {
+    await openNew({ amount });
+    expect(screen.getByLabelText("Quanto")).toHaveValue("5.000,00");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

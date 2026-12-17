@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
 import { CompleteCreateFlow } from "../CompleteCreateFlow.jsx";
+import { hold } from "../../model/__tests__/portfolioHttpDouble.js";
 import { SUGGESTIONS, TODAY, UNDO, bucketPosition, fail, installCreateHttp, institution, money, ok } from "./harness.js";
 
 let http;
@@ -37,6 +38,11 @@ const header = () => screen.getByRole("dialog").textContent;
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name) => fireEvent.click(screen.getByRole("button", { name }));
 const date = (label, value) => { type(label, value); fireEvent.blur(screen.getByLabelText(label)); };
+// Salvar espera a prévia do que está na tela (review #8).
+const clickSave = async () => {
+  await waitFor(() => expect(screen.getByRole("button", { name: "Salvar investimento" })).toBeEnabled());
+  click("Salvar investimento");
+};
 const radio = (name) => fireEvent.click(screen.getByRole("radio", { name }));
 
 async function cdbStepThree({ over = [] } = {}) {
@@ -82,6 +88,12 @@ describe("passo 1 · tipo (CC1–CC6, L11)", () => {
     const { navigate } = mount();
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments/idle/acc-xp"));
   });
+
+  it("review #5 · o redirecionamento ao “O que tem aqui?” leva a origem junto, e só se foi a conta", async () => {
+    http = installCreateHttp({ over: [{ ...XP, reply: () => ok(institution({ positions: [bucketPosition()] })) }] });
+    const { navigate } = mount({ from: "account" });
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/investments/idle/acc-xp?from=account"));
+  });
 });
 
 describe("renda fixa · CDB em 3 passos (CC7–CC17)", () => {
@@ -100,7 +112,7 @@ describe("renda fixa · CDB em 3 passos (CC7–CC17)", () => {
     expect(screen.getByText("R$ 30.000,00 em 09/01/2025")).toBeInTheDocument();
     expect(screen.getByText("Você recebe o aviso agora: vence em 25 dias.")).toBeInTheDocument();
     expect(previewed.asset_class).toBeUndefined();
-    click("Salvar investimento");
+    await clickSave();
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved).toEqual({
       product_type: "cdb", account_id: "acc-xp", name: "CDB XP 110% do CDI", applied_amount: "30000.00", applied_on: "2025-01-09", yield_kind: "cdi_percent", yield_value: "110",
@@ -108,6 +120,24 @@ describe("renda fixa · CDB em 3 passos (CC7–CC17)", () => {
     });
     expect(await screen.findByText(/entrou em Meus Investimentos: R\$ 34\.180,42/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+  });
+
+  it("review #8 · Salvar espera a prévia responder (nome sugerido e checagem do excesso), e depois grava o nome sugerido", async () => {
+    let saved;
+    const gate = hold();
+    await cdbStepThree({ over: [
+      { method: "POST", match: /\/positions\/preview$/, reply: gate.reply },
+      { method: "POST", match: /^\/investments\/positions$/, reply: (c) => { saved = c.data; return { status: 201, data: created() }; } },
+    ] });
+    type("Valor de hoje", "34.180,42");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar investimento" })).toBeDisabled());
+    fireEvent.click(screen.getByRole("button", { name: "Salvar investimento" }));
+    expect(saved).toBeUndefined();
+    gate.release(ok(previewCdb()));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar investimento" })).toBeEnabled());
+    await clickSave();
+    await waitFor(() => expect(saved).toBeDefined());
+    expect(saved.name).toBe("CDB XP 110% do CDI");
   });
 
   it("Vence em e liquidez dividem duas colunas iguais e o rótulo da liquidez quebra linha, nunca corta", async () => {
@@ -165,7 +195,7 @@ describe("renda fixa · CDB em 3 passos (CC7–CC17)", () => {
 
   it("valor de hoje em branco no passo 3: “Informe o valor de hoje.”; sem prévia (nunca “0%”)", async () => {
     await cdbStepThree();
-    click("Salvar investimento");
+    await clickSave();
     expect(screen.getByText("Informe o valor de hoje.")).toBeInTheDocument();
     expect(screen.queryByText("Prévia")).toBeNull();
     expect(screen.queryByText(/0,00%/)).toBeNull();
@@ -174,14 +204,14 @@ describe("renda fixa · CDB em 3 passos (CC7–CC17)", () => {
   it("422 de campo no lugar certo (A8) e a linha geral só quando não há campo", async () => {
     await cdbStepThree({ over: [{ method: "POST", match: /^\/investments\/positions$/, reply: () => fail(422, { error: "INVESTMENT_FIELD_INVALID", params: { field: "maturity_on" } }) }] });
     type("Valor de hoje", "34.180,42");
-    click("Salvar investimento");
+    await clickSave();
     expect(await screen.findByText("O vencimento vem depois da aplicação.")).toBeInTheDocument();
   });
 
   it("erro 5xx: linha de erro, dados mantidos", async () => {
     await cdbStepThree({ over: [{ method: "POST", match: /^\/investments\/positions$/, reply: () => fail(500) }] });
     type("Valor de hoje", "34.180,42");
-    click("Salvar investimento");
+    await clickSave();
     expect(await screen.findByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeInTheDocument();
     expect(screen.getByLabelText("Valor de hoje")).toHaveValue("34.180,42");
   });
@@ -210,7 +240,7 @@ describe("ação / FII · 2 passos (CC18–CC23)", () => {
     expect(screen.getByText("R$ 3.500,00")).toBeInTheDocument();
     expect(screen.getByText(/Rendeu desde a compra, com dividendos/)).toBeInTheDocument();
     expect(screen.getByText(/23,33%/)).toBeInTheDocument();
-    click("Salvar investimento");
+    await clickSave();
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved).toEqual({ product_type: "stock", account_id: "acc-xp", ticker: "ITUB4", quantity: "100", average_price: "30.00", unit_price: "35.00" });
   });
@@ -222,10 +252,12 @@ describe("ação / FII · 2 passos (CC18–CC23)", () => {
     radio("Ações");
     click("Continuar");
     await screen.findByRole("heading", { name: "Conte sobre a ação" });
-    click("Salvar investimento");
+    await clickSave();
     expect(screen.getByText("Informe o código.")).toBeInTheDocument();
     expect(screen.getByText("Informe a quantidade.")).toBeInTheDocument();
-    expect(screen.getAllByText("Informe o valor de hoje.").length).toBeGreaterThan(0);
+    expect(screen.getByText("Informe o preço médio.")).toBeInTheDocument();
+    expect(screen.getByText("Informe o preço de hoje.")).toBeInTheDocument();
+    expect(screen.queryByText("Informe o valor de hoje.")).toBeNull();
   });
 });
 
@@ -239,11 +271,11 @@ describe("fundo, previdência, outro e cripto (P13)", () => {
     radio(/Fundo de investimento/);
     click("Continuar");
     await screen.findByRole("heading", { name: "Conte sobre o fundo" });
-    click("Salvar investimento");
+    await clickSave();
     expect(screen.getByText("Informe o nome.")).toBeInTheDocument();
     type("Nome", "Fundo Alfa");
     type("Valor de hoje", "1.000,00");
-    click("Salvar investimento");
+    await clickSave();
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved).toMatchObject({ product_type: "fund", name: "Fundo Alfa", value: "1000.00" });
     expect(saved.applied_amount).toBeUndefined();
@@ -259,12 +291,12 @@ describe("fundo, previdência, outro e cripto (P13)", () => {
     radio(/^Cripto/);
     click("Continuar");
     await screen.findByRole("heading", { name: "Conte sobre a moeda" });
-    click("Salvar investimento");
+    await clickSave();
     expect(screen.getByText("Informe a moeda.")).toBeInTheDocument();
     type("Moeda", "Bitcoin");
     type("Quantidade", "0,0052");
     type("Preço de hoje", "550.365,38");
-    click("Salvar investimento");
+    await clickSave();
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved).toMatchObject({ product_type: "crypto", ticker: "Bitcoin", quantity: "0.0052", unit_price: "550365.38" });
     expect(saved.value).toBeUndefined();
@@ -289,7 +321,7 @@ describe("sem instituição de origem (Q-B5-1)", () => {
     click("Continuar");
     type("Nome", "Fundo Alfa");
     type("Valor de hoje", "1,00");
-    click("Salvar investimento");
+    await clickSave();
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved).toMatchObject({ account_id: null, currency: "BRL" });
   });
@@ -312,7 +344,7 @@ describe("“De onde veio o resto?” (R-CC8, P5)", () => {
     await cdbStepThree({ over: over(record) });
     type("Valor de hoje", "2.500,00");
     await screen.findByText("Prévia");
-    click("Salvar investimento");
+    await clickSave();
     return screen.findByRole("dialog", { name: "De onde veio o resto?" });
   };
 
@@ -351,7 +383,7 @@ describe("“De onde veio o resto?” (R-CC8, P5)", () => {
   it("422 EXCESS_ANSWER_REQUIRED (prévia que não chegou) abre a mesma pergunta", async () => {
     await cdbStepThree({ over: [{ method: "POST", match: /^\/investments\/positions$/, reply: () => fail(422, { error: "EXCESS_ANSWER_REQUIRED", params: { source_bucket: "unspecified", available: "2000.00", value: "2500.00", excess: "500.00" } }) }] });
     type("Valor de hoje", "2.500,00");
-    click("Salvar investimento");
+    await clickSave();
     expect(await screen.findByRole("dialog", { name: "De onde veio o resto?" })).toBeInTheDocument();
     expect(screen.queryByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeNull();
   });
@@ -377,6 +409,18 @@ describe("fechar, trocar de organização, visão do cliente", () => {
     type("Quanto você aplicou", "1,00");
     fireEvent.click(screen.getAllByRole("button", { name: "Fechar" })[0]);
     expect(await screen.findByText("Sair sem cadastrar?")).toBeInTheDocument();
+    click("Sair");
+    expect(navigate).toHaveBeenCalledWith("/investments");
+  });
+
+  it("review #5 · volta à conta só quando a origem foi a conta (`from=\"account\"`)", async () => {
+    http = installCreateHttp({ over: [XP] });
+    const { navigate } = mount({ from: "account" });
+    await screen.findByText("XP Investimentos");
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o CDB" });
+    type("Quanto você aplicou", "1,00");
+    fireEvent.click(screen.getAllByRole("button", { name: "Fechar" })[0]);
     click("Sair");
     expect(navigate).toHaveBeenCalledWith("/accounts/acc-xp");
   });

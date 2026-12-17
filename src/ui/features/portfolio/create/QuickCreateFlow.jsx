@@ -74,10 +74,13 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   const rest = splitRest({ valueText: value.valueText, fixedText: value.fixedText, equityText: value.equityText, currency });
   const splitError = errors.split ?? serverSplit ?? (value.divide && rest.over ? splitExceedsText(null) : null);
 
+  // Conta existente: a moeda é a dela, e só vale depois que o detalhe chegou (a moeda base é só da conta nova).
+  const currencyPending = Boolean(institution.account_id) && !existing.data;
   const submit = async () => {
+    if (currencyPending) return;
     const found = validateQuickValue({ ...value, today, hasAccount: Boolean(institution.account_id), currency });
     if (Object.keys(found).length) { setErrors(found); return; }
-    const body = quickBody({ institution, ...value, currency: base.currency ?? currency });
+    const body = quickBody({ institution, ...value, currency });
     const out = await save({
       signature: JSON.stringify(body),
       send: (key) => createInstitution(organizationId, body, { idempotencyKey: key }),
@@ -104,7 +107,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
 
   const isStep1 = step === 1;
   const question = isStep1 ? askWhere : askHowMuch(shortName || "este lugar", isMobile);
-  const primary = isStep1 ? { label: "Continuar", onClick: next } : { label: pending ? "Salvando…" : "Salvar", onClick: submit, disabled: pending || Boolean(splitError) };
+  const primary = isStep1 ? { label: "Continuar", onClick: next } : { label: pending ? "Salvando…" : "Salvar", onClick: submit, disabled: pending || currencyPending || Boolean(splitError) };
 
   return (
     <>

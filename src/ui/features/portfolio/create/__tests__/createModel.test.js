@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bucketOrigin, completeSteps, displayedName, formKindOf, idleQuestion, maturityReward, newMoneyNotice, positionBody, previewReady, quickBody,
   readAmount, resolveInstitution, splitExceedsText, splitRest, suggestionOptions, typeGroups, validateInstitution, validateInvestmentStep,
-  validateQuickValue, emptyInvestment,
+  validateQuickValue, emptyInvestment, readNumber, prefilledAmount, readAmountParam,
 } from "../createModel.js";
 
 const m = (amount, currency = "BRL") => ({ amount, currency });
@@ -112,7 +112,7 @@ describe("validação do completo (A8)", () => {
   it("ação: código, quantidade, preço de hoje", () => {
     const e = validateInvestmentStep("terms", { ...emptyInvestment(today), productType: "stock" }, { today });
     expect(e).toMatchObject({ ticker: "Informe o código.", quantity: "Informe a quantidade." });
-    expect(e.unit_price).toBe("Informe o valor de hoje.");
+    expect(e.unit_price).toBe("Informe o preço de hoje.");
   });
   it("fundo/outro: nome obrigatório, aplicado opcional; cripto: moeda, quantidade e valor ou preço", () => {
     const fund = { ...emptyInvestment(today), productType: "fund" };
@@ -204,4 +204,43 @@ describe("R-OT4 origem do parado e textos", () => {
     expect(readAmount("-5,00").status).toBe("invalid");
     expect(readAmount("0,00")).toEqual({ status: "ok", decimal: "0.00" });
   });
+});
+
+describe("review #1 · readNumber (quantidade e taxa)", () => {
+  it.each([
+    ["0.005", "0.005"], ["0.125", "0.125"], ["1.234,56", "1234.56"], ["1,234.56", "1234.56"], ["1234", "1234"], ["110", "110"], ["1.234.567", "1234567"], ["12,5", "12.5"],
+  ])("lê %s como %s", (text, decimal) => {
+    expect(readNumber(text)).toEqual({ status: "ok", decimal });
+  });
+  it("vazio, zero e texto", () => {
+    expect(readNumber("").status).toBe("empty");
+    expect(readNumber("0").status).toBe("invalid");
+    expect(readNumber("abc").status).toBe("invalid");
+  });
+});
+
+describe("review #9 · campos obrigatórios da ação (rascunho de copy)", () => {
+  it("preço médio e preço de hoje em branco têm texto próprio, e o valor de hoje não aparece neles", () => {
+    const form = { ...emptyInvestment("2026-12-15"), productType: "stock", ticker: "ITUB4", quantityText: "100" };
+    const errors = validateInvestmentStep("terms", form, { today: "2026-12-15" });
+    expect(errors.average_price).toBe("Informe o preço médio.");
+    expect(errors.unit_price).toBe("Informe o preço de hoje.");
+    expect(Object.values(errors)).not.toContain("Informe o valor de hoje.");
+  });
+});
+
+describe("review #6 · prefilledAmount (o “Quanto” nasce com as casas da moeda)", () => {
+  it.each([["5000.00", "BRL", "5.000,00"], ["5000", "JPY", "5,000"], ["5000.00", "USD", "5,000.00"]])("%s em %s vira %s e o campo lê de volta", (amount, currency, text) => {
+    expect(prefilledAmount(amount, currency)).toBe(text);
+    expect(readAmount(text, currency)).toEqual({ status: "ok", decimal: Number(amount).toFixed(currency === "JPY" ? 0 : 2) });
+  });
+  it("sem valor, vazio (ausência não vira zero)", () => {
+    expect(prefilledAmount(null, "BRL")).toBe("");
+    expect(prefilledAmount("abc", "BRL")).toBe("");
+  });
+});
+
+describe("F36 · readAmountParam (?amount= da página “O que tem aqui?”)", () => {
+  it.each([["5000.00", "5000.00"], ["1234.5", "1234.5"], ["100", "100"]])("%s vale", (text, decimal) => expect(readAmountParam(text)).toBe(decimal));
+  it.each([["-5"], ["0"], ["0.00"], ["abc"], [""], [null], [undefined], ["1,5"], ["1e3"]])("%s é ignorado (sem prefill, sem erro)", (text) => expect(readAmountParam(text)).toBeNull());
 });

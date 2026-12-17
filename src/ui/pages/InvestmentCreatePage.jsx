@@ -18,7 +18,7 @@ const useOriginAccount = (router, override) => override ?? (router?.state?.locat
  * Cadastros de investimento (`/investments/new/quick` e `/investments/new/complete`, B5). Computador: a janela por cima da
  * lista (que a `InvestmentsPage` mantém montada); celular: a página. `navigate(path)` vem de quem monta (testes) ou do roteador.
  */
-export function InvestmentCreatePage({ isMobile = false, organizationId, mode, navigate: navigateProp = null, accountId = null, overlayOnly = false, today = null }) {
+export function InvestmentCreatePage({ isMobile = false, organizationId, mode, navigate: navigateProp = null, accountId = null, from = null, overlayOnly = false, today = null }) {
   void overlayOnly;
   const router = useRouter({ warn: false });
   const navigate = React.useCallback((path) => {
@@ -26,7 +26,8 @@ export function InvestmentCreatePage({ isMobile = false, organizationId, mode, n
     else navigateTo(router, path);
   }, [navigateProp, router]);
   const origin = useOriginAccount(router, accountId);
+  const cameFrom = from ?? (router?.state?.location?.search?.from ? String(router.state.location.search.from) : null);
   if (mode === "quick") return <QuickCreateFlow today={today} organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} />;
-  if (mode === "complete") return <CompleteCreateFlow today={today} organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} accountId={origin} />;
+  if (mode === "complete") return <CompleteCreateFlow today={today} organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} accountId={origin} from={cameFrom} />;
   return <div data-page="investment-create" data-mode={mode} />;
 }

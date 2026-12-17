@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../features/cards/model/hooks/requestKey.js";
 import { clearPortfolioNotice } from "../../features/portfolio/shared/portfolioNotice.jsx";
@@ -55,5 +55,14 @@ describe("IdleDeclarationPage", () => {
       { method: "POST", match: /preview$/, reply: () => ok({ available: money("5000.00"), items_total: money("0.00"), bucket_after: money("5000.00"), new_money_declared: null, exceeds: false, excess: null }) }] });
     render(<IdleDeclarationPage organizationId="org-1" accountId="acc-xp" navigate={vi.fn()} />);
     expect(await screen.findByRole("dialog", { name: /sem detalhe\?$/ })).toBeInTheDocument();
+  });
+
+  it("F36 · `amount` chega ao “Quanto” do item novo", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution({ positions: [bucketPosition({ value: money("5000.00") })] })) },
+      { method: "POST", match: /preview$/, reply: () => ok({ available: money("5000.00"), items_total: money("0.00"), bucket_after: money("5000.00"), new_money_declared: null, exceeds: false, excess: null }) }] });
+    render(<IdleDeclarationPage organizationId="org-1" accountId="acc-xp" amount="1500.50" navigate={vi.fn()} />);
+    await screen.findByRole("dialog", { name: /sem detalhe\?$/ });
+    fireEvent.click(screen.getByRole("button", { name: "+ Informar outro investimento" }));
+    await waitFor(() => expect(screen.getByLabelText("Quanto")).toHaveValue("1.500,50"));
   });
 });

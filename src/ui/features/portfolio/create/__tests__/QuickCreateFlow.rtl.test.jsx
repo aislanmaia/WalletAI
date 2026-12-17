@@ -141,6 +141,26 @@ describe("passo 2 · quanto e salvar (R-CR4..R-CR7)", () => {
     expect(body).toEqual({ account_id: "acc-xp", value: null, as_of: TODAY });
   });
 
+  it("review #2 · conta em US$ lê o valor e a divisão na moeda da conta, não na moeda base da organização", async () => {
+    let body;
+    http = installCreateHttp({ over: [
+      { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution({ currency: "USD", value: money("100.00", "USD") })) },
+      post((c) => { body = c.data; return { status: 201, data: created({ undo: null }) }; }),
+    ] });
+    mount();
+    fireEvent.click(await screen.findByRole("radio", { name: /XP Investimentos/ }));
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em XP/ });
+    await waitFor(() => expect(screen.getByLabelText("Valor de hoje")).toHaveAttribute("placeholder", expect.stringContaining("US$")));
+    type("Valor de hoje", "1,234.56");
+    fireEvent.click(screen.getByRole("checkbox"));
+    type("Renda fixa", "1,000.00");
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.value).toBe("1234.56");
+    expect(body.split).toEqual({ fixed_income: "1000.00" });
+  });
+
   it("Dividir: a sobra aparece como “sem detalhe”; só vai o que foi preenchido", async () => {
     let body;
     http = installCreateHttp({ over: [post((c) => { body = c.data; return { status: 201, data: created() }; })] });
