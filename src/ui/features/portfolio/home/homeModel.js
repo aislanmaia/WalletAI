@@ -272,6 +272,17 @@ export function rowGain(inst, { inProgress }) {
   };
 }
 
+/**
+ * O parado de E1 chega com o nome inteiro (`name`); a frase da tela usa o curto (“em XP ainda sem detalhe”, O5). Põe o
+ * `short_name` da instituição em cada item de `idle_cash.by_institution`; sem instituição conhecida, o item segue como veio.
+ */
+export function idleWithShortNames(breakdown, institutions) {
+  const idle = breakdown?.idle_cash;
+  if (!idle?.by_institution) return idle ?? null;
+  const shortNames = new Map((institutions ?? []).map((i) => [i.account_id, i.short_name]));
+  return { ...idle, by_institution: idle.by_institution.map((item) => ({ ...item, short_name: item.short_name ?? shortNames.get(item.account_id) ?? item.name })) };
+}
+
 // ---------------------------------------------------------------- filtro por classe (R-I16, I53, I54)
 
 /** O texto de idade da meta do I54: “conferido há 15 dias”, “conferido hoje”. */

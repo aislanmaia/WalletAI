@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import base from "../../../../../api/__fixtures__/investments/investments_portfolio_base.json";
 import {
-  alertTarget, barTitle, checkedColumn, currencyWord, filterView, homeState, institutionSeals, institutionSubtitle, inviteCopy,
+  alertTarget, idleWithShortNames, barTitle, checkedColumn, currencyWord, filterView, homeState, institutionSeals, institutionSubtitle, inviteCopy,
   monthAbbr, monthBlock, newMoneyBlock, orderBreakdowns, rowGain, sortLabel, yearBlock,
 } from "../homeModel.js";
 
@@ -207,6 +207,19 @@ describe("linha da instituição (R-I13, R-I18, R-I21, Q-B1-16)", () => {
     const row = { ...inst("XP"), last_month: { month: "2026-12", gain: brl("384.20"), percent: "0.57", reason: null } };
     expect(rowGain(row, { inProgress: true })).toMatchObject({ known: true, month: "dez." });
     expect(rowGain(inst("Mercado Bitcoin"), { inProgress: true })).toMatchObject({ month: "nov." });
+  });
+});
+
+describe("parado com o nome curto (O5)", () => {
+  it("põe o `short_name` da instituição em cada item do parado e não muda o resto", () => {
+    const idle = idleWithShortNames(base.classes_by_currency[0], base.institutions);
+    expect(idle.by_institution[0]).toMatchObject({ account_id: "<id:5>", name: "XP Investimentos", short_name: "XP" });
+    expect(idle.total).toEqual(brl("5000.00"));
+  });
+  it("instituição desconhecida cai no nome inteiro; sem parado devolve nulo", () => {
+    expect(idleWithShortNames(base.classes_by_currency[0], []).by_institution[0].short_name).toBe("XP Investimentos");
+    expect(idleWithShortNames(base.classes_by_currency[1], base.institutions)).toBeNull();
+    expect(idleWithShortNames(null, [])).toBeNull();
   });
 });
 

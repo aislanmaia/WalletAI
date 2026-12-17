@@ -4,7 +4,7 @@ import { Card } from "../../../components/primitives.jsx";
 import { CARD_PAD, RADIUS, SPACE } from "../../../tokens";
 import { CurrencyTotals } from "../shared/CurrencyTotals.jsx";
 import { ClassBar } from "../shared/ClassBar.jsx";
-import { barTitle, orderBreakdowns } from "./homeModel.js";
+import { barTitle, idleWithShortNames, orderBreakdowns } from "./homeModel.js";
 
 const card = (isMobile) => ({ padding: isMobile ? CARD_PAD.mobile : CARD_PAD.desktop, borderRadius: RADIUS.card, boxShadow: "none", display: "flex", flexDirection: "column", gap: isMobile ? SPACE[8] : SPACE[12], minWidth: 0 });
 
@@ -21,6 +21,7 @@ export function TotalCard({ data, isMobile = false, onClassPress, onIdlePress })
     <ClassBar
       key={breakdown.currency}
       breakdown={breakdown}
+      idleCash={idleWithShortNames(breakdown, data.institutions)}
       title={withTitle ? barTitle(breakdown) : null}
       today={data.today}
       isMobile={isMobile}
