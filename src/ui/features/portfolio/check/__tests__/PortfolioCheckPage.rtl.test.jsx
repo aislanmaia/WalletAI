@@ -3,16 +3,20 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { AxiosError } from "axios";
 import apiClient from "../../../../../api/client";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { MobileChromeContext } from "../../../../layouts/mobileChrome.js";
 import { ClientViewContext } from "../../../clientView/clientViewContext.js";
 import { fail, hold, installHttp, ok } from "../../model/__tests__/portfolioHttpDouble.js";
 import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
+import { notifyPortfolioChanged } from "../../model/portfolioInvalidation.js";
+import { ValueInput } from "../CheckBatchTable.jsx";
 import { PortfolioCheckPage } from "../../../../pages/PortfolioCheckPage.jsx";
 import { ROW, ROWS, TODAY, draftOf, money, savedBatch, serverPreview } from "./checkFixtures.js";
 
 vi.mock("../../../../time/useUserToday.js", () => ({ useUserToday: () => "2026-12-15" }));
+vi.mock("../../model/portfolioInvalidation.js", async (importOriginal) => { const real = await importOriginal(); return { ...real, notifyPortfolioChanged: vi.fn(real.notifyPortfolioChanged) }; });
 // Sem provider o `useRouter` devolve `undefined` (a tela usa o `navigate` da prop); o teste do bloqueio põe um roteador de mentira aqui.
 let routerStub;
 vi.mock("@tanstack/react-router", async (importOriginal) => ({ ...(await importOriginal()), useRouter: () => routerStub }));
@@ -49,7 +53,7 @@ async function open({ props = {}, view = (x) => x, ...routeOptions } = {}) {
   return { navigate, ...utils };
 }
 const rowOf = (name) => screen.getByRole("row", { name });
-const valueOf = (name) => within(rowOf(name)).getByLabelText("Valor de hoje");
+const valueOf = (name) => within(rowOf(name)).getByLabelText(/^Valor de hoje/);
 const type = (name, text) => fireEvent.change(valueOf(name), { target: { value: text } });
 const press = (name, label) => fireEvent.click(within(rowOf(name)).getByRole("button", { name: new RegExp(`^(✓ )?${label}$`) }));
 const previews = () => http.calls.filter((c) => c.method === "POST" && /checks\/preview/.test(c.path));
@@ -750,5 +754,126 @@ describe("barra de cima do celular (CF-M1) e saída por outra rota", () => {
     act(() => { decision = blocker.blockerFn({}); });
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Sair sem salvar?" })).getByRole("button", { name: "Sair" }));
     expect(await decision).toBe(false);
+  });
+});
+
+describe("correções da revisão (#515)", () => {
+  it("1. o dia da organização (draft.today) manda no as_of da prévia, do salvar e do aviso, não o dia do usuário", async () => {
+    await open({ draft: draftOf(ROWS, { today: "2026-12-16" }), save: () => ({ status: 201, data: savedBatch(1) }) });
+    type("Nubank", "12.162,90");
+    press("Nubank", "Não mexi");
+    await screen.findByText("1 de 5 conferidas");
+    expect(previews().at(-1).data.rows.find((r) => r.account_id === "a-nu").as_of).toBe("2026-12-16");
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("1 conferência salva em 16/12.")).toBeTruthy();
+    expect(saves()[0].data.rows[0].as_of).toBe("2026-12-16");
+  });
+
+  it("2. rascunho relido (409): a prévia velha não vale; pede de novo e o resumo espera", async () => {
+    // Cada leitura devolve um objeto novo, como o JSON de um pedido de verdade.
+    await open({ save: () => fail(409, { error: "CHECK_CONFLICT", params: {} }), draftReply: () => ok(structuredClone(draftOf())) });
+    await fillThree();
+    const before = previews().length;
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(http.count(/checks\/draft/)).toBe(2));
+    await waitFor(() => expect(previews().length).toBeGreaterThan(before));
+  });
+
+  it("3. salvou depois de a tela sair: a Carteira ainda é avisada da mudança", async () => {
+    const gate = hold();
+    const { unmount } = await open({ save: gate.reply });
+    await fillThree();
+    notifyPortfolioChanged.mockClear();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    unmount();
+    await act(async () => { gate.release({ status: 201, data: savedBatch() }); await flush(); });
+    expect(notifyPortfolioChanged).toHaveBeenCalledWith("org-1");
+  });
+
+  it("3. enquanto salva, o roteador não deixa sair (sem pergunta) ", async () => {
+    let blocker = null;
+    routerStub = { history: { block: (b) => { blocker = b; return () => { blocker = null; }; } }, navigate: vi.fn(), subscribe: () => () => {} };
+    const gate = hold();
+    await open({ props: { navigate: null }, save: gate.reply });
+    await fillThree();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    let decision = "pending";
+    act(() => { blocker.blockerFn({}).then((v) => { decision = v; }); });
+    await flush();
+    expect(decision).toBe(true);
+    expect(screen.queryByRole("dialog", { name: "Sair sem salvar?" })).toBeNull();
+    await act(async () => { gate.release({ status: 201, data: savedBatch() }); await flush(); });
+  });
+
+  it("4. sair do campo sem mudar o texto não chama onChange (não apaga erro nem congela o pré-preenchido)", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<ValueInput id="v" value="1000" currency="BRL" onChange={onChange} />);
+    fireEvent.focus(screen.getByRole("textbox"));
+    fireEvent.blur(screen.getByRole("textbox"));
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<ValueInput id="v" value="" currency="USD" onChange={onChange} />);
+    fireEvent.blur(screen.getByRole("textbox"));
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<ValueInput id="v" value="1234.5" currency="USD" onChange={onChange} />);
+    fireEvent.blur(screen.getByRole("textbox"));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("5. 409 IDEMPOTENCY_KEY_IN_FLIGHT: “Ainda salvando…”, sem reler o rascunho e a mesma chave no novo toque", async () => {
+    let attempt = 0;
+    await open({ save: () => (++attempt === 1 ? fail(409, { error: "IDEMPOTENCY_KEY_IN_FLIGHT", params: {} }) : { status: 201, data: savedBatch() }) });
+    const seen = recordHeaders();
+    await fillThree();
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("Ainda salvando. Aguarde um instante.")).toBeTruthy();
+    expect(http.count(/checks\/draft/)).toBe(1);
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    const keys = seen.filter((s) => s.method === "POST" && /checks$/.test(s.url)).map((s) => s.key);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("5. 409 NEWER_CHECK_EXISTS: texto do aviso da Carteira, sem reler o rascunho", async () => {
+    await open({ save: () => fail(409, { error: "NEWER_CHECK_EXISTS", params: {} }) });
+    await fillThree();
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("Desfaça primeiro a conferência mais recente desta instituição.")).toBeTruthy();
+    expect(http.count(/checks\/draft/)).toBe(1);
+  });
+
+  it("5. sem resposta (rede): não afirma que nada foi gravado, e o novo toque reusa a mesma chave", async () => {
+    let attempt = 0;
+    await open({ save: () => (++attempt === 1 ? Promise.reject(new AxiosError("Network Error", "ERR_NETWORK")) : { status: 201, data: savedBatch() }) });
+    const seen = recordHeaders();
+    await fillThree();
+    fireEvent.click(saveButton());
+    expect(await screen.findByText("Não deu para confirmar se salvou. Tente de novo.")).toBeTruthy();
+    expect(screen.queryByText(/Nada foi gravado/)).toBeNull();
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    const keys = seen.filter((s) => s.method === "POST" && /checks$/.test(s.url)).map((s) => s.key);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("6. sair da tela com a pergunta aberta resolve a promessa do bloqueio (solta a navegação)", async () => {
+    let blocker = null;
+    routerStub = { history: { block: (b) => { blocker = b; return () => { blocker = null; }; } }, navigate: vi.fn(), subscribe: () => () => {} };
+    const { unmount } = await open({ props: { navigate: null } });
+    type("Nubank", "12.162,90");
+    await waitFor(() => expect(blocker).not.toBeNull());
+    let decision = "pending";
+    act(() => { blocker.blockerFn({}).then((v) => { decision = v; }); });
+    await screen.findByRole("dialog", { name: "Sair sem salvar?" });
+    unmount();
+    await flush();
+    expect(decision).toBe(false);
+  });
+
+  it("7. cada campo de valor tem nome próprio (“Valor de hoje, Nubank”)", async () => {
+    await open();
+    for (const row of ROWS) expect(within(rowOf(row.name)).getByLabelText(`Valor de hoje, ${row.name}`)).toBeTruthy();
+    expect(screen.getAllByLabelText(/^Valor de hoje, /)).toHaveLength(ROWS.length);
   });
 });

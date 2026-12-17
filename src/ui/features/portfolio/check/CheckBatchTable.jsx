@@ -84,15 +84,15 @@ export function BatchSummaryLine({ summary, short = false }) {
  * SPEC manda 40 (`CONTROL_H.md`; celular 48) e a prancha escreve “R$ 68.384,20” dentro do campo. O símbolo é um adorno fora do
  * texto (`aria-hidden`): o que se digita e se lê continua o número. Vazio mostra o marcador “—”, nunca “0,00”.
  */
-export function ValueInput({ id, value, currency, disabled, invalid, onChange, isMobile = false }) {
+export function ValueInput({ id, value, currency, disabled, invalid, onChange, isMobile = false, label = "Valor de hoje" }) {
   const [focused, setFocused] = useState(false);
   const symbol = currencyInfo(currency).symbol;
   return (
     <div data-value-input style={{ display: "flex", alignItems: "center", gap: SPACE[6], height: isMobile ? CONTROL_H.xl : CONTROL_H.md, boxSizing: "border-box", padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.control, background: T.surface, opacity: disabled ? DISABLED_OPACITY : 1, border: `1px solid ${focused ? T.ink : invalid ? T.redBorder : T.border}`, boxShadow: focused ? `0 0 0 1px ${T.ink}` /* tokens-ok: anel de foco de 1px que engrossa a borda, como o campo de Dívidas */ : "none" }}>
       <span aria-hidden="true" style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), color: value ? T.ink : T.inkGhost }}>{symbol}</span>
       <input
-        id={id} aria-label="Valor de hoje" aria-invalid={invalid || undefined} inputMode="decimal" disabled={disabled} value={value} placeholder="—"
-        onChange={(e) => onChange(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); onChange(reformatMoneyInputOnBlur(value, currency)); }}
+        id={id} aria-label={label} aria-invalid={invalid || undefined} inputMode="decimal" disabled={disabled} value={value} placeholder="—"
+        onChange={(e) => onChange(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); const next = reformatMoneyInputOnBlur(value, currency); if (next !== value) onChange(next); }}
         style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", color: T.ink, padding: 0 }}
       />
     </div>
@@ -137,7 +137,7 @@ function Row({ ctx, row, index }) {
       </div>
       <div role="cell">
         <Field error={issues.value}>
-          <ValueInput id={`check-value-${row.account_id}`} value={line.value} currency={currency} disabled={form.saving} invalid={Boolean(issues.value || drop)} onChange={(value) => form.setLine(row, { value })} />
+          <ValueInput id={`check-value-${row.account_id}`} label={`Valor de hoje, ${row.name}`} value={line.value} currency={currency} disabled={form.saving} invalid={Boolean(issues.value || drop)} onChange={(value) => form.setLine(row, { value })} />
         </Field>
       </div>
       <div role="cell" style={{ minWidth: 0 }}>

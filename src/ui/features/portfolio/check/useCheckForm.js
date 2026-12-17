@@ -7,6 +7,14 @@ import { DEBOUNCE_MS, batchSummary, defaultLine, isDirty, lineIssues, previewRow
 
 const NO_ROWS = Object.freeze([]);
 export const SAVE_FAILED_TEXT = "Não foi possível salvar as conferências. Nada foi gravado. Tente de novo.";
+// Rascunho de texto (a confirmar com o Owner): são os dois textos novos desta tela.
+export const NO_RESPONSE_TEXT = "Não deu para confirmar se salvou. Tente de novo.";
+export const IN_FLIGHT_TEXT = "Ainda salvando. Aguarde um instante.";
+// Os mesmos textos que o aviso da Carteira dá aos 409 do E14 (`portfolioNotice.jsx`, que não é exportado).
+const REFUSED_TEXT = Object.freeze({
+  NEWER_CHECK_EXISTS: "Desfaça primeiro a conferência mais recente desta instituição.",
+  FLOW_COVERED_BY_CHECK: "Esta movimentação já entrou numa conferência. Desfaça a conferência primeiro.",
+});
 export const CONFLICT_TEXT = "Esta instituição foi conferida agora há pouco. Atualizamos os valores; confira e salve de novo.";
 
 /** O índice da linha enviada de que o 422 fala: `params.row` ou o `rows[i]` do nome do campo. */
@@ -20,7 +28,13 @@ function rowIndexOf(params) {
 export function saveErrorView(error, sent, today) {
   const status = error?.response?.status ?? null;
   const detail = error?.response?.data?.detail ?? null;
-  if (status === 409) return { general: CONFLICT_TEXT, rows: {}, conflict: true };
+  if (status == null) return { general: NO_RESPONSE_TEXT, rows: {} };
+  if (status === 409) {
+    const code = detail?.error ?? null;
+    if (code === "IDEMPOTENCY_KEY_IN_FLIGHT") return { general: IN_FLIGHT_TEXT, rows: {} };
+    if (REFUSED_TEXT[code]) return { general: REFUSED_TEXT[code], rows: {} };
+    return { general: CONFLICT_TEXT, rows: {}, conflict: true };
+  }
   if (status === 422 && detail?.error) {
     const index = rowIndexOf(detail.params);
     const target = index != null ? sent[index] : null;
@@ -55,7 +69,10 @@ export function useCheckForm({ organizationId, draft, today }) {
   const lineOf = useCallback((row) => edits[row.account_id] ?? defaultLine(row), [edits]);
 
   const bodies = useMemo(() => rows.map((row, i) => previewRow(row, lines[i], today)), [rows, lines, today]);
-  const bodyKey = JSON.stringify(bodies);
+  // Cada leitura do rascunho (revisita, 409, resposta de mês passado) é uma identidade nova: prévia de antes não vale.
+  const draftVersion = useRef({ draft: null, n: 0 });
+  if (draftVersion.current.draft !== draft) draftVersion.current = { draft, n: draftVersion.current.n + 1 };
+  const bodyKey = `${draftVersion.current.n}:${JSON.stringify(bodies)}`;
   const hasValues = bodies.some((b) => b.value != null);
 
   useEffect(() => {

@@ -62,7 +62,8 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
   const resource = useKeyedResource({ key: portfolioRequestKey("checkDraft", organizationId), load: () => getCheckDraft(organizationId) });
   const draft = resource.status === "ready" ? resource.data : null;
   const clientName = draft?.client_first_name ?? null;
-  const form = useCheckForm({ organizationId, draft, today });
+  const orgToday = draft?.today ?? today; // o dia da ORGANIZAÇÃO (E11), não o do usuário
+  const form = useCheckForm({ organizationId, draft, today: orgToday });
   const [leaving, setLeaving] = useState(null); // { resolve } do bloqueio do roteador, ou {} do botão
   const [pending, setPending] = useState(null); // { row, check } do “Responder sobre outubro”
   const leaveResolver = useRef(null);
@@ -78,12 +79,19 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
 
   // Qualquer outra saída (menu, barra de baixo) com algo digitado passa pela mesma pergunta.
   useEffect(() => {
-    if (!form.dirty || !router?.history?.block) return undefined;
-    return router.history.block({
-      blockerFn: () => new Promise((resolve) => { leaveResolver.current = resolve; setLeaving({ routed: true }); }),
+    if (!(form.dirty || form.saving) || !router?.history?.block) return undefined;
+    const unblock = router.history.block({
+      // Salvando: não sai (como o botão), sem pergunta.
+      blockerFn: () => (form.saving ? Promise.resolve(true) : new Promise((resolve) => { leaveResolver.current = resolve; setLeaving({ routed: true }); })),
       enableBeforeUnload: false,
     });
-  }, [form.dirty, router]);
+    return () => {
+      unblock();
+      // Uma pergunta ainda aberta não pode ficar pendurada para sempre.
+      leaveResolver.current?.(false);
+      leaveResolver.current = null;
+    };
+  }, [form.dirty, form.saving, router]);
 
   const stay = () => { leaveResolver.current?.(true); leaveResolver.current = null; setLeaving(null); };
   const leave = () => {
@@ -106,20 +114,20 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
     const map = {};
     form.rows.forEach((row, i) => {
       const status = lineStatus(row, form.lines[i]);
-      const text = dropTextFor({ row, previewLine: form.previewOf(row), currencyValue: status.value, audience, clientName, today: draft?.today ?? today });
+      const text = dropTextFor({ row, previewLine: form.previewOf(row), currencyValue: status.value, audience, clientName, today: orgToday });
       if (text) map[row.account_id] = text;
     });
     return map;
-  }, [form, audience, clientName, today, draft]);
+  }, [form, audience, clientName, orgToday]);
 
   const save = async () => {
     const result = await form.submit();
     if (result.ok) {
-      if (!result.alive) return;
       notifyPortfolioChanged(organizationId);
+      if (!result.alive) return;
       showPortfolioNotice({
         id: `checks:${result.response.batch_id}`,
-        text: savedNoticeText({ count: result.count, today, audience, clientName }),
+        text: savedNoticeText({ count: result.count, today: orgToday, audience, clientName }),
         undo: result.response.undo, organizationId, isMobile, router, arrivePath: HOME,
       });
       go(HOME);
@@ -130,7 +138,7 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
 
   if (resource.status === "error") return <LoadError onRetry={resource.retry} />;
   const loading = resource.status !== "ready";
-  const ctx = { form, today: draft?.today ?? today, audience, clientName, dropTexts, onOpenPending: (row, check) => setPending({ row, check }) };
+  const ctx = { form, today: orgToday, audience, clientName, dropTexts, onOpenPending: (row, check) => setPending({ row, check }) };
 
   const dialogs = (
     <>
@@ -138,7 +146,7 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
       {pending ? (
         <PastFlowAnswerDialog
           organizationId={organizationId} check={pending.check} institutionName={pending.row.name} institutionShortName={pending.row.short_name} currency={pending.row.currency}
-          today={draft?.today ?? today} audience={audience} clientName={clientName} isMobile={isMobile} router={router} arrivePath="/investments/check"
+          today={orgToday} audience={audience} clientName={clientName} isMobile={isMobile} router={router} arrivePath="/investments/check"
           onClose={() => setPending(null)} onSaved={() => { setPending(null); resource.reload(); }}
         />
       ) : null}
