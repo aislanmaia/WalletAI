@@ -29,7 +29,7 @@ function accessibleName(part, currency) {
   return [part.label, valueText(part, currency), part.note].filter((x) => x !== undefined && x !== null && x !== "").join(", ");
 }
 
-/** Item da legenda: com `onPartPress` é botão (hover sublinha o valor). `compact` = nome em cima e valor embaixo (CC.08–CC.10). */
+/** Item da legenda: com `onPartPress` é botão (hover pinta o fundo `T.surfaceHov` e há `›` à direita; nunca sublinha). `compact` = nome em cima e valor embaixo (CC.08–CC.10). */
 // Foco (anel 2px T.blue, offset 2) só por teclado e pressionado .82 nos itens e trechos que são botão (convenção da SPEC §2).
 const focusVisible = (el) => {
   try { return el.matches(":focus-visible"); } catch { return true; }
@@ -43,6 +43,9 @@ const buttonFeedback = {
   onBlur: (e) => { e.currentTarget.style.outline = ""; e.currentTarget.style.outlineOffset = ""; },
 };
 
+/** O fundo de hover só vale onde há hover de verdade: nunca no celular e não em aparelho de toque (`(hover: hover)`). Sem `matchMedia` (jsdom), vale. */
+const canHover = (mobile) => !mobile && (typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(hover: hover)").matches);
+
 function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
   const [hover, setHover] = React.useState(false);
   const Item = onPartPress ? "button" : "span";
@@ -53,47 +56,77 @@ function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
   const valueStyle = {
     ...(large || compact ? MONEY_SIZES.row : TYPE.chipValue),
     color: T.ink,
-    textDecoration: onPartPress && hover ? "underline" : undefined,
   };
   const value = <span style={valueStyle}>{valueText(part, currency)}</span>;
   const note = part.note ? (
     <span style={part.noteTone === "danger" ? { ...TYPE.chipValue, color: T.redDeep } : { ...TYPE.rowMeta, color: T.inkLight }}>{part.note}</span>
   ) : null;
+  const body = compact ? (
+    <>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}>{swatch}<span style={nameStyle}>{part.label}</span></span>
+      {value}
+      {note}
+    </>
+  ) : (
+    <>
+      {swatch}
+      <span style={nameStyle}>{part.label}</span>
+      {" "}
+      {value}
+      {note ? <>{" "}{note}</> : null}
+    </>
+  );
+  const baseStyle = {
+    display: compact ? "flex" : "inline-flex",
+    flexDirection: compact ? "column" : "row",
+    alignItems: compact ? "flex-start" : "center",
+    gap: compact ? SPACE[2] : SPACE[6],
+    padding: 0,
+    border: "none",
+    background: "transparent",
+    color: T.ink,
+    cursor: "default",
+    textAlign: "left",
+  };
+  if (!onPartPress) return <Item style={baseStyle}>{body}</Item>;
+  // Linha clicável: `›` à direita e fundo `T.surfaceHov` no hover, sem sublinhado (SPEC A2). No celular o alvo tem 44.
   return (
     <Item
-      {...(onPartPress
-        ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": accessibleName(part, currency), ...buttonFeedback, onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) }
-        : null)}
+      type="button"
+      onClick={() => onPartPress(part.key)}
+      aria-label={accessibleName(part, currency)}
+      {...buttonFeedback}
+      onMouseEnter={() => setHover(canHover(mobile))}
+      onMouseLeave={() => setHover(false)}
       style={{
+        ...baseStyle,
         display: compact ? "flex" : "inline-flex",
-        flexDirection: compact ? "column" : "row",
-        alignItems: compact ? "flex-start" : "center",
-        justifyContent: compact && onPartPress && mobile ? "center" : undefined,
-        gap: compact ? SPACE[2] : SPACE[6],
-        padding: 0,
-        border: "none",
-        background: "transparent",
-        color: T.ink,
-        cursor: onPartPress ? "pointer" : "default",
-        textAlign: "left",
-        ...(onPartPress && mobile ? { minHeight: TOUCH_TARGET } : null),
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACE[6],
+        padding: `${SPACE[2]}px ${SPACE[6]}px`,
+        // O padding dá corpo ao fundo do hover; a margem negativa devolve o quadradinho à borda esquerda da barra.
+        marginLeft: -SPACE[6],
+        borderRadius: RADIUS.option,
+        background: hover ? T.surfaceHov : "transparent",
+        cursor: "pointer",
+        ...(mobile ? { minHeight: TOUCH_TARGET } : null),
       }}
     >
-      {compact ? (
-        <>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}>{swatch}<span style={nameStyle}>{part.label}</span></span>
-          {value}
-          {note}
-        </>
-      ) : (
-        <>
-          {swatch}
-          <span style={nameStyle}>{part.label}</span>
-          {" "}
-          {value}
-          {note ? <>{" "}{note}</> : null}
-        </>
-      )}
+      <span
+        style={{
+          display: compact ? "flex" : "inline-flex",
+          flexDirection: compact ? "column" : "row",
+          alignItems: compact ? "flex-start" : "center",
+          justifyContent: compact && mobile ? "center" : undefined,
+          gap: compact ? SPACE[2] : SPACE[6],
+          flex: "1 1 auto",
+          minWidth: 0,
+        }}
+      >
+        {body}
+      </span>
+      <span data-chevron aria-hidden="true" style={{ flex: "none", fontSize: 18, lineHeight: 1, color: T.inkFaint }}>{/* tokens-ok: › de 18, o mesmo de ListRow (CC.13) */}›</span>
     </Item>
   );
 }
@@ -109,11 +142,13 @@ function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
  * `MONEY_SIZES.row` embaixo. `legendSize="large"` (TI.12) usa nome `rowText` 14 e valor 14/600. Barra → legenda: 10.
  * A nota "vencida" (`noteTone="danger"`) é 13/600 `T.redDeep`; as outras (data) 12 `T.inkLight`.
  *
- * Com `onPartPress(key)` o item da legenda é botão (hover sublinha o valor) e, no computador, o trecho também; no celular
+ * `legendColumns` (opcional): número fixo de colunas da legenda (ex.: 2 no celular); sem ele vale o comportamento acima.
+ *
+ * Com `onPartPress(key)` o item da legenda é botão (hover: fundo `T.surfaceHov` e `›` à direita, nunca sublinhado) e, no computador, o trecho também; no celular
  * (`isMobile`) os alvos tocáveis são os itens da legenda (mínimo 44) e os trechos não são botões nem focáveis. O nome
  * acessível de item e trecho inclui a nota ("Loja, R$ 315,76, vencida"). `ariaLabel` nomeia a barra (role=group).
  */
-export function SegmentedBar({ parts, currency = null, variant = "home", height, legendSize = "default", isMobile = false, ariaLabel, onPartPress = null }) {
+export function SegmentedBar({ parts, currency = null, variant = "home", height, legendSize = "default", isMobile = false, ariaLabel, onPartPress = null, legendColumns = null }) {
   const compact = variant === "compact";
   const barHeight = height ?? (compact ? BAR_H.category : BAR_H.split);
   const visible = parts.filter((p) => {
@@ -155,8 +190,8 @@ export function SegmentedBar({ parts, currency = null, variant = "home", height,
                 margin: 0,
                 padding: 0,
                 listStyle: "none",
-                ...(compact
-                  ? { display: "grid", gridTemplateColumns: `repeat(${group.parts.length > 3 ? 2 : group.parts.length}, 1fr)`, gap: SPACE[8] }
+                ...(compact || legendColumns
+                  ? { display: "grid", gridTemplateColumns: `repeat(${legendColumns ?? (group.parts.length > 3 ? 2 : group.parts.length)}, 1fr)`, gap: compact ? SPACE[8] : `${SPACE[8]}px ${SPACE[20]}px` }
                   : { display: "flex", flexWrap: "wrap", gap: `${SPACE[8]}px ${SPACE[20]}px` }),
               }}
             >

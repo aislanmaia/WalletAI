@@ -16,6 +16,8 @@ const SEGMENT_TITLES = {
   goals: "Metas",
   accounts: "Contas",
   cards: "Cartões",
+  debts: "Dívidas",
+  investments: "Investimentos",
   reports: "Relatórios",
   profile: "Configurações",
 };

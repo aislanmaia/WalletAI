@@ -98,9 +98,10 @@ export function ClientViewBand({ isMobile = false, fallbackClient = null }) {
         <button
           type="button"
           onClick={onLeave}
-          style={{ ...G, flex: "none", flexShrink: 0, height: 44, padding: "0 14px", border: "none", borderRadius: 10, background: "#fff", color: T.purpleDark, fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }}
+          style={{ ...G, flex: "none", flexShrink: 0, minHeight: 44, maxWidth: "48%", padding: "0 14px", border: "none", borderRadius: 10, background: "#fff", color: T.purpleDark, fontSize: 13, fontWeight: 600, lineHeight: 1.2, display: "flex", alignItems: "center", gap: 8, textAlign: "left", cursor: "pointer" }}
         >
-          Voltar à carteira
+          <ArrowLeft size={14} strokeWidth={2.2} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>Voltar aos meus clientes</span>
         </button>
       </div>
     );
@@ -130,7 +131,7 @@ export function ClientViewBand({ isMobile = false, fallbackClient = null }) {
         style={{ ...G, flex: "none", flexShrink: 0, height: 32, padding: "0 14px", border: "none", borderRadius: 8, background: "#fff", color: T.purpleDark, fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", cursor: "pointer" }}
       >
         <ArrowLeft size={14} strokeWidth={2.2} aria-hidden="true" />
-        Voltar à minha carteira
+        Voltar aos meus clientes
       </button>
     </div>
   );
@@ -161,7 +162,7 @@ export function ClientViewPending() {
             </button>
             <button type="button" onClick={view.leaveClient}
               style={{ ...G, minHeight: 44, padding: "0 16px", border: `1px solid ${T.border}`, borderRadius: 10, background: T.surface, color: T.ink, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-              Voltar à minha carteira
+              Voltar aos meus clientes
             </button>
           </div>
         </div>

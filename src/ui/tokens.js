@@ -92,6 +92,10 @@ export const T = {
   blueBorder: "#BFDBFE",
   /** Sombra do cartão que salta na carteira. */
   lift: "0 24px 48px rgba(15,15,13,0.35)",
+
+  // --- Carteira de Investimentos (SPEC-telas A2). Só acrescenta; nada acima mudou de valor. ---
+  /** Fatia "Outros" da carteira: SÓ quadradinho e fatia, nunca texto (5ª matiz livre, sem verde/vermelho/cinza). */
+  rose: "#DB2777",
 };
 
 /** Escala de espaçamento da Visão Geral (px). Use `SPACE[10]`. 18 e 22 não existem: viram 20 (22 só em `CARD_PAD`). */
@@ -127,6 +131,8 @@ export const BAR_H = Object.freeze({ invoice: 6, category: 8, income: 10, income
 /** Marca de "hoje" sobre a barra de renda (cor `T.ink`); `top` negativo a centraliza na barra. */
 export const BAR_TODAY_MARK = Object.freeze({ width: 2, height: 16, top: -4 });
 
+const HISTORY_CHART = Object.freeze({ h: 220, hMobile: 140 });
+
 /** Medidas fixas de componentes da Visão Geral (px), da prancha inteira (E18, E20). */
 export const SIZE = Object.freeze({
   cardChipHeight: 52, cardChipHeightMobile: 48, periodTriggerWidth: 250, periodTriggerHeight: 48,
@@ -145,8 +151,10 @@ export const SIZE = Object.freeze({
   dialogWide: 560,
   parcelChart: Object.freeze({ h: 210, hMobile: 120, barPct: 72, barMax: 160, barWMax: 112, top: 30 }), // barWMax: teto da largura da barra fora do celular (Owner 04/12, 2560 com 2 barras)
   miniChart: Object.freeze({ w: 54, h: 22, bar: 6 }),
-  // Dívidas (A2): gráfico “Quanto falta do valor emprestado” (Resumo e Simular).
-  debtChart: Object.freeze({ h: 220, hMobile: 140 }),
+  // Gráfico mês a mês (Dívidas: “Quanto falta do valor emprestado”; Carteira: instituição, conta corrente, investimento).
+  historyChart: HISTORY_CHART,
+  // Apelido de `historyChart` (um gráfico, uma altura): Dívidas segue lendo `SIZE.debtChart`.
+  debtChart: HISTORY_CHART,
 });
 
 /**
@@ -279,3 +287,17 @@ export const cardArtGradient = (color) => {
 
 /** Brilho do hover do cartão: 45% da cor. Cor nula usa `T.categoryNeutral`. */
 export const ringGlow = (color) => `0 0 18px 4px color-mix(in srgb, ${parseHex(color) ? color.trim() : T.categoryNeutral} 45%, transparent)`;
+
+/**
+ * Carteira de Investimentos: cor de cada classe (`asset_class` do servidor) na barra, na legenda, no gráfico e no
+ * quadradinho da linha. Verde/vermelho ficam fora (não sugerem "bom/ruim") e `unspecified` é o ÚNICO cinza.
+ * Escala aprovada: `qa/carteira-spec/00-escala.md` §2 (conferida por `escala-cores-check.py`).
+ */
+export const INVESTMENT_CLASS_COLOR = Object.freeze({
+  fixed_income: T.blue,
+  equity: T.purpleBar,
+  fund: T.teal,
+  crypto: T.amber,
+  other: T.rose,
+  unspecified: T.categoryNeutral,
+});

@@ -66,6 +66,11 @@ import { CardInvoiceReconciliationPage } from "./pages/CardInvoiceReconciliation
 import { CardInvoiceUndoPage } from "./pages/CardInvoiceUndoPage.jsx";
 import { DebtsPage } from "./pages/DebtsPage.jsx";
 import { DebtDetailPage } from "./pages/DebtDetailPage.jsx";
+import { InvestmentsPage } from "./pages/InvestmentsPage.jsx";
+import { InvestmentDetailPage } from "./pages/InvestmentDetailPage.jsx";
+import { IdleDeclarationPage } from "./pages/IdleDeclarationPage.jsx";
+import { PortfolioCheckPage } from "./pages/PortfolioCheckPage.jsx";
+import { AccountDetailPage } from "./pages/AccountDetailPage.jsx";
 import { CardHomePage } from "./features/cardHome/CardHomePage.jsx";
 import { CardDetailPage } from "./features/cardDetail/CardDetailPage.jsx";
 import { AccountsPage } from "./pages/AccountsPage.jsx";
@@ -88,7 +93,7 @@ import { getTransaction } from "../api/transactions";
 import { NovaTransacaoModal } from "./features/novaTransacao/NovaTransacaoModal.jsx";
 import { useTransactionModalController } from "./features/novaTransacao/useTransactionModalController.js";
 
-import { debtRouteParams, finclaMainOutletRemountKey, firstPathSegment, isAuthRouteSegment } from "./routing/appSegments.js";
+import { accountRouteParams, debtRouteParams, finclaMainOutletRemountKey, firstPathSegment, investmentRouteParams, isAuthRouteSegment } from "./routing/appSegments.js";
 import { consultantAreaDecision, personalAreaDecision } from "./features/consultant/consultantAccess.js";
 import { useFinclaDocumentTitle } from "./routing/useFinclaDocumentTitle.js";
 import { FC, FC_MODAL } from "./routing/searchContract.js";
@@ -551,6 +556,12 @@ export default function App() {
     // Dívidas (U3): id e modo vêm do caminho; `DebtsPage` mantém a lista montada em `/debts` ↔ `/debts/new/$mode`.
     debts:      <DebtsPage isMobile={isMobile} organizationId={account.organizationId} createMode={debtRouteParams(pathname).mode} />,
     debtDetail: <DebtDetailPage isMobile={isMobile} organizationId={account.organizationId} debtId={debtRouteParams(pathname).debtId} />,
+    // Carteira (SPEC-telas A7): esqueletos; id, modo e conta vêm do caminho. `InvestmentsPage` mantém a lista montada em `/investments` ↔ `/investments/new/$mode`.
+    investments:      <InvestmentsPage isMobile={isMobile} organizationId={account.organizationId} createMode={investmentRouteParams(pathname).mode} />,
+    portfolioCheck:   <PortfolioCheckPage isMobile={isMobile} organizationId={account.organizationId} />,
+    idleDeclaration:  <IdleDeclarationPage isMobile={isMobile} organizationId={account.organizationId} accountId={investmentRouteParams(pathname).accountId} />,
+    investmentDetail: <InvestmentDetailPage isMobile={isMobile} organizationId={account.organizationId} positionId={investmentRouteParams(pathname).positionId} />,
+    accountDetail:    <AccountDetailPage isMobile={isMobile} organizationId={account.organizationId} accountId={accountRouteParams(pathname).accountId} />,
     simulation:    <SimulacaoPageView cenarios={cenarios} setCenarios={setCenarios} cenarioId={cenarioId} setCenarioId={setCenarioId} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />,
   };
 

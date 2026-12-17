@@ -109,6 +109,8 @@ describe("T: cores e sombras novas da Visão Geral", () => {
       redBorder: "#FECACA",
       blueBorder: "#BFDBFE",
       lift: "0 24px 48px rgba(15,15,13,0.35)",
+      // Carteira de Investimentos (SPEC-telas A2; 00-escala.md §3): fatia "Outros", nunca texto
+      rose: "#DB2777",
     });
   });
 });
@@ -171,8 +173,12 @@ describe("escalas numéricas", () => {
       dialogWide: 560,
       parcelChart: { h: 210, hMobile: 120, barPct: 72, barMax: 160, barWMax: 112, top: 30 },
       miniChart: { w: 54, h: 22, bar: 6 },
+      historyChart: { h: 220, hMobile: 140 },
       debtChart: { h: 220, hMobile: 140 },
     });
+    // um gráfico, uma altura: debtChart é apelido do mesmo objeto
+    expect(tokens.SIZE.debtChart).toBe(tokens.SIZE.historyChart);
+    expect(Object.isFrozen(tokens.SIZE.historyChart)).toBe(true);
   });
 
   it("os objetos novos são congelados", () => {
@@ -261,5 +267,39 @@ describe("TYPE: estilos tipográficos por papel (E3)", () => {
       chartAxis: { ...FONT, fontSize: 10, fontWeight: 400, lineHeight: 1.5 },
       chartAxisActive: { ...FONT, fontSize: 10, fontWeight: 700, lineHeight: 1.5 },
     });
+  });
+});
+
+describe("INVESTMENT_CLASS_COLOR: cores das classes da carteira (00-escala.md §2)", () => {
+  it("chaves = asset_class do servidor, com os hex da escala aprovada", () => {
+    expect(tokens.INVESTMENT_CLASS_COLOR).toEqual({
+      fixed_income: "#2563EB",
+      equity: "#A78BFA",
+      fund: "#14B8A6",
+      crypto: "#D97706",
+      other: "#DB2777",
+      unspecified: "#6B7280",
+    });
+    expect(Object.isFrozen(tokens.INVESTMENT_CLASS_COLOR)).toBe(true);
+  });
+
+  it("vêm dos tokens T (nenhum hex solto) e nenhuma cor se repete", () => {
+    const c = tokens.INVESTMENT_CLASS_COLOR;
+    expect(c).toEqual({
+      fixed_income: tokens.T.blue,
+      equity: tokens.T.purpleBar,
+      fund: tokens.T.teal,
+      crypto: tokens.T.amber,
+      other: tokens.T.rose,
+      unspecified: tokens.T.categoryNeutral,
+    });
+    expect(new Set(Object.values(c)).size).toBe(6);
+  });
+
+  it("verde e vermelho ficam fora (não sugerem bom/ruim) e o único cinza é o de 'tipo a informar'", () => {
+    const used = Object.values(tokens.INVESTMENT_CLASS_COLOR);
+    const forbidden = [tokens.T.green, tokens.T.greenBar, tokens.T.greenDeep, tokens.T.red, tokens.T.redBar, tokens.T.redDeep, tokens.T.inkGhost, tokens.T.inkFaint, tokens.T.inkLight, tokens.T.inkMid];
+    for (const hex of forbidden) expect(used).not.toContain(hex);
+    expect(tokens.INVESTMENT_CLASS_COLOR.unspecified).toBe(tokens.T.categoryNeutral);
   });
 });

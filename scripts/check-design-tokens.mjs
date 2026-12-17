@@ -4,7 +4,7 @@
  *
  *   node scripts/check-design-tokens.mjs [--json] [--max N] [caminhos ou globs...]
  *
- * Sem caminhos: DEFAULT_PATHS (dashboard, DashboardPage, as pastas de Cartões e Dívidas + StepProgress/MovementTag; pasta que ainda não existe é pulada).
+ * Sem caminhos: DEFAULT_PATHS (dashboard, DashboardPage, as pastas de Cartões e Dívidas + StepProgress/MovementTag, a Carteira de Investimentos; pasta que ainda não existe é pulada).
  * Analisa pela AST (@babel/parser, já instalado). Exceção por linha:
  *   // tokens-ok: <motivo>      (o motivo é obrigatório)
  * Saída 0 = dentro do limite, 1 = achados acima de --max (padrão 0), 2 = erro de uso ou de sintaxe.
@@ -18,9 +18,16 @@ const CARDS_PATHS = ["cards", "cardHome", "cardDetail", "cardTransactions", "car
 const DEBTS_PATHS = ["src/ui/features/debts/**", "src/ui/components/StepProgress.jsx", "src/ui/components/MovementTag.jsx"];
 // Datas e fusos (épico #479): a fundação de fusos, o seletor e as telas de fuso (a pasta `features/timezone` nasce nos pacotes de tela).
 const TIMEZONE_PATHS = ["src/ui/time/**", "src/ui/components/TimezonePicker.jsx", "src/ui/features/timezone/**"];
-export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS, ...DEBTS_PATHS, ...TIMEZONE_PATHS];
+// Carteira de Investimentos (SPEC-telas A6): a pasta da carteira, as duas subpastas novas de Minhas Contas e as páginas novas (nascem com os pacotes de tela).
+const PORTFOLIO_PATHS = [
+  "src/ui/features/portfolio/**",
+  "src/ui/features/accounts/overview/**",
+  "src/ui/features/accounts/detail/**",
+  ...["InvestmentsPage", "InvestmentCreatePage", "IdleDeclarationPage", "InvestmentDetailPage", "PortfolioCheckPage", "AccountDetailPage"].map((n) => `src/ui/pages/${n}.jsx`),
+];
+export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS, ...DEBTS_PATHS, ...TIMEZONE_PATHS, ...PORTFOLIO_PATHS];
 // Caminhos padrão que podem ainda não existir (pasta/arquivo de épico em construção): pulados em silêncio.
-const OPTIONAL_DEFAULTS = new Set([...CARDS_PATHS, ...DEBTS_PATHS, ...TIMEZONE_PATHS]);
+const OPTIONAL_DEFAULTS = new Set([...CARDS_PATHS, ...DEBTS_PATHS, ...TIMEZONE_PATHS, ...PORTFOLIO_PATHS]);
 
 const TYPE_PROPS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing"]);
 const SPACE_PROP = /^(padding|margin)([A-Z]\w*)?$|^(gap|rowGap|columnGap)$/;

@@ -23,7 +23,7 @@ import { ConsultantInsightsPage } from "../pages/consultant/ConsultantInsightsPa
 import { ConsultantCopilotoPage } from "../pages/consultant/ConsultantCopilotoPage.jsx";
 import { ConsultantProfilePage } from "../pages/consultant/ConsultantProfilePage.jsx";
 import { ConsultantCategoryTemplatesPage } from "../pages/consultant/ConsultantCategoryTemplatesPage.jsx";
-import { AUTH_ROUTE_SEGMENTS, DEBT_CREATE_MODES } from "./appSegments.js";
+import { AUTH_ROUTE_SEGMENTS, DEBT_CREATE_MODES, INVESTMENT_CREATE_MODES, INVESTMENT_RESERVED_SEGMENTS } from "./appSegments.js";
 import { isPlanningArea, DEFAULT_PLANNING_AREA } from "../features/planning/planningAreas.js";
 import { finclaRootSearchSchema } from "./finclaRootSearchSchema.js";
 import { requireSessionTokenBeforeLoad } from "./requireSessionTokenBeforeLoad.js";
@@ -83,7 +83,7 @@ const consultantCheckoutRoute = createRoute({
 });
 
 const segmentRoutes = AUTH_ROUTE_SEGMENTS.filter(
-  (s) => s !== "profile" && s !== "transactions" && s !== "planning" && s !== "debts",
+  (s) => s !== "profile" && s !== "transactions" && s !== "planning" && s !== "debts" && s !== "investments",
 ).map((segment) => {
   return createRoute({
     getParentRoute: () => rootRoute,
@@ -214,6 +214,96 @@ const debtDetailRoute = createRoute({
   errorComponent: FinclaAuthenticatedRouteError,
   component: function DebtDetailRoute() {
     return <AuthenticatedPageOutlet segment="debtDetail" />;
+  },
+});
+
+/**
+ * Carteira de Investimentos (SPEC-telas A7). `/investments` e `/investments/new/$mode` compartilham um pai sem caminho
+ * (molde de Dívidas) para a lista não desmontar atrás da janela de cadastro no computador. `new`, `check` e `idle`
+ * nunca são id de investimento: `investments/check` e `investments/idle/$accountId` são rotas fixas, e
+ * `investments/$positionId` recusa os três.
+ */
+const investmentsListLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "_investmentsList",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    const p = String(ctx.location?.pathname ?? "").replace(/\/$/, "");
+    if (!/^\/investments(?:\/new\/(?:quick|complete))?$/i.test(p)) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function InvestmentsListLayout() {
+    return <AuthenticatedPageOutlet segment="investments" />;
+  },
+});
+
+const investmentsRoute = createRoute({
+  getParentRoute: () => investmentsListLayoutRoute,
+  path: "investments",
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: () => null,
+});
+
+const investmentCreateRoute = createRoute({
+  getParentRoute: () => investmentsListLayoutRoute,
+  path: "investments/new/$mode",
+  beforeLoad: (ctx) => {
+    if (!INVESTMENT_CREATE_MODES.includes(ctx.params?.mode)) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: () => null,
+});
+
+investmentsListLayoutRoute.addChildren([investmentsRoute, investmentCreateRoute]);
+
+const portfolioCheckRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "investments/check",
+  beforeLoad: requireSessionTokenBeforeLoad,
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function PortfolioCheckRoute() {
+    return <AuthenticatedPageOutlet segment="portfolioCheck" />;
+  },
+});
+
+const idleDeclarationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "investments/idle/$accountId",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    if (!String(ctx.params?.accountId ?? "").trim()) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function IdleDeclarationRoute() {
+    return <AuthenticatedPageOutlet segment="idleDeclaration" />;
+  },
+});
+
+const investmentDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "investments/$positionId",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    const id = String(ctx.params?.positionId ?? "").trim();
+    if (!id || INVESTMENT_RESERVED_SEGMENTS.includes(id.toLowerCase())) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function InvestmentDetailRoute() {
+    return <AuthenticatedPageOutlet segment="investmentDetail" />;
+  },
+});
+
+/** Detalhe da conta (B4): uma rota só para a conta corrente e a instituição. `/accounts/$accountId/reconcile…` segue nas rotas abaixo. */
+const accountDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "accounts/$accountId",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    if (!String(ctx.params?.accountId ?? "").trim()) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function AccountDetailRoute() {
+    return <AuthenticatedPageOutlet segment="accountDetail" />;
   },
 });
 
@@ -433,6 +523,11 @@ const routeTree = rootRoute.addChildren([
   cardDetailRoute,
   debtsListLayoutRoute,
   debtDetailRoute,
+  investmentsListLayoutRoute,
+  portfolioCheckRoute,
+  idleDeclarationRoute,
+  investmentDetailRoute,
+  accountDetailRoute,
   statementReconciliationRoute,
   statementImportUndoRoute,
   cardInvoiceReconciliationRoute,

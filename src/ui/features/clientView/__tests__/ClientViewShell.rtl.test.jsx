@@ -86,7 +86,7 @@ describe("the shell in the client's panel (desktop)", () => {
     expect(band).toHaveAttribute("role", "status");
     expect(band).toHaveTextContent("Você está no painel de Camila Duarte");
     expect(band).toHaveTextContent("O que você salvar altera a conta de Camila.");
-    expect(within(band).getByRole("button", { name: "Voltar à minha carteira" })).toBeInTheDocument();
+    expect(within(band).getByRole("button", { name: "Voltar aos meus clientes" })).toBeInTheDocument();
 
     expect(screen.queryByRole("button", { name: "Perfil" })).toBeNull();
     expect(screen.queryByText("Você está em")).toBeNull();
@@ -112,7 +112,7 @@ describe("the shell in the client's panel (desktop)", () => {
   it("the band's button goes back to the portfolio", async () => {
     viewing(CAMILA);
     const app = await openApp("/dashboard");
-    await userEvent.click(within(await screen.findByTestId("client-view-band")).getByRole("button", { name: "Voltar à minha carteira" }));
+    await userEvent.click(within(await screen.findByTestId("client-view-band")).getByRole("button", { name: "Voltar aos meus clientes" }));
     await waitFor(() => expect(app.path()).toBe("/consultant/clients"));
     await waitFor(() => expect(screen.queryByTestId("client-view-band")).toBeNull());
   }, 60_000);
@@ -143,13 +143,13 @@ describe("the shell in the client's panel (desktop)", () => {
 });
 
 describe("the way back from the failure state", () => {
-  it("'Voltar à minha carteira' in the failure state opens the portfolio", async () => {
+  it("'Voltar aos meus clientes' in the failure state opens the portfolio", async () => {
     viewing(CAMILA);
     server.override = (r) => (r.url === `/organizations/${CAMILA}` ? { status: 500, data: {} } : undefined);
     const app = await openApp("/accounts");
     const pending = await screen.findByTestId("client-view-pending");
     await waitFor(() => expect(pending).toHaveAttribute("data-status", "error"));
-    await userEvent.click(within(pending).getByRole("button", { name: "Voltar à minha carteira" }));
+    await userEvent.click(within(pending).getByRole("button", { name: "Voltar aos meus clientes" }));
     await waitFor(() => expect(app.path()).toBe("/consultant/clients"));
   }, 60_000);
 });
@@ -174,7 +174,7 @@ describe("the shell on a phone", () => {
     const band = await screen.findByTestId("client-view-band");
     expect(band).toHaveTextContent("No painel de");
     expect(band).toHaveTextContent("Camila Duarte");
-    expect(within(band).getByRole("button", { name: "Voltar à carteira" })).toBeInTheDocument();
+    expect(within(band).getByRole("button", { name: "Voltar aos meus clientes" })).toBeInTheDocument();
     await userEvent.click(within(screen.getByTestId("bottom-tab-bar")).getByRole("button", { name: "Mais" }));
     const items = await screen.findAllByTestId("more-item");
     expect(items.map((i) => i.textContent)).not.toContain("Perfil");
@@ -187,7 +187,7 @@ describe("the shell on a phone", () => {
     viewing(CAMILA, { clientName: "Maria Fernanda de Albuquerque Cavalcanti Montenegro Villa-Lobos" });
     await openApp("/dashboard");
     const band = await screen.findByTestId("client-view-band");
-    const leave = within(band).getByRole("button", { name: "Voltar à carteira" });
+    const leave = within(band).getByRole("button", { name: "Voltar aos meus clientes" });
     expect(leave.style.flexShrink).toBe("0");
     const name = screen.getByTitle(/Villa-Lobos/);
     expect(name.style.textOverflow).toBe("ellipsis");
@@ -244,7 +244,7 @@ describe("band and states, second review", () => {
     expect(name.style.flexShrink).toBe("1");
     const notice = within(band).getByText(/O que você salvar altera a conta de Maria\./);
     expect(notice.style.flexShrink).toBe("0");
-    expect(within(band).getByRole("button", { name: "Voltar à minha carteira" }).style.flexShrink).toBe("0");
+    expect(within(band).getByRole("button", { name: "Voltar aos meus clientes" }).style.flexShrink).toBe("0");
   }, 60_000);
 
   it("the failure without a known name says 'do cliente' and the focus lands on the message", async () => {
