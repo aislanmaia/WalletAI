@@ -16,10 +16,11 @@ import { getOrganization } from "../../../api/organizations";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { ActiveOrganizationProvider } from "../../time/ActiveOrganizationProvider.jsx";
-import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+import { overviewApi, overviewForPeriod } from "../../../test/fakeOverviewApi.js";
 
+const FAKE_TODAY = new Date(2026, 3, 15, 10, 0, 0); // 15/04/2026 no aparelho
 const ORG = "org-overview";
-const SP = (today) => ({ id: ORG, name: "Casa", timezone: "America/Sao_Paulo", timezone_confirmed: true, today });
+const SP = (today) => ({ id: ORG, name: "Casa", timezone: "America/Sao_Paulo", timezone_confirmed: true, base_currency: "BRL", today });
 const server = setupServer();
 let api;
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -31,15 +32,8 @@ beforeEach(() => {
 });
 afterEach(() => { server.resetHandlers(); cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 
-const accounts = [{ id: "a0", name: "Conta", type: "checking", institution: "Banco", include_in_total: true }];
-const serve = () => {
-  api = dashboardApi({
-    summary: { ...defaultSummary(), total_income: 5000, total_expenses: 2700, total_refunds: 0, balance: 2300, total_transactions: 4 },
-    summaryUpTo: { ...defaultSummary(), total_income: 200, total_expenses: 1500, total_refunds: 0, balance: -1300, total_transactions: 3 },
-    balanceSummary: balanceSummary(5000),
-    orgBalances: { as_of: "2026-04-14T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a0", name: "Conta", balance: 5000 })] },
-    accounts,
-  });
+const serve = (today = "2026-04-14", start = "2026-04-01", end = "2026-04-30") => {
+  api = overviewApi({ respond: (q) => overviewForPeriod({ today, start: q.date_start ?? start, end: q.date_end ?? end, over: { organization_id: ORG } }) });
   server.resetHandlers(...api.handlers);
 };
 const mount = (today) => {
@@ -54,19 +48,24 @@ const mount = (today) => {
 };
 
 describe("Visão Geral com a organização em 14/04 e o aparelho em 15/04", () => {
-  it("o 'até hoje' é pedido até 14/04 (o dia da organização), nunca até 15/04", async () => {
-    serve();
+  it("pede o mês da organização (01/04 a 30/04) numa chamada só, e a tela mostra o 'até hoje' que o servidor devolveu (14/04), nunca 15/04", async () => {
+    serve("2026-04-14");
     mount("2026-04-14");
-    await waitFor(() => expect(api.calls.summaryRanges).toContainEqual(["2026-04-01", "2026-04-14"]));
-    expect(api.calls.summaryRanges.some(([, end]) => end === "2026-04-15")).toBe(false);
+    await waitFor(() => expect(api.calls.overview.length).toBeGreaterThan(0));
+    expect(api.calls.overview[0]).toMatchObject({ organization_id: ORG, date_start: "2026-04-01", date_end: "2026-04-30" });
+    await waitFor(() => expect(screen.getByTestId("overview-entrou").textContent).not.toBe("—"));
+    expect(api.calls.overview.every((q) => q.date_end !== "2026-04-15" && q.date_start !== "2026-04-15")).toBe(true);
+    expect(api.calls.overview).toHaveLength(1);
+    expect(screen.getAllByText(/14\/04/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/até 15\/04/)).toBeNull();
   });
 
   it("o período 'Este mês' é o do mês da organização: na virada do mês (31/03 na organização, 01/04 no aparelho) pede março", async () => {
-    serve();
+    serve("2026-03-31", "2026-03-01", "2026-03-31");
     mount("2026-03-31");
-    await waitFor(() => expect(api.calls.summaryRanges.length).toBeGreaterThan(0));
-    expect(api.calls.summaryRanges.some(([start]) => start === "2026-03-01")).toBe(true);
-    expect(api.calls.summaryRanges.some(([start]) => start === "2026-04-01")).toBe(false);
+    await waitFor(() => expect(api.calls.overview.length).toBeGreaterThan(0));
+    expect(api.calls.overview.some((q) => q.date_start === "2026-03-01" && q.date_end === "2026-03-31")).toBe(true);
+    expect(api.calls.overview.some((q) => q.date_start === "2026-04-01")).toBe(false);
   });
 
   it("sem o dia da organização a tela espera e não pede nada", async () => {
@@ -80,7 +79,6 @@ describe("Visão Geral com a organização em 14/04 e o aparelho em 15/04", () =
       </ActiveOrganizationProvider>,
     );
     await new Promise((r) => setTimeout(r, 100));
-    expect(api.calls.summary).toBe(0);
-    expect(api.calls.summaryRanges).toEqual([]);
+    expect(api.calls.overview).toEqual([]);
   });
 });

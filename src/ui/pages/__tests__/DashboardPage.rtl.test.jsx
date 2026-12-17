@@ -5,12 +5,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
-import {
-  FAKE_TODAY,
-  defaultSummary,
-  apiCategory,
-  dashboardApi,
-} from "../../../test/fakeDashboardApi.js";
+import { categoryRow, money } from "../../../test/fakeOverviewApi.js";
+import { APRIL_TODAY as FAKE_TODAY, periodApi } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
@@ -53,9 +49,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Sobe a API com o baseline do arquivo + o que o teste muda. Cada teste parte do mesmo estado. */
-function serve(overrides = {}) {
-  api = dashboardApi(overrides);
+/** Sobe a API do `/v1/overview` com o baseline do arquivo (organização vazia) + o que o teste muda. Cada teste parte do mesmo estado. */
+function serve(options = {}) {
+  api = periodApi(options);
   server.resetHandlers(...api.handlers);
   return api;
 }
@@ -85,7 +81,7 @@ async function renderDash(props = {}) {
 
 describe("DashboardPage (RTL)", () => {
   it("não mostra comparação falsa quando o avg não existe", async () => {
-    serve({ categories: [apiCategory({ id: "c1", name: "Alimentação", total: 220 })] });
+    serve({ over: { spending_by_category: { rows: [categoryRow({ tagId: "c1", name: "Alimentação", amount: 220, share: 100 })], total: money(220) } } });
     await renderDash();
     const row = await screen.findByText("Alimentação");
     expect(row).toBeInTheDocument();
@@ -95,10 +91,8 @@ describe("DashboardPage (RTL)", () => {
   });
 
   it("com o período anterior, o card não desenha mais legenda nem comparativo por linha (decisão #373)", async () => {
-    serve({
-      categories: [apiCategory({ id: "c1", name: "Alimentação", total: 220 })],
-      prevCategories: [apiCategory({ id: "c1", name: "Alimentação", total: 180 })],
-    });
+    // O servidor não manda mais o período anterior ao card: a linha traz só valor e fatia.
+    serve({ over: { spending_by_category: { rows: [categoryRow({ tagId: "c1", name: "Alimentação", amount: 220, share: 100 })], total: money(220) } } });
     await renderDash();
     const row = (await screen.findByText("Alimentação")).closest('[data-testid="where-row"]');
     expect(row).toHaveTextContent("R$ 220,00 · 100%");
@@ -134,10 +128,11 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
     vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 10, 2, 10, 0, 0)));
   });
 
-  const noIncome = { total_income: 0, total_expenses: 157.6, balance: -157.6, total_transactions: 3 };
-  const renderAt = async (summary, declaredMonthlyIncome) => {
-    serve({ summary: { ...defaultSummary(), ...summary } });
-    await renderDash({ organizationId: "org-no-income-yet", declaredMonthlyIncome });
+  // O servidor entrega a renda de referência (`totals.income_reference`) e o previsto: aqui a renda vem do perfil, a receita é zero.
+  const noIncome = { today: "2026-11-02", totalIncome: 0, spent: 157.6 };
+  const renderAt = async (options, declaredIncome) => {
+    serve({ ...options, declaredIncome });
+    await renderDash({ organizationId: "org-no-income-yet" });
   };
   const chartPoints = () => JSON.parse(screen.getByTestId("composed-chart").dataset.points);
 
@@ -156,10 +151,10 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
     // nem a largura nem o tom vão a zero/"none" (a barra não esvazia e reenche a cada recarga).
     api.state.delayMs = 400;
     cleanup();
-    const view = render(<DashboardPage {...baseProps} organizationId="org-no-income-yet" declaredMonthlyIncome={9200} transactionsRefreshToken={0} />);
+    const view = render(<DashboardPage {...baseProps} organizationId="org-no-income-yet" transactionsRefreshToken={0} />);
     await loaded();
     const widthBefore = screen.getByTestId("overview-income-fill").style.width;
-    view.rerender(<DashboardPage {...baseProps} organizationId="org-no-income-yet" declaredMonthlyIncome={9200} transactionsRefreshToken={1} />);
+    view.rerender(<DashboardPage {...baseProps} organizationId="org-no-income-yet" transactionsRefreshToken={1} />);
     expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
     expect(screen.getByTestId("overview-income-fill").style.width).toBe(widthBefore);
     expect(widthBefore).not.toBe("0%");
@@ -175,23 +170,25 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
   });
 
   it("totais desconhecidos: a renda não vira zero gasto na barra", async () => {
-    serve({ summary: { ...defaultSummary(), total_income: null, total_expenses: null, balance: null } });
-    render(<DashboardPage {...baseProps} organizationId="org-unknown" declaredMonthlyIncome={9200} />);
+    // Totais que o servidor não soube calcular (`known: false`, dinheiro `null`): a barra mostra "—", nunca zero.
+    serve({
+      today: "2026-11-02",
+      declaredIncome: 9200,
+      over: { totals: { known: false, income: null, gross_expenses: null, refunds: null, expenses: null, result: null } },
+    });
+    render(<DashboardPage {...baseProps} organizationId="org-unknown" />);
     await waitFor(() => expect(screen.getByTestId("overview-income-bar").textContent).toContain("— de R$ 9.200,00"));
   });
 });
 
-describe("DashboardPage — recarrega a projeção de recorrências depois de uma transação (#264)", () => {
-  it("o token de transação salva relê a projeção do PERÍODO (a do card de 14 dias tem o próprio teste)", async () => {
-    api.state.projection = [];
+describe("DashboardPage — recarrega depois de uma transação (#264)", () => {
+  it("o token de transação salva pede o overview de novo, do mesmo período (a projeção de 14 dias vem na mesma chamada)", async () => {
     const props = { ...baseProps, organizationId: "org-refresh" };
-    // A projeção do período vai até o fim de abril; a do card "Próximos 14 dias", até 29/04.
-    const periodCalls = () => api.calls.projectionParams.filter((p) => p.date_end === "2026-04-30").length;
     const { rerender } = render(<DashboardPage {...props} transactionsRefreshToken={0} />);
-    await waitFor(() => expect(periodCalls()).toBeGreaterThan(0));
     await loaded();
-    const before = periodCalls();
+    await waitFor(() => expect(api.calls.overview).toHaveLength(1));
     rerender(<DashboardPage {...props} transactionsRefreshToken={1} />);
-    await waitFor(() => expect(periodCalls()).toBeGreaterThan(before));
+    await waitFor(() => expect(api.calls.overview).toHaveLength(2));
+    expect(api.calls.overview[1]).toMatchObject({ date_start: "2026-04-01", date_end: "2026-04-30", upcoming_days: "14" });
   });
 });

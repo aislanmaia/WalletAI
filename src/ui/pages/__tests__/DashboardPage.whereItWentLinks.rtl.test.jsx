@@ -3,10 +3,10 @@
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
-import { FAKE_TODAY, apiCategory, dashboardApi } from "../../../test/fakeDashboardApi.js";
+import { categoryRow, money } from "../../../test/fakeOverviewApi.js";
+import { APRIL_TODAY as FAKE_TODAY, periodApi } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -38,20 +38,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Na ordem do servidor (maior para menor), com a fatia dele; a linha "sem categoria" não tem id.
 const CATEGORIES = [
-  apiCategory({ id: "c-lazer", name: "Lazer e entretenimento", total: 86 }),
-  apiCategory({ id: "c-alim", name: "Alimentação", total: 333.1 }),
-  apiCategory({ id: null, name: "Sem categoria", total: 40 }),
+  categoryRow({ tagId: "c-alim", name: "Alimentação", amount: 333.1, share: 72.55 }),
+  categoryRow({ tagId: "c-lazer", name: "Lazer e entretenimento", amount: 86, share: 18.73 }),
+  categoryRow({ tagId: null, name: null, amount: 40, share: 8.71 }),
 ];
 
-function serve(overrides) {
-  const api = dashboardApi(overrides);
-  server.resetHandlers(
-    http.get("*/v1/budgets", () =>
-      HttpResponse.json({ budgets: [], summary: { total_budgeted: 0, total_spent: 0, total_remaining: 0, budgets_exceeded: 0, budgets_warning: 0, budgets_ok: 0 } }),
-    ),
-    ...api.handlers,
-  );
+function serve({ categories }) {
+  const api = periodApi({
+    over: { spending_by_category: { rows: categories, total: money(459.1), total_by_currency: null } },
+  });
+  server.resetHandlers(...api.handlers);
 }
 
 function storePeriod(presetId) {
@@ -84,7 +82,7 @@ describe("Para onde foi: categorias clicáveis", () => {
 
   it("em 'Mês passado' o período do link é março", async () => {
     storePeriod("mes_passado");
-    serve({ prevCategories: CATEGORIES });
+    serve({ categories: CATEGORIES });
     const onNav = vi.fn();
     const card = await renderDash(onNav);
     const row = linkOf(card, "Lazer");
@@ -115,7 +113,7 @@ describe("Para onde foi: categorias clicáveis", () => {
 
   it("no detalhe a linha também é link com o mesmo período, e a gaveta fecha ao navegar", async () => {
     storePeriod("mes_passado");
-    serve({ prevCategories: CATEGORIES });
+    serve({ categories: CATEGORIES });
     const onNav = vi.fn();
     const card = await renderDash(onNav);
     fireEvent.click(within(card).getByRole("button", { name: "Detalhes" }));
