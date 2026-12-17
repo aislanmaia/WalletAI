@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 
 import contract from "../../../api/__fixtures__/statement_import.example.json";
 import { normalizeStatementImportListItem } from "../../../api/statementImports";
+import { buildOverview, readyOverview } from "./accountsOverviewBuilder.js";
 
 const listDraftsMock = vi.fn();
 vi.mock("../../../api/statementImports", async (importOriginal) => ({
@@ -15,24 +16,19 @@ vi.mock("../../../api/statementImports", async (importOriginal) => ({
   listStatementImportDrafts: (...args) => listDraftsMock(...args),
 }));
 
+const navigate = vi.fn();
+vi.mock("@tanstack/react-router", async (importOriginal) => ({ ...(await importOriginal()), useRouter: () => ({ navigate }) }));
+
+const overviewResult = readyOverview(buildOverview({ cash: [
+  { id: contract.draft.account_id, name: "Itaú", balance: "1300.00" },
+  { id: "outra", name: "Nubank", balance: "0.00" },
+] }));
 vi.mock("../../features/accounts/useAccountsData.js", () => ({
+  useAccountsOverview: () => overviewResult,
   useAccountsData: () => ({
-    isLoading: false,
-    isSaving: false,
-    error: "",
-    hasLoaded: true,
-    total: 1300,
-    totalAll: 1300,
-    asOf: null,
-    accounts: [
-      { id: contract.draft.account_id, name: "Itaú", type: "checking", balance: 1300, include_in_total: true },
-      { id: "outra", name: "Nubank", type: "checking", balance: 0, include_in_total: true },
-    ],
-    createAccount: vi.fn(),
-    updateAccount: vi.fn(),
-    deactivateAccount: vi.fn(),
-    transfer: vi.fn(),
-    reload: vi.fn(),
+    isLoading: false, isSaving: false, error: "", hasLoaded: true,
+    accounts: [{ id: contract.draft.account_id, name: "Itaú", type: "checking" }, { id: "outra", name: "Nubank", type: "checking" }],
+    createAccount: vi.fn(), transfer: vi.fn(), reload: vi.fn(),
   }),
 }));
 
@@ -47,22 +43,21 @@ afterEach(() => {
 });
 
 describe("Contas: conciliação em andamento", () => {
-  it("só a conta com rascunho oferece continuar, e continuar abre aquele rascunho sem abrir os lançamentos", async () => {
+  it("só a conta com rascunho oferece continuar, e continuar abre aquele rascunho sem abrir o detalhe", async () => {
     listDraftsMock.mockResolvedValue(drafts());
     const onContinue = vi.fn();
-    const onOpenTransactions = vi.fn();
     const user = userEvent.setup();
     render(
-      <AccountsPage organizationId="org" dataMode="live" onContinueReconciliation={onContinue} onOpenAccountTransactions={onOpenTransactions} />,
+      <AccountsPage organizationId="org" dataMode="live" onContinueReconciliation={onContinue} />,
     );
 
     const button = await screen.findByRole("button", { name: "Continuar conciliação" });
-    expect(within(screen.getByRole("button", { name: "Ver lançamentos de Itaú" })).getByRole("button", { name: "Continuar conciliação" })).toBe(button);
+    expect(within(screen.getByRole("button", { name: /^Itaú, / })).getByRole("button", { name: "Continuar conciliação" })).toBe(button);
     expect(screen.getAllByRole("button", { name: "Continuar conciliação" })).toHaveLength(1);
     await user.click(button);
 
     expect(onContinue).toHaveBeenCalledWith(contract.draft.account_id, contract.draft.id);
-    expect(onOpenTransactions).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
     expect(listDraftsMock).toHaveBeenCalledWith("org");
   });
 

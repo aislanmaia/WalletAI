@@ -1,175 +1,127 @@
-import React, { useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { T } from "../tokens";
-import { G, NUM } from "../typography";
-import { PageTitle, Card, Btn, Badge, PageEnter } from "../components/primitives";
-import { useAccountsData } from "../features/accounts/useAccountsData.js";
-import { accountMeta, consolidationReceipt, formatMoney } from "../features/accounts/accountMeta.js";
-import { AccountFormModal } from "../features/accounts/AccountFormModal.jsx";
-import { TransferModal } from "../features/accounts/TransferModal.jsx";
-import { AdjustBalanceModal } from "../features/accounts/AdjustBalanceModal.jsx";
-import { ConfirmDialog } from "../features/accounts/ConfirmDialog.jsx";
-import { entriesCoveredBy } from "../features/accounts/balanceAnchors.js";
-import { fetchAllTransactionsPages, mapApiTransactionToUi } from "../data/transactionsAdapter.js";
-import { getAccountBalance } from "../../api/balances";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+
+import { Btn, PageEnter, PageTitle } from "../components/primitives.jsx";
+import { useHasMobileChrome, useMobileMenu } from "../layouts/mobileChrome.js";
+import { CARD_PAD, RADIUS, SPACE, T } from "../tokens";
+import { TYPE } from "../typography";
 import { getQuotation } from "../../api/transfers";
 import { listStatementImportDrafts } from "../../api/statementImports";
-
-const menuItemStyle = {
-  ...G,
-  display: "block",
-  width: "100%",
-  textAlign: "left",
-  fontSize: 13,
-  fontWeight: 500,
-  padding: "9px 13px",
-  border: "none",
-  background: "transparent",
-  cursor: "pointer",
-  color: T.inkMid,
-};
+import { AccountFormModal } from "../features/accounts/AccountFormModal.jsx";
+import { accountsFreshnessLabel } from "../features/accounts/accountsFreshness.js";
+import { TransferModal } from "../features/accounts/TransferModal.jsx";
+import { useAccountsData, useAccountsOverview } from "../features/accounts/useAccountsData.js";
+import { idlePositionTarget } from "../features/accounts/detail/accountDetailModel.js";
+import { AccountSummaryCards, AccountSummarySkeleton } from "../features/accounts/overview/AccountSummaryCards.jsx";
+import { AccountCardGrid, AccountGridSkeleton, SectionLabel, WithoutInstitution } from "../features/accounts/overview/AccountCardGrid.jsx";
+import { availableLabel, cashAccountsView } from "../features/accounts/overview/accountsOverviewModel.js";
+import { ChangesPanel, ChangesPanelSkeleton } from "../features/accounts/overview/ChangesPanel.jsx";
+import { CheckValueDialog } from "../features/portfolio/shared/CheckValueDialog.jsx";
 
 // Mora em features/accounts para a Visão Geral usar a mesma regra; reexportado aqui.
 export { accountsFreshnessLabel } from "../features/accounts/accountsFreshness.js";
-import { accountsFreshnessLabel } from "../features/accounts/accountsFreshness.js";
 
+/** Estado “Erro das contas” (B3 §5): a falha de E21 é a falha da tela inteira; os números ficam “—”. */
+function LoadError({ onRetry }) {
+  return (
+    <div role="alert" data-state="overview-error" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.desktop, display: "flex", flexDirection: "column", gap: SPACE[6], alignItems: "flex-start" }}>
+      <div style={{ ...TYPE.cardTitle, color: T.ink }}>Não foi possível carregar suas contas.</div>
+      <div style={{ ...TYPE.rowText, color: T.inkLight }}>Seus dados estão guardados. Confira a conexão e tente de novo.</div>
+      <button type="button" onClick={onRetry} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>Tentar de novo</button>
+    </div>
+  );
+}
+
+/**
+ * Minhas Contas (B3): cartões de resumo, “O que mudou” e a grade de contas, numa leitura só (E21). O cadastro da conta
+ * (nova conta, transferir) segue como hoje; editar, ajustar saldo, importar extrato e desativar passaram para o ⋯ do detalhe (B4).
+ */
 export function AccountsPage({
   organizationId,
   dataMode = "live",
   isMobile = false,
   transactionsRefreshToken = 0,
-  /** Toque numa conta → Transações filtradas nela (#268). */
-  onOpenAccountTransactions = null,
-  /** "Importar extrato" no menu da conta (Conciliar extrato, fincla-api#508); `null` esconde. */
-  onImportStatement = null,
-  /** "Continuar conciliação" na conta com rascunho (fincla-api#518); `null` esconde. Recebe (accountId, importId). */
+  /** “Continuar conciliação” na conta com rascunho (fincla-api#518); `null` esconde. Recebe (accountId, importId). */
   onContinueReconciliation = null,
+  /** “Nova transação” com a conta preenchida (arrastar a conta no celular). Sem ela, abre Transações já filtradas na conta. */
+  onNewTransaction = null,
 }) {
   const enabled = !!organizationId && dataMode === "live";
-  // A LENTE (#138): em que moeda ler o total. `null` = a moeda base da organização.
-  //
-  // Vive em `useState` e em lugar nenhum além dele, de propósito: o critério é
-  // "sem persistir preferência". Recarregar a página volta para a base — e é isso
-  // que impede a lente de virar, na prática, uma segunda moeda base que ninguém
-  // declarou e que relatório e IA não conhecem.
+  const router = useRouter({ warn: false });
+  const hasChrome = useHasMobileChrome();
+  // A LENTE (#138): em que moeda ler o total do saldo. `null` = a moeda base. Vive só em `useState`: recarregar a página volta
+  // para a base (nenhuma preferência persistida).
   const [lente, setLente] = useState(null);
-  const data = useAccountsData({ organizationId, enabled, lente, refreshKey: transactionsRefreshToken });
-
-  // O seletor só existe onde ele significa alguma coisa: uma organização de moeda
-  // única não tem lente para trocar, e oferecer a troca ali seria oferecer uma
-  // pergunta sem resposta. A base entra na conta porque uma conta em euro numa
-  // organização em real já são duas moedas.
-  const moedasEmUso = useMemo(() => {
-    const base = data.consolidation?.target_currency;
-    const das = (data.accounts ?? []).map((a) => a.currency).filter(Boolean);
-    return [...new Set([...(base ? [base] : []), ...das])].sort();
-  }, [data.accounts, data.consolidation?.target_currency]);
-  const temMaisDeUmaMoeda = moedasEmUso.length > 1;
+  const overviewRes = useAccountsOverview({ organizationId, lente, enabled, refreshKey: transactionsRefreshToken });
+  const data = useAccountsData({ organizationId, enabled, refreshKey: transactionsRefreshToken });
+  // F36-7: trocar o “ver em” muda a chave da leitura (o hook devolve `loading` sem dado). Enquanto a nova chega, o último E21 da
+  // MESMA organização continua na tela (sem esqueleto, sem desmontar o seletor); a “atualizando…” do rótulo de frescor cobre o intervalo.
+  const lastOverview = useRef({ organizationId: null, data: null });
+  if (overviewRes.status === "ready" && overviewRes.data) lastOverview.current = { organizationId, data: overviewRes.data };
+  const overview = overviewRes.data ?? (lastOverview.current.organizationId === organizationId ? lastOverview.current.data : null);
 
   const [showNova, setShowNova] = useState(false);
-  const [editAccount, setEditAccount] = useState(null);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [menu, setMenu] = useState(null); // { id, rect } — dropdown via portal (não clipa no Card)
-  const [deactivateTarget, setDeactivateTarget] = useState(null);
-  const [adjustTargetId, setAdjustTargetId] = useState(null);
+  const [transferEnds, setTransferEnds] = useState({ from: null, to: null });
+  const [checkFor, setCheckFor] = useState(null);
+  // Troca de organização: nenhuma janela aberta atravessa para a outra.
+  useEffect(() => {
+    setShowNova(false);
+    setShowTransfer(false);
+    setCheckFor(null);
+    setLente(null);
+  }, [organizationId]);
 
-  const accounts = data.accounts || [];
-
-  // Conciliação em andamento por conta (fincla-api#518). O rascunho vive no servidor, então a
-  // conta sabe oferecer "Continuar" sem guardar nada no navegador. Informação acessória: se
-  // falhar, a lista de contas segue igual.
+  // Conciliação em andamento por conta (fincla-api#518): o rascunho vive no servidor; informação acessória (se falhar, a tela segue).
   const [draftByAccount, setDraftByAccount] = useState({});
-  // Só o "existe ou não": o App cria a função a cada render, e ela não pode refazer a busca.
   const offersContinue = !!onContinueReconciliation;
-  React.useEffect(() => {
+  useEffect(() => {
     if (!enabled || !offersContinue) return undefined;
     let alive = true;
     listStatementImportDrafts(organizationId)
       .then((drafts) => {
         if (!alive) return;
         const byAccount = {};
-        // Do mais novo para o mais antigo: a conta oferece o rascunho mais recente.
         for (const d of drafts) if (!byAccount[d.account_id]) byAccount[d.account_id] = d.id;
         setDraftByAccount(byAccount);
       })
       .catch(() => {});
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [enabled, organizationId, offersContinue, transactionsRefreshToken]);
-  // Live account object so the modal reflects the latest balance after each reload.
-  const adjustTarget = adjustTargetId ? accounts.find((a) => a.id === adjustTargetId) || null : null;
 
-  // Lançamentos da conta em edição, carregados só quando o modal de acerto abre —
-  // servem para dizer ao usuário QUANTO este acerto passa a cobrir, antes de confirmar.
-  const [entriesForCoverage, setEntriesForCoverage] = useState([]);
-  React.useEffect(() => {
-    if (!adjustTargetId || !enabled) {
-      setEntriesForCoverage([]);
-      return undefined;
-    }
-    let cancelled = false;
-    fetchAllTransactionsPages({
-      organization_id: organizationId,
-      // Só liquidados: o backend só soma `status='paid'` no saldo, então pendente não
-      // é coberto por âncora nenhuma e contá-lo inflaria o aviso. Também corta o
-      // volume — abrir o modal puxava o histórico INTEIRO da org em páginas de 100
-      // sequenciais. O endpoint não filtra por conta; o resto é client-side.
-      settled: true,
-    })
-      .then((response) => {
-        // `fetchAllTransactionsPages` devolve `{ data, pagination }`, não um array —
-        // o `.map` direto estourava dentro do `.then`, caía no `.catch` abaixo, e o
-        // aviso de cobertura nunca aparecia em produção. Os testes não pegaram porque
-        // injetam `countCoveredEntries`.
-        if (!cancelled) setEntriesForCoverage((response?.data ?? []).map(mapApiTransactionToUi));
-      })
-      .catch(() => {
-        // Sem os lançamentos o modal simplesmente não mostra o aviso — melhor do que
-        // impedir o acerto por causa de uma informação acessória.
-        if (!cancelled) setEntriesForCoverage([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [adjustTargetId, enabled, organizationId]);
+  const cash = useMemo(() => cashAccountsView(overview), [overview]);
+  const institutions = overview?.investment_accounts ?? [];
+  const today = overview?.today ?? null;
+  const currencies = useMemo(() => {
+    const base = overview?.available?.total?.consolidation?.target_currency;
+    const codes = [...(overview?.available?.total?.by_currency ?? []), ...(overview?.invested?.by_currency ?? [])].map((m) => m.currency);
+    return [...new Set([...(base ? [base] : []), ...codes])].sort();
+  }, [overview]);
 
-  const countCoveredEntries = React.useCallback(
-    (target) => entriesCoveredBy(entriesForCoverage, target),
-    [entriesForCoverage],
-  );
+  const accounts = data.accounts ?? [];
+  const accountCount = cash.length + institutions.length;
+  const canTransfer = (enabled && overview ? accountCount : accounts.length) >= 2;
+  const typeById = useMemo(() => Object.fromEntries(accounts.map((a) => [a.account_id, a.type])), [accounts]);
+  const shortNameOf = (id) => institutions.find((i) => i.account_id === id)?.short_name ?? null;
 
-  /** Corrige uma âncora existente e recarrega os saldos — a correção muda o número
-   *  que a tela está mostrando, então esperar o reload seria mostrar valor velho. */
-  const handleEditAdjustment = React.useCallback(
-    async (adj, changes) => {
-      // `run` relança; sem propagar, o modal não sabe que falhou e mostraria a tela
-      // como se tivesse dado certo. O chamador trata e o erro já vai para `data.error`.
-      await data.editAdjustment(adj.id, changes);
-      data.reload();
-    },
-    [data],
-  );
+  const openAccount = (id) => router?.navigate?.({ to: `/accounts/${encodeURIComponent(id)}` });
+  const newTransactionIn = (id) => {
+    if (onNewTransaction) onNewTransaction(id);
+    else router?.navigate?.({ to: "/transactions", search: { fc_account: id } });
+  };
+  const openTransfer = (ends = {}) => { setTransferEnds({ from: ends.from ?? null, to: ends.to ?? null }); setShowTransfer(true); };
 
-  /** Saldo da conta NAQUELA data — é contra ele que o acerto tem de ser calculado. */
-  const loadBalanceAt = React.useCallback(
-    (accountId, ymd) =>
-      getAccountBalance(accountId, organizationId, ymd).then((row) => row?.balance),
-    [organizationId],
-  );
-  const accountModalOpen = showNova || !!editAccount;
-  const canTransfer = accounts.length >= 2;
-
-  function closeAccountModal() {
-    setShowNova(false);
-    setEditAccount(null);
-  }
+  useMobileMenu(isMobile && hasChrome
+    ? [
+        { key: "new-account", label: "Nova conta", onRun: () => setShowNova(true) },
+        ...(canTransfer ? [{ key: "transfer", label: "Transferir", onRun: () => openTransfer() }] : []),
+      ]
+    : []);
 
   async function handleAccountSubmit(payload) {
     try {
-      if (editAccount) await data.updateAccount(editAccount.id, payload);
-      else await data.createAccount(payload);
-      closeAccountModal();
+      await data.createAccount(payload);
+      setShowNova(false);
     } catch {
       /* erro fica em data.error, exibido no modal */
     }
@@ -177,253 +129,97 @@ export function AccountsPage({
 
   async function handleTransfer(payload) {
     try {
-      await data.transfer(payload);
-      setShowTransfer(false);
+      const created = await data.transfer(payload);
+      // Para uma conta da carteira o modal vira “Transferência feita” (B9) e quem fecha é ele; nas outras, fecha como hoje.
+      if (!(typeById[payload.to_account_id] === "investment" || typeById[payload.to_account_id] === "crypto")) setShowTransfer(false);
+      return created;
     } catch {
-      /* erro em data.error */
+      return null; /* erro em data.error */
     }
   }
 
-  async function handleAdjust(payload) {
-    if (!adjustTargetId) return;
-    try {
-      await data.adjustBalance(adjustTargetId, payload);
-      setAdjustTargetId(null);
-    } catch {
-      /* erro em data.error */
-    }
-  }
+  const loading = enabled && !overview && (overviewRes.status === "loading" || overviewRes.status === "idle");
+  const failed = enabled && overviewRes.status === "error";
+  const ready = enabled && overviewRes.status !== "error" && overview;
+  const empty = !enabled || (ready && accountCount === 0 && !overview.invested?.without_institution);
+  const freshness = accountsFreshnessLabel(
+    { isLoading: overviewRes.status === "loading" || overviewRes.isRefreshing, hasLoaded: overviewRes.status === "ready", refreshFailed: Boolean(overviewRes.refreshError) },
+    enabled,
+  );
 
-  async function confirmDeactivate() {
-    const account = deactivateTarget;
-    if (!account) return;
-    try {
-      await data.deactivateAccount(account.id);
-      setDeactivateTarget(null);
-    } catch {
-      /* erro em data.error; mantém o diálogo aberto */
-    }
-  }
+  const swipeCash = (a) => [
+    { label: "Transferir", onRun: () => openTransfer({ from: a.id }) },
+    { label: "Nova transação", onRun: () => newTransactionIn(a.id) },
+  ];
+  const swipeInstitution = (a) => [
+    { label: "Conferir valor", onRun: () => setCheckFor(a.account_id) },
+    { label: "Transferir", onRun: () => openTransfer({ to: a.account_id }) },
+  ];
+  const withoutInstitution = overview?.invested?.without_institution ?? null;
 
   return (
     <PageEnter>
-      <div style={{ maxWidth: 760, margin: "0 auto" }}>
-        {/* Header */}
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <PageTitle sans="Minhas" serif="Contas" />
-          <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-            {canTransfer ? (
-              <Btn variant="outGray" onClick={() => setShowTransfer(true)} small={isMobile}>⇄ Transferir</Btn>
-            ) : null}
-            <Btn variant="dark" onClick={() => setShowNova(true)} small={isMobile}>+ Nova conta</Btn>
-          </div>
-        </div>
-
-        {data.error ? (
-          <div style={{ ...G, fontSize: 12, color: T.red, background: T.redLight, borderRadius: 9, padding: "9px 12px", marginTop: 14 }}>
-            {data.error}
-          </div>
-        ) : null}
-
-        {/* Saldo disponível */}
-        <Card style={{ marginTop: 16, padding: 18 }}>
-          <div style={{ ...G, fontSize: 11, fontWeight: 700, letterSpacing: "0.09em", textTransform: "uppercase", color: T.inkLight }}>
-            Saldo disponível
-          </div>
-          <div style={{ ...G, ...NUM, fontSize: 32, fontWeight: 800, letterSpacing: "-0.02em", color: T.ink, marginTop: 6 }}>
-            {/* Ausência é mostrada como ausência. Um zero aqui afirmaria que a
-                pessoa não tem dinheiro, quando na verdade nós é que não
-                conseguimos converter (fincla-api#138). */}
-            {formatMoney(data.total, data.consolidation?.target_currency) ?? "—"}
-          </div>
-          <div style={{ ...G, fontSize: 12, color: T.inkLight, marginTop: 4, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            {/* "atualizado agora" só depois de uma leitura real (#264): durante a recarga
-                que segue uma transação, o número na tela ainda é o anterior; se a
-                recarga falhou, ele continua na tela, mas não é chamado de atual. */}
-            <span>
-              {accounts.length} {accounts.length === 1 ? "conta" : "contas"}
-              {accountsFreshnessLabel(data, enabled) ? ` · ${accountsFreshnessLabel(data, enabled)}` : ""}
-            </span>
-            {temMaisDeUmaMoeda ? (
-              <label style={{ ...G, display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: T.inkLight }}>
-                <span>ver em</span>
-                <select
-                  aria-label="Ver o total em"
-                  value={lente ?? ""}
-                  onChange={(e) => setLente(e.target.value || null)}
-                  style={{ ...G, fontSize: 12, fontWeight: 600, color: T.ink, background: T.surface,
-                    border: `1px solid ${T.border}`, borderRadius: 7, padding: "3px 6px", cursor: "pointer" }}
-                >
-                  {/* A opção vazia é a moeda BASE, e é o padrão: sair da lente tem
-                      de ser tão fácil quanto entrar nela. */}
-                  <option value="">{data.consolidation?.target_currency ?? "base"} (base)</option>
-                  {moedasEmUso
-                    .filter((m) => m !== data.consolidation?.target_currency)
-                    .map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                </select>
-              </label>
-            ) : null}
-          </div>
-          {data.consolidation?.unavailable ? (
-            <div style={{ ...G, fontSize: 11.5, color: T.amber, marginTop: 8, lineHeight: 1.45 }}>
-              Não deu para somar as moedas agora — os saldos por conta abaixo estão certos.
+      <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[14] : SPACE[16], minWidth: 0 }}>
+        {/* Cabeçalho: no celular o título é da barra de cima e as ações vão para o ⋯ (MC-M1); sem a barra, os botões ficam aqui. */}
+        {isMobile && hasChrome ? null : (
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
+            <PageTitle sans="Minhas" serif="Contas" />
+            <div style={{ display: "flex", gap: SPACE[8], flexWrap: "wrap" }}>
+              {canTransfer ? <Btn size={isMobile ? "sm" : "md"} variant="outGray" onClick={() => openTransfer()}>⇄ Transferir</Btn> : null}
+              <Btn size={isMobile ? "sm" : "md"} variant="dark" onClick={() => setShowNova(true)}>+ Nova conta</Btn>
             </div>
-          ) : null}
-          {data.consolidation?.rates?.length ? (
-            <div style={{ ...G, fontSize: 11.5, color: T.inkGhost, marginTop: 8, lineHeight: 1.45 }}>
-              {/* A data é o que torna uma taxa velha visivelmente velha em vez de
-                  silenciosamente errada. Nunca mostre o total convertido sem ela. */}
-              {consolidationReceipt(data.consolidation)}
-            </div>
-          ) : null}
-        </Card>
-
-        {/* Lista de contas */}
-        {data.isLoading && !data.hasLoaded ? (
-          <div style={{ ...G, fontSize: 13, color: T.inkLight, padding: "24px 4px" }}>Carregando contas…</div>
-        ) : accounts.length === 0 && data.hasLoaded ? (
-          <Card style={{ marginTop: 14, padding: "28px 18px", textAlign: "center" }}>
-            <div style={{ fontSize: 26 }}>🏦</div>
-            <div style={{ ...G, fontSize: 14, fontWeight: 600, color: T.ink, marginTop: 8 }}>Nenhuma conta ainda</div>
-            <div style={{ ...G, fontSize: 12.5, color: T.inkLight, marginTop: 4, marginBottom: 14 }}>
-              Cadastre sua primeira conta para acompanhar o saldo.
-            </div>
-            <Btn variant="dark" onClick={() => setShowNova(true)}>+ Criar primeira conta</Btn>
-          </Card>
-        ) : (
-          <Card style={{ marginTop: 14, overflow: "hidden" }}>
-            {accounts.map((a, idx) => {
-              const meta = accountMeta(a.type);
-              return (
-                <div key={a.id}>
-                  {idx > 0 ? <div style={{ height: 1, background: T.border }} /> : null}
-                  <div
-                    {...(onOpenAccountTransactions
-                      ? {
-                          role: "button",
-                          tabIndex: 0,
-                          "aria-label": `Ver lançamentos de ${a.name}`,
-                          onClick: () => onOpenAccountTransactions(a.id),
-                          onKeyDown: (e) => {
-                            if (e.target !== e.currentTarget) return;
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              onOpenAccountTransactions(a.id);
-                            }
-                          },
-                        }
-                      : {})}
-                    style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", cursor: onOpenAccountTransactions ? "pointer" : "default" }}
-                  >
-                    <div style={{ width: 38, height: 38, flex: "0 0 38px", borderRadius: 11, display: "grid", placeItems: "center", fontSize: 19, background: meta.tint }}>
-                      {a.icon_key || meta.emoji}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ ...G, fontSize: 14, fontWeight: 600, color: T.ink, display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-                        {a.name}
-                        <Badge>{meta.label}</Badge>
-                        {!a.include_in_total ? <Badge color={T.amber} bg={T.amberLight}>fora do total</Badge> : null}
-                      </div>
-                      {a.institution ? (
-                        <div style={{ ...G, fontSize: 11, color: T.inkGhost, marginTop: 2 }}>{a.institution}</div>
-                      ) : null}
-                      {onContinueReconciliation && draftByAccount[a.id] ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            // Continuar a conciliação não é "abrir os lançamentos" da linha.
-                            e.stopPropagation();
-                            onContinueReconciliation(a.id, draftByAccount[a.id]);
-                          }}
-                          style={{ ...G, fontSize: 12, fontWeight: 600, color: T.blue, background: T.blueLight, border: "none", borderRadius: 9999, padding: "3px 10px", marginTop: 6, cursor: "pointer" }}
-                        >
-                          Continuar conciliação
-                        </button>
-                      ) : null}
-                    </div>
-                    <div style={{ ...G, ...NUM, fontWeight: 700, fontSize: 14, color: a.include_in_total ? T.ink : T.inkLight }}>
-                      {/* Na moeda DA CONTA: marcar tudo como real mostrava o número
-                          certo com a unidade errada, que parece correto e não é. */}
-                      {formatMoney(a.balance, a.currency) ?? "—"}
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        // O menu da conta não é "abrir os lançamentos" da linha.
-                        e.stopPropagation();
-                        const r = e.currentTarget.getBoundingClientRect();
-                        setMenu((m) => (m?.id === a.id ? null : { id: a.id, rect: r }));
-                      }}
-                      aria-label="Ações da conta"
-                      style={{ border: "none", background: "none", cursor: "pointer", color: T.inkGhost, fontSize: 18, lineHeight: 1, padding: 4 }}
-                    >
-                      ⋮
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </Card>
+          </div>
         )}
 
-        <div style={{ ...G, display: "flex", alignItems: "center", gap: 7, fontSize: 11, color: T.inkGhost, marginTop: 12 }}>
-          <span style={{ width: 7, height: 7, borderRadius: 9999, background: T.inkFaint, flex: "0 0 7px" }} />
-          Transferências entre contas próprias não contam como receita ou despesa.
-        </div>
+        {data.error && !showNova && !showTransfer ? (
+          <div role="alert" style={{ ...TYPE.note, color: T.red, background: T.redLight, borderRadius: RADIUS.controlSm, padding: `${SPACE[8]}px ${SPACE[12]}px` }}>{data.error}</div>
+        ) : null}
+
+        {loading ? (
+          <>
+            <AccountSummarySkeleton isMobile={isMobile} />
+            <ChangesPanelSkeleton isMobile={isMobile} />
+            <AccountGridSkeleton isMobile={isMobile} />
+          </>
+        ) : failed ? (
+          <LoadError onRetry={overviewRes.retry} />
+        ) : empty ? (
+          <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: `${SPACE[28]}px ${SPACE[20]}px`, textAlign: "center" }}>
+            <div style={{ fontSize: 26 /* tokens-ok: emoji da tela vazia de hoje */ }}>🏦</div>
+            <div style={{ ...TYPE.rowName, color: T.ink, marginTop: SPACE[8] }}>Nenhuma conta ainda</div>
+            <div style={{ ...TYPE.support, color: T.inkLight, marginTop: SPACE[4], marginBottom: SPACE[14] }}>Cadastre sua primeira conta para acompanhar o saldo.</div>
+            <Btn variant="dark" onClick={() => setShowNova(true)}>+ Criar primeira conta</Btn>
+          </div>
+        ) : ready ? (
+          <>
+            <AccountSummaryCards overview={overview} isMobile={isMobile} freshness={freshness} lente={lente} onLenteChange={setLente} currencies={currencies} today={today} />
+            <ChangesPanel overview={overview} isMobile={isMobile} today={today} onOpenAccount={openAccount} />
+            {cash.length ? (
+              <section style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
+                <SectionLabel isMobile={isMobile}>{availableLabel("cash", overview.available.account_count)}</SectionLabel>
+                <AccountCardGrid variant="cash" items={cash} today={today} isMobile={isMobile} onOpen={openAccount} draftByAccount={draftByAccount} onContinueReconciliation={onContinueReconciliation} swipeActions={isMobile ? swipeCash : null} />
+              </section>
+            ) : null}
+            {institutions.length || withoutInstitution ? (
+              <section style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
+                <SectionLabel isMobile={isMobile}>{availableLabel("invested", overview.invested.account_count)}</SectionLabel>
+                <AccountCardGrid
+                  variant="institution"
+                  items={institutions}
+                  today={today}
+                  isMobile={isMobile}
+                  onOpen={openAccount}
+                  swipeActions={isMobile ? swipeInstitution : null}
+                  trailing={withoutInstitution ? <WithoutInstitution summary={withoutInstitution} isMobile={isMobile} onOpen={() => router?.navigate?.({ to: "/investments" })} /> : null}
+                />
+              </section>
+            ) : null}
+          </>
+        ) : null}
       </div>
 
-      {menu
-        ? createPortal(
-            (() => {
-              const acc = accounts.find((a) => a.id === menu.id);
-              if (!acc) return null;
-              const W = 170;
-              const flipUp = menu.rect.bottom + 140 > window.innerHeight;
-              const top = flipUp ? menu.rect.top - 4 : menu.rect.bottom + 4;
-              const left = Math.max(8, menu.rect.right - W);
-              return (
-                <>
-                  <div onClick={() => setMenu(null)} style={{ position: "fixed", inset: 0, zIndex: 140 }} />
-                  <div
-                    role="menu"
-                    style={{
-                      position: "fixed",
-                      left,
-                      top,
-                      transform: flipUp ? "translateY(-100%)" : "none",
-                      width: W,
-                      background: T.surface,
-                      border: `1px solid ${T.border}`,
-                      borderRadius: 10,
-                      boxShadow: T.lg,
-                      zIndex: 150,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <button style={menuItemStyle} onClick={() => { setMenu(null); setEditAccount(acc); }}>Editar</button>
-                    <button style={menuItemStyle} onClick={() => { setMenu(null); setAdjustTargetId(acc.id); }}>Ajustar saldo</button>
-                    {onImportStatement ? (
-                      <button style={menuItemStyle} onClick={() => { setMenu(null); onImportStatement(acc.id); }}>Importar extrato</button>
-                    ) : null}
-                    <div style={{ height: 1, background: T.border }} />
-                    <button style={{ ...menuItemStyle, color: T.red }} onClick={() => { setMenu(null); setDeactivateTarget(acc); }}>Desativar</button>
-                  </div>
-                </>
-              );
-            })(),
-            document.body,
-          )
-        : null}
-
-      {accountModalOpen ? (
-        <AccountFormModal
-          account={editAccount}
-          onClose={closeAccountModal}
-          onSubmit={handleAccountSubmit}
-          isSaving={data.isSaving}
-          error={data.error}
-        />
+      {showNova ? (
+        <AccountFormModal account={null} onClose={() => setShowNova(false)} onSubmit={handleAccountSubmit} isSaving={data.isSaving} error={data.error} />
       ) : null}
 
       {showTransfer ? (
@@ -434,36 +230,15 @@ export function AccountsPage({
           onQuote={(base, quote) => getQuotation(organizationId, base, quote)}
           isSaving={data.isSaving}
           error={data.error}
+          initialFromId={transferEnds.from}
+          initialToId={transferEnds.to}
+          isMobile={isMobile}
+          shortNameOf={shortNameOf}
+          onDeclare={({ accountId, amount }) => router?.navigate?.(idlePositionTarget(accountId, amount))}
         />
       ) : null}
 
-      {adjustTarget ? (
-        <AdjustBalanceModal
-          account={adjustTarget}
-          onClose={() => setAdjustTargetId(null)}
-          onSubmit={handleAdjust}
-          isSaving={data.isSaving}
-          error={data.error}
-          loadAdjustments={data.listAdjustments}
-          onDeleteAdjustment={data.deleteAdjustment}
-          countCoveredEntries={countCoveredEntries}
-          loadBalanceAt={loadBalanceAt}
-          onEditAdjustment={handleEditAdjustment}
-        />
-      ) : null}
-
-      {deactivateTarget ? (
-        <ConfirmDialog
-          titleSans="Desativar"
-          titleSerif="conta"
-          message={`Desativar a conta "${deactivateTarget.name}"? Ela deixa de aparecer no saldo. Você pode reativá-la depois.`}
-          confirmLabel="Desativar"
-          danger
-          busy={data.isSaving}
-          onConfirm={confirmDeactivate}
-          onClose={() => setDeactivateTarget(null)}
-        />
-      ) : null}
+      {checkFor ? <CheckValueDialog organizationId={organizationId} accountId={checkFor} isMobile={isMobile} onClose={() => setCheckFor(null)} router={router} /> : null}
     </PageEnter>
   );
 }

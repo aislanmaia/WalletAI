@@ -189,4 +189,15 @@ describe("SwipeRow: só TECLADO revela; deslize 220 ms; foco e pressionado nas a
     pointer("pointerUp", edit);
     expect(edit.style.opacity).toBe("1");
   });
+
+  it("tons claros (aditivos): light = azul-claro, dangerLight = vermelho-claro; os antigos ficam", () => {
+    render(
+      <SwipeRow actions={[{ label: "Editar", tone: "light", onRun: () => {} }, { label: "Excluir", tone: "dangerLight", onRun: () => {} }, { label: "Apagar", tone: "danger", onRun: () => {} }]}>
+        <div>linha</div>
+      </SwipeRow>,
+    );
+    expect(screen.getByRole("button", { name: "Editar" }).style.background).toBe("rgb(239, 246, 255)");
+    expect(screen.getByRole("button", { name: "Excluir" }).style.color).toBe("rgb(185, 28, 28)");
+    expect(screen.getByRole("button", { name: "Apagar" }).style.background).toBe("rgb(220, 38, 38)");
+  });
 });
