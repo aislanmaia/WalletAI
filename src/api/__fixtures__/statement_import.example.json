@@ -1573,6 +1573,7 @@
   },
   "balance_check": {
     "import_id": "6f1d2c3b-0a4e-4b8f-9c1d-2e3f4a5b6c7d",
+    "not_applicable_reason": null,
     "points": [
       {"date": "2026-09-30", "bank": {"amount": "1000.00", "currency": "BRL"}, "fincla": {"amount": "1000.00", "currency": "BRL"}, "difference": {"amount": "0.00", "currency": "BRL"}},
       {"date": "2026-10-07", "bank": {"amount": "3834.10", "currency": "BRL"}, "fincla": {"amount": "3954.10", "currency": "BRL"}, "difference": {"amount": "-120.00", "currency": "BRL"}},
