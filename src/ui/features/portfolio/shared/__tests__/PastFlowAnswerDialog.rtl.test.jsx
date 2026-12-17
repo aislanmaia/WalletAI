@@ -109,6 +109,28 @@ describe("PastFlowAnswerDialog · responder um mês passado (CF30–CF34)", () =
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("422 FLOW_AMOUNT_REQUIRED do servidor cai embaixo do campo do quanto, e a janela fica aberta", async () => {
+    http = installHttp([{ method: "PUT", match: /\/flow$/, reply: () => fail(422, { error: "FLOW_AMOUNT_REQUIRED", params: {} }) }]);
+    const onClose = vi.fn();
+    renderPast({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: "Coloquei" }));
+    fireEvent.change(screen.getByLabelText("Quanto colocou"), { target: { value: "5,00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar resposta" }));
+    const message = await screen.findByText("Informe quanto colocou.");
+    expect(message.closest("div").querySelector("input, [id]")).not.toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("422 EXCESS_ANSWER_REQUIRED (trocar a resposta deixaria o parado negativo): o texto geral, nada some nem grava", async () => {
+    http = installHttp([{ method: "PUT", match: /\/flow$/, reply: () => fail(422, { error: "EXCESS_ANSWER_REQUIRED", params: { source_bucket: "idle_cash", available: "10.00", value: "50.00", excess: "40.00" } }) }]);
+    const onClose = vi.fn();
+    renderPast({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: "Não mexi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar resposta" }));
+    expect(await screen.findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("celular: a mesma janela como folha", () => {
     setup();
     renderPast({ isMobile: true });

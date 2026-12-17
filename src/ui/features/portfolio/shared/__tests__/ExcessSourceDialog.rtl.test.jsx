@@ -99,3 +99,37 @@ describe("ExcessSourceDialog", () => {
     expect(screen.getByRole("button", { name: "Coloquei mais dinheiro em XP" })).toBeInTheDocument();
   });
 });
+
+describe("fluxo completo: o 422 abre a pergunta e a resposta reenvia", () => {
+  function Form() {
+    const [prompt, setPrompt] = React.useState(null);
+    const [sent, setSent] = React.useState([]);
+    const save = async (excessAnswer = null) => {
+      const error = excessAnswer ? null : httpError(422, "EXCESS_ANSWER_REQUIRED", { source_bucket: "idle_cash", available: "5000.00", value: "6000.00", excess: "1000.00" });
+      setSent((list) => [...list, excessAnswer]);
+      if (error) { setPrompt(excessPromptFromError(error, { currency: "BRL" })); return; }
+      setPrompt(null);
+    };
+    return (
+      <div>
+        <button type="button" onClick={() => save()}>Salvar</button>
+        <span data-testid="sent">{JSON.stringify(sent)}</span>
+        {prompt ? <ExcessSourceDialog institutionShortName="XP" available={prompt.available} value={prompt.value} excess={prompt.excess} currency={prompt.currency} onAnswer={save} onCancel={() => setPrompt(null)} /> : null}
+      </div>
+    );
+  }
+
+  it("salvar → 422 → “De onde veio o resto?” → resposta → reenvia com `excess_answer`; cancelar volta sem gravar", async () => {
+    render(<Form />);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(screen.getByRole("dialog", { name: "De onde veio o resto?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByTestId("sent").textContent).toBe("[null]");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Coloquei mais dinheiro em XP" }));
+    await flush();
+    expect(screen.getByTestId("sent").textContent).toBe('[null,null,"new_money"]');
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
