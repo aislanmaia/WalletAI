@@ -1,0 +1,92 @@
+/** @vitest-environment jsdom */
+
+import React from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setupServer } from "msw/node";
+import { DashboardPage } from "../DashboardPage.jsx";
+import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
+import { FAKE_TODAY, FIXTURE_ORG_ID, alertItem, invoiceItem, money, overviewApi, overviewResponse } from "../../../test/fakeOverviewApi.js";
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
+vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
+vi.mock("recharts", () => ({
+  ResponsiveContainer: ({ children }) => <div>{children}</div>,
+  CartesianGrid: () => null,
+  ComposedChart: ({ children }) => <div>{children}</div>,
+  Line: () => null,
+  ReferenceLine: () => null,
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+}));
+
+/**
+ * Achados da revisão da Visão Geral (web): cada teste nasce de um defeito achado por quem revisou e prende o conserto.
+ * Relógio: 15/12/2026.
+ */
+const server = setupServer();
+let api;
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
+  localStorage.clear();
+});
+afterEach(() => {
+  server.resetHandlers();
+  cleanup();
+  vi.useRealTimers();
+});
+
+function serve(options) {
+  api = overviewApi(options);
+  server.resetHandlers(...api.handlers);
+  return api;
+}
+
+async function renderDash() {
+  render(
+    <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} onNewTx={vi.fn()} />
+    </FinclaPageContext.Provider>,
+  );
+  await screen.findByTestId("alerts-card");
+}
+
+describe("achado 2: pagar a fatura que vence hoje não apaga a fatura vencida mais antiga do mesmo cartão", () => {
+  const dec = { amount: money(900), due_date: "2026-12-15", days_until_due: 0, invoice_month: "2026-12" };
+  const nov = { amount: money(400), due_date: "2026-11-10", days_until_due: -35, invoice_month: "2026-11", status: "closed", is_overdue: true, overdue: true };
+  const alertFor = (inv, id) => {
+    const a = alertItem({}, overviewResponse().alerts.items[0]);
+    return { ...a, id, invoice: { ...a.invoice, ...inv } };
+  };
+  function respond() {
+    const paid = api.calls.markPaid.length > 0;
+    return overviewResponse({
+      assessment: paid
+        ? {}
+        : { situation: { code: "invoice_due_today", level: "urgent", figures: { card_id: 7, public_id: invoiceItem().public_id, card_description: "Principal", brand: "Visa", last4: "4821", short_name_needs_last4: false, invoice_month: "2026-12", amount: money(900), invoice_status: "closed", can_mark_paid: true } }, status: "needs_attention", verdict: "attention" },
+      // O servidor mostra uma fatura por cartão: a vencida mais antiga.
+      invoices_due: { items: [invoiceItem(nov)], total_due_by_currency: [money(400)] },
+      alerts: { items: [alertFor(nov, "invoice-nov"), ...(paid ? [] : [alertFor(dec, "invoice-dec")])] },
+    });
+  }
+
+  it("a vencida continua no card de faturas e no aviso, antes e depois de o servidor reler", async () => {
+    serve({ respond });
+    await renderDash();
+    const card = () => screen.getByTestId("invoices-card");
+    expect(within(card()).getByRole("button", { name: "Marcar como paga" })).toBeTruthy();
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    await waitFor(() => expect(api.calls.markPaid).toEqual([{ cardId: "7", year: "2026", month: "12" }]));
+    await waitFor(() => expect(api.calls.overview.length).toBeGreaterThan(1));
+    await new Promise((r) => setTimeout(r, 50));
+    // A fatura de novembro segue à vista, ainda a pagar.
+    expect(within(card()).getByRole("button", { name: "Marcar como paga" })).toBeTruthy();
+    expect(within(card()).queryByRole("button", { name: "Desfazer pagamento" })).toBeNull();
+    fireEvent.click(screen.getByTestId("alerts-card"));
+    const drawer = await screen.findByTestId("alerts-drawer");
+    expect(within(drawer).getAllByTestId("alerts-row").filter((r) => r.textContent.includes("Fatura do Principal"))).toHaveLength(1);
+  });
+});

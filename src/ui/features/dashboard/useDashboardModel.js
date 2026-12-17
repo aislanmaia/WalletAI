@@ -7,7 +7,7 @@ import { formatDashboardKpiPeriodPhrase, formatDashboardRangeBadge } from "./das
 import { readStoredActiveOrg, writeShape } from "./dashboardShape.js";
 import { greetingFor } from "./overviewRules.js";
 import { buildOverviewScreen } from "./overviewScreen.js";
-import { overlayPaidLayer } from "./overviewInvoices.js";
+import { invoiceKey, overlayPaidLayer } from "./overviewInvoices.js";
 import { withoutPaidInvoiceAlerts } from "./overviewAlertsAdapter.js";
 import { useInvoicePaidLayer } from "./useInvoicePaidLayer.js";
 import { wholeText } from "./wholeMoney.js";
@@ -133,8 +133,11 @@ export function useDashboardModel({
   // A fatura que a frase do topo trata (acha a entrada do card; a ação "Marcar como paga" age sobre ela).
   const ref = screen.dueInvoiceRef;
   // Se o card mostra outra fatura do cartão (a vencida, mais antiga), vale a entrada montada das cifras da frase.
+  // A paga agora (camada local) vale mesmo que o card mostre outra fatura do cartão.
   const dueEntry = ref
-    ? entries.find((e) => e.cardId === ref.cardId && `${e.year}-${String(e.month).padStart(2, "0")}` === ref.month) ?? ref.entry
+    ? paid.layer[invoiceKey(ref.entry)]?.entry
+      ?? entries.find((e) => invoiceKey(e) === invoiceKey(ref.entry))
+      ?? ref.entry
     : null;
   const dueInvoice = dueEntry && dueEntry.status !== "paid"
     ? { cardId: dueEntry.cardId, cardName: dueEntry.shortName, amount: dueEntry.amount, currency: dueEntry.currency, status: dueEntry.status, year: dueEntry.year, month: dueEntry.month, entry: dueEntry }
@@ -142,7 +145,7 @@ export function useDashboardModel({
   // Paga agora: a frase "vence hoje" some na hora (o servidor devolve a próxima na leitura que vem).
   const statement = ref && dueEntry?.status === "paid" ? null : screen.statement;
   const alertsResponse = useMemo(
-    () => withoutPaidInvoiceAlerts(screen.alertsResponse, paidEntries.map((e) => e.cardId)),
+    () => withoutPaidInvoiceAlerts(screen.alertsResponse, paidEntries.map(invoiceKey)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [screen.alertsResponse, paid.layer],
   );

@@ -1,4 +1,5 @@
 import { invoiceCardShortName } from "./overviewStatement.js";
+import { invoiceKeyOfMonth } from "./overviewInvoices.js";
 
 /**
  * `alerts` de `GET /v1/overview` na forma que o card e a gaveta de avisos leem (a da resposta de
@@ -37,12 +38,13 @@ export function alertsResponseFromOverview(alerts, organizationId) {
 /**
  * Tira os avisos de fatura que a camada local já marcou como paga (o servidor só deixa de mandá-los na próxima
  * leitura): o aviso some da lista na hora, como sempre, e as contagens acompanham.
- * @param {string[]} paidCardIds
+ * Pela FATURA (cartão + mês), não pelo cartão: a vencida mais antiga do mesmo cartão continua avisando.
+ * @param {string[]} paidInvoiceKeys  `invoiceKey(entrada)` de cada fatura paga agora
  */
-export function withoutPaidInvoiceAlerts(response, paidCardIds) {
-  if (!response || paidCardIds.length === 0) return response;
-  const paid = new Set(paidCardIds);
-  const dropped = (response.alerts ?? []).filter((a) => a.type === "invoice_due" && paid.has(a.invoice?.card_id));
+export function withoutPaidInvoiceAlerts(response, paidInvoiceKeys) {
+  if (!response || paidInvoiceKeys.length === 0) return response;
+  const paid = new Set(paidInvoiceKeys);
+  const dropped = (response.alerts ?? []).filter((a) => a.type === "invoice_due" && a.invoice && paid.has(invoiceKeyOfMonth(a.invoice.card_id, a.invoice.invoice_month)));
   if (dropped.length === 0) return response;
   const counts = response.counts ? { ...response.counts } : null;
   for (const a of dropped) if (counts) counts[a.level] = Math.max(0, (counts[a.level] ?? 0) - 1);

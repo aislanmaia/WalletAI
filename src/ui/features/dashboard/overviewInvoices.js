@@ -47,12 +47,21 @@ export const invoiceKey = (e) => `${e.cardId}|${e.year}|${e.month}`;
 
 /**
  * Põe a camada local (faturas pagas agora, com "Desfazer") por cima das entradas do servidor, que nunca devolve fatura
- * paga: a entrada local toma o lugar da do MESMO cartão (o card mostra uma fatura por cartão) ou entra na lista.
+ * paga. A entrada local toma o lugar da MESMA fatura (cartão + mês), nunca de outra do mesmo cartão: a fatura que
+ * vence hoje, paga pela frase do topo, não pode apagar a vencida mais antiga que o card está mostrando. Se a fatura
+ * paga não está na lista (o card mostra outra do cartão), ela não entra: o card tem uma fatura por cartão.
  */
 export function overlayPaidLayer(entries, layer) {
-  const locals = Object.values(layer);
-  if (locals.length === 0) return entries;
-  const byCard = new Map(locals.map((l) => [l.entry.cardId, l.entry]));
-  const kept = entries.filter((e) => !byCard.has(e.cardId));
-  return [...kept, ...byCard.values()].sort(byDue);
+  const locals = new Map(Object.values(layer).map((l) => [invoiceKey(l.entry), l.entry]));
+  if (locals.size === 0) return entries;
+  const shownCards = new Set(entries.map((e) => e.cardId));
+  const replaced = entries.map((e) => locals.get(invoiceKey(e)) ?? e);
+  const added = [...locals.values()].filter((l) => !shownCards.has(l.cardId));
+  return [...replaced, ...added].sort(byDue);
 }
+
+/** A fatura de um aviso (`cartão|AAAA-MM`) na mesma chave da camada local. */
+export const invoiceKeyOfMonth = (cardId, invoiceMonth) => {
+  const [year, month] = String(invoiceMonth).split("-").map(Number);
+  return invoiceKey({ cardId, year, month });
+};
