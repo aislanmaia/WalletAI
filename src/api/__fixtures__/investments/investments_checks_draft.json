@@ -1,0 +1,129 @@
+{
+  "client_first_name": null,
+  "rows": [
+    {
+      "account_id": "<id:2>",
+      "currency": "BRL",
+      "last_check": {
+        "checked_on": "2026-11-30",
+        "value": {
+          "amount": "67000.00",
+          "currency": "BRL"
+        }
+      },
+      "name": "XP Investimentos",
+      "pending_answers": [],
+      "prefill": {
+        "amount": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "flow_answer": "added",
+        "items": [
+          {
+            "amount": {
+              "amount": "1000.00",
+              "currency": "BRL"
+            },
+            "direction": "added",
+            "id": "<id:3>",
+            "kind": "transfer",
+            "on": "2026-12-05"
+          }
+        ]
+      },
+      "question_since": "2026-11-30",
+      "short_name": "XP",
+      "stale": false,
+      "stale_alert": null
+    },
+    {
+      "account_id": "<id:4>",
+      "currency": "BRL",
+      "last_check": {
+        "checked_on": "2026-11-30",
+        "value": {
+          "amount": "20140.65",
+          "currency": "BRL"
+        }
+      },
+      "name": "Brasilprev",
+      "pending_answers": [
+        {
+          "check_id": "<id:5>",
+          "end_value": {
+            "amount": "19511.40",
+            "currency": "BRL"
+          },
+          "month": "2026-10",
+          "period_end": "2026-10-31",
+          "period_start": "2026-09-30",
+          "start_value": {
+            "amount": "18852.10",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "prefill": null,
+      "question_since": "2026-11-30",
+      "short_name": "Brasilprev",
+      "stale": false,
+      "stale_alert": null
+    },
+    {
+      "account_id": "<id:6>",
+      "currency": "BRL",
+      "last_check": {
+        "checked_on": "2026-11-30",
+        "value": {
+          "amount": "12098.40",
+          "currency": "BRL"
+        }
+      },
+      "name": "Nubank",
+      "pending_answers": [],
+      "prefill": null,
+      "question_since": "2026-11-30",
+      "short_name": "Nubank",
+      "stale": false,
+      "stale_alert": null
+    },
+    {
+      "account_id": "<id:7>",
+      "currency": "BRL",
+      "last_check": {
+        "checked_on": "2026-11-30",
+        "value": {
+          "amount": "2861.90",
+          "currency": "BRL"
+        }
+      },
+      "name": "Mercado Bitcoin",
+      "pending_answers": [],
+      "prefill": null,
+      "question_since": "2026-11-30",
+      "short_name": "Mercado Bitcoin",
+      "stale": false,
+      "stale_alert": null
+    },
+    {
+      "account_id": "<id:8>",
+      "currency": "USD",
+      "last_check": {
+        "checked_on": "2026-10-31",
+        "value": {
+          "amount": "1741.20",
+          "currency": "USD"
+        }
+      },
+      "name": "Avenue",
+      "pending_answers": [],
+      "prefill": null,
+      "question_since": "2026-10-31",
+      "short_name": "Avenue",
+      "stale": true,
+      "stale_alert": "active"
+    }
+  ],
+  "today": "2026-12-15"
+}
