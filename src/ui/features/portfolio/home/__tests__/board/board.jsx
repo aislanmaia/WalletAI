@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 
 import "../../../../../app-shell.css";
+import "../../../../../injectFonts";
 import { T } from "../../../../../tokens";
 import { installHttp, ok, fail, hold } from "../../../model/__tests__/portfolioHttpDouble.js";
 import { PortfolioHomeScreen } from "../../PortfolioHomeScreen.jsx";

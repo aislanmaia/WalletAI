@@ -8,9 +8,9 @@ import { TYPE } from "../../../typography";
 import { alertAriaName, alertBadge, alertName, alertPrimaryLabel, alertSentence } from "./alertModel.js";
 import { SnoozeMenu } from "./SnoozeMenu.jsx";
 
-const pill = { ...TYPE.stateTag, display: "inline-flex", alignItems: "center", gap: SPACE[6], padding: "3px 10px", lineHeight: "14px", borderRadius: RADIUS.pill, background: T.amberLight, color: T.amberInk, whiteSpace: "nowrap", alignSelf: "flex-start" }; // tokens-ok: PILL_PAD
+const pill = { ...TYPE.stateTag, display: "inline-flex", alignItems: "center", gap: SPACE[4], padding: "3px 8px", lineHeight: "14px", borderRadius: RADIUS.pill, background: T.amberLight, color: T.amberInk, whiteSpace: "nowrap", alignSelf: "flex-start" }; // tokens-ok: PILL_PAD
 
-const link = { ...TYPE.chipValue, background: "transparent", border: 0, padding: `0 ${SPACE[14]}px`, color: T.inkMid, cursor: "pointer", fontFamily: "inherit", minHeight: CONTROL_H.md, borderRadius: RADIUS.control };
+const link = { ...TYPE.chipValue, background: "transparent", border: 0, padding: `0 ${SPACE[14]}px`, color: T.inkMid, cursor: "pointer", minHeight: CONTROL_H.md, borderRadius: RADIUS.control };
 
 /**
  * Aviso da carteira (B10 §3, R-AV2/R-AV3): selo âmbar escrito, frase com o nome em negrito e a ação principal em contorno

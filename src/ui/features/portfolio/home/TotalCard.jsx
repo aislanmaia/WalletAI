@@ -36,7 +36,7 @@ export function TotalCard({ data, isMobile = false, onClassPress, onIdlePress })
     return (
       <Card data-spec="I10" style={{ ...card(false), gap: SPACE[16] }}>
         {totals}
-        {breakdowns.map((breakdown) => bar(breakdown, true))}
+        {breakdowns.map((breakdown, i) => (i === 0 ? bar(breakdown, true) : <div key={breakdown.currency} style={{ marginTop: -SPACE[8] }}>{bar(breakdown, true)}</div>))}
       </Card>
     );
   }
