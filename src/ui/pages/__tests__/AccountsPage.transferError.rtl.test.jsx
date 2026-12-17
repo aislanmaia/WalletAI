@@ -7,6 +7,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import { AccountsPage } from "../AccountsPage.jsx";
+import { buildOverview } from "./accountsOverviewBuilder.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -40,6 +41,8 @@ const server = setupServer(
         initial_balance: { amount: "0", currency: "BRL" },
       })),
     })),
+  http.get("*/v1/accounts/overview", () =>
+    HttpResponse.json(buildOverview({ cash: accounts.map((a) => ({ id: a.id, name: a.name, balance: "150.00" })) }))),
   http.get("*/v1/accounts", () =>
     HttpResponse.json(accounts.map((a) => ({
       ...a, organization_id: ORG, is_active: true, include_in_total: true,
