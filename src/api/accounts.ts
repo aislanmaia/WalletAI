@@ -1,6 +1,7 @@
 // api/accounts.ts
 import apiClient from './client';
 import { toAmount } from './money';
+import type { AccountsOverviewResponse, MonthEndBalancesResponse, MonthSummaryResponse } from './portfolioTypes';
 import type {
   Account,
   CreateAccountRequest,
@@ -66,4 +67,50 @@ export const deactivateAccount = async (
     params: { organization_id: organizationId },
   });
   return normalizeAccount(response.data);
+};
+
+// ---------------------------------------------------------------- Minhas Contas (Carteira, E21/E22/E22b)
+// Formas do fio em `portfolioTypes.ts`. Nada aqui soma nem converte: o servidor entrega os totais (R-G2).
+
+/** E21 `GET /v1/accounts/overview`: "Minhas Contas" numa leitura. `targetCurrency` opcional (padrão: moeda base). */
+export const getAccountsOverview = async (
+  organizationId: string,
+  { targetCurrency }: { targetCurrency?: string } = {},
+  options?: { signal?: AbortSignal },
+): Promise<AccountsOverviewResponse> => {
+  const params: Record<string, unknown> = { organization_id: organizationId };
+  if (targetCurrency) params.target_currency = targetCurrency;
+  const response = await apiClient.get<AccountsOverviewResponse>('/accounts/overview', options?.signal ? { params, signal: options.signal } : { params });
+  return response.data;
+};
+
+/** E22 `GET /v1/accounts/{id}/month-end-balances`: saldo no fim de cada mês (conta de dinheiro). `months` 6 (padrão) ou 12. */
+export const getMonthEndBalances = async (
+  organizationId: string,
+  accountId: string,
+  { months = 6 }: { months?: 6 | 12 } = {},
+  options?: { signal?: AbortSignal },
+): Promise<MonthEndBalancesResponse> => {
+  const params = { organization_id: organizationId, months };
+  const response = await apiClient.get<MonthEndBalancesResponse>(
+    `/accounts/${encodeURIComponent(accountId)}/month-end-balances`,
+    options?.signal ? { params, signal: options.signal } : { params },
+  );
+  return response.data;
+};
+
+/** E22b `GET /v1/accounts/{id}/month-summary`: entradas e saídas do mês, com transferências. `month` AAAA-MM (padrão: o de hoje). */
+export const getMonthSummary = async (
+  organizationId: string,
+  accountId: string,
+  { month }: { month?: string } = {},
+  options?: { signal?: AbortSignal },
+): Promise<MonthSummaryResponse> => {
+  const params: Record<string, unknown> = { organization_id: organizationId };
+  if (month) params.month = month;
+  const response = await apiClient.get<MonthSummaryResponse>(
+    `/accounts/${encodeURIComponent(accountId)}/month-summary`,
+    options?.signal ? { params, signal: options.signal } : { params },
+  );
+  return response.data;
 };

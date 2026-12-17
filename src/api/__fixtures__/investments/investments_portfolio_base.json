@@ -1,0 +1,1090 @@
+{
+  "alerts": {
+    "active": [
+      {
+        "alert_key": "maturity:<id:8>:2027-01-09",
+        "cycle_key": "2027-01-09",
+        "kind": "maturity",
+        "open_target": {
+          "id": "<id:8>",
+          "type": "position"
+        },
+        "params": {
+          "account_name": "XP Investimentos",
+          "account_short_name": "XP",
+          "checked_on": "2026-11-30",
+          "days_left": 25,
+          "maturity_on": "2027-01-09",
+          "position_id": "<id:8>",
+          "position_name": "CDB XP 110% do CDI",
+          "status": "upcoming",
+          "value": {
+            "amount": "34180.42",
+            "currency": "BRL"
+          }
+        },
+        "snooze_options": [
+          {
+            "code": "in_7_days",
+            "until": "2026-12-22"
+          },
+          {
+            "code": "week_before_maturity",
+            "until": "2027-01-02"
+          },
+          {
+            "code": "on_maturity",
+            "until": "2027-01-09"
+          }
+        ],
+        "subject_id": "<id:8>"
+      },
+      {
+        "alert_key": "stale:<id:2>:2026-11",
+        "cycle_key": "2026-11",
+        "kind": "stale",
+        "open_target": {
+          "id": "<id:2>",
+          "type": "institution"
+        },
+        "params": {
+          "account_id": "<id:2>",
+          "account_name": "Avenue",
+          "account_short_name": "Avenue",
+          "days_since": 45,
+          "last_checked_on": "2026-10-31",
+          "last_value": {
+            "amount": "1741.20",
+            "currency": "USD"
+          },
+          "missing_month": "2026-11"
+        },
+        "snooze_options": [
+          {
+            "code": "in_7_days",
+            "until": "2026-12-22"
+          },
+          {
+            "code": "end_of_month",
+            "until": "2026-12-31"
+          }
+        ],
+        "subject_id": "<id:2>"
+      }
+    ],
+    "snoozed": {
+      "count": 0,
+      "items": [],
+      "next_return_on": null
+    }
+  },
+  "classes_by_currency": [
+    {
+      "bar_total": {
+        "amount": "98100.95",
+        "currency": "BRL"
+      },
+      "composition_status": "exact",
+      "currency": "BRL",
+      "idle_cash": {
+        "by_institution": [
+          {
+            "account_id": "<id:5>",
+            "amount": {
+              "amount": "5000.00",
+              "currency": "BRL"
+            },
+            "declared": {
+              "amount": "4000.00",
+              "currency": "BRL"
+            },
+            "name": "XP Investimentos",
+            "pending": {
+              "amount": "1000.00",
+              "currency": "BRL"
+            },
+            "pending_since": "2026-12-05"
+          }
+        ],
+        "total": {
+          "amount": "5000.00",
+          "currency": "BRL"
+        }
+      },
+      "segments": [
+        {
+          "asset_class": "fixed_income",
+          "institution_names": [],
+          "position_count": 2,
+          "positions": [
+            {
+              "account_id": "<id:5>",
+              "alerts": [
+                {
+                  "alert_key": "maturity:<id:8>:2027-01-09",
+                  "cycle_key": "2027-01-09",
+                  "kind": "maturity",
+                  "open_target": {
+                    "id": "<id:8>",
+                    "type": "position"
+                  },
+                  "params": {
+                    "account_name": "XP Investimentos",
+                    "account_short_name": "XP",
+                    "checked_on": "2026-11-30",
+                    "days_left": 25,
+                    "maturity_on": "2027-01-09",
+                    "position_id": "<id:8>",
+                    "position_name": "CDB XP 110% do CDI",
+                    "status": "upcoming",
+                    "value": {
+                      "amount": "34180.42",
+                      "currency": "BRL"
+                    }
+                  },
+                  "snooze_options": [
+                    {
+                      "code": "in_7_days",
+                      "until": "2026-12-22"
+                    },
+                    {
+                      "code": "week_before_maturity",
+                      "until": "2027-01-02"
+                    },
+                    {
+                      "code": "on_maturity",
+                      "until": "2027-01-09"
+                    }
+                  ],
+                  "subject_id": "<id:8>"
+                }
+              ],
+              "asset_class": "fixed_income",
+              "author_label": null,
+              "average_price": null,
+              "bucket_detail": null,
+              "currency": "BRL",
+              "days_ago": 15,
+              "days_to_maturity": 25,
+              "institution_name": "XP Investimentos",
+              "institution_short_name": "XP",
+              "is_bucket": false,
+              "maturity_on": "2027-01-09",
+              "name": "CDB XP 110% do CDI",
+              "origin": "detailed",
+              "position_id": "<id:8>",
+              "product_type": "cdb",
+              "quantity": null,
+              "suggested_by_name": null,
+              "value": {
+                "amount": "34180.42",
+                "currency": "BRL"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-11-30"
+            },
+            {
+              "account_id": "<id:5>",
+              "alerts": [],
+              "asset_class": "fixed_income",
+              "author_label": null,
+              "average_price": null,
+              "bucket_detail": null,
+              "currency": "BRL",
+              "days_ago": 15,
+              "days_to_maturity": null,
+              "institution_name": "XP Investimentos",
+              "institution_short_name": "XP",
+              "is_bucket": false,
+              "maturity_on": null,
+              "name": "Tesouro IPCA+ 2035",
+              "origin": "detailed",
+              "position_id": "<id:9>",
+              "product_type": "treasury",
+              "quantity": null,
+              "suggested_by_name": null,
+              "value": {
+                "amount": "22167.58",
+                "currency": "BRL"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-11-30"
+            }
+          ],
+          "share_percent": "57.44",
+          "value": {
+            "amount": "56348.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "asset_class": "fund",
+          "institution_names": [],
+          "position_count": 1,
+          "positions": [
+            {
+              "account_id": "<id:7>",
+              "alerts": [],
+              "asset_class": "fund",
+              "author_label": null,
+              "average_price": null,
+              "bucket_detail": null,
+              "currency": "BRL",
+              "days_ago": 15,
+              "days_to_maturity": null,
+              "institution_name": "Brasilprev",
+              "institution_short_name": "Brasilprev",
+              "is_bucket": false,
+              "maturity_on": null,
+              "name": "PGBL Brasilprev RT Moderado",
+              "origin": "detailed",
+              "position_id": "<id:10>",
+              "product_type": "pension_fund",
+              "quantity": null,
+              "suggested_by_name": null,
+              "value": {
+                "amount": "20140.65",
+                "currency": "BRL"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-11-30"
+            }
+          ],
+          "share_percent": "20.53",
+          "value": {
+            "amount": "20140.65",
+            "currency": "BRL"
+          }
+        },
+        {
+          "asset_class": "equity",
+          "institution_names": [],
+          "position_count": 2,
+          "positions": [
+            {
+              "account_id": "<id:5>",
+              "alerts": [],
+              "asset_class": "equity",
+              "author_label": null,
+              "average_price": {
+                "amount": "30.00",
+                "currency": "BRL"
+              },
+              "bucket_detail": null,
+              "currency": "BRL",
+              "days_ago": 15,
+              "days_to_maturity": null,
+              "institution_name": "XP Investimentos",
+              "institution_short_name": "XP",
+              "is_bucket": false,
+              "maturity_on": null,
+              "name": "ITUB4 · 100 ações",
+              "origin": "detailed",
+              "position_id": "<id:11>",
+              "product_type": "stock",
+              "quantity": "100",
+              "suggested_by_name": null,
+              "value": {
+                "amount": "3500.00",
+                "currency": "BRL"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-11-30"
+            },
+            {
+              "account_id": "<id:5>",
+              "alerts": [],
+              "asset_class": "equity",
+              "author_label": null,
+              "average_price": null,
+              "bucket_detail": null,
+              "currency": "BRL",
+              "days_ago": 15,
+              "days_to_maturity": null,
+              "institution_name": "XP Investimentos",
+              "institution_short_name": "XP",
+              "is_bucket": false,
+              "maturity_on": null,
+              "name": "HGLG11 · 20 cotas",
+              "origin": "detailed",
+              "position_id": "<id:12>",
+              "product_type": "reit",
+              "quantity": "20",
+              "suggested_by_name": null,
+              "value": {
+                "amount": "3152.00",
+                "currency": "BRL"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-11-30"
+            }
+          ],
+          "share_percent": "6.78",
+          "value": {
+            "amount": "6652.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "asset_class": "crypto",
+          "institution_names": [],
+          "position_count": 1,
+          "positions": [
+            {
+              "account_id": "<id:3>",
+              "alerts": [],
+              "asset_class": "crypto",
+              "author_label": null,
+              "average_price": null,
+              "bucket_detail": null,
+              "currency": "BRL",
+              "days_ago": 15,
+              "days_to_maturity": null,
+              "institution_name": "Mercado Bitcoin",
+              "institution_short_name": "Mercado Bitcoin",
+              "is_bucket": false,
+              "maturity_on": null,
+              "name": "Bitcoin · 0,0052 BTC",
+              "origin": "detailed",
+              "position_id": "<id:13>",
+              "product_type": "crypto",
+              "quantity": "0.0052",
+              "suggested_by_name": null,
+              "value": {
+                "amount": "2861.90",
+                "currency": "BRL"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-11-30"
+            }
+          ],
+          "share_percent": "2.92",
+          "value": {
+            "amount": "2861.90",
+            "currency": "BRL"
+          }
+        },
+        {
+          "asset_class": "unspecified",
+          "institution_names": [
+            "Nubank"
+          ],
+          "position_count": 0,
+          "positions": [
+            {
+              "account_id": "<id:4>",
+              "alerts": [],
+              "asset_class": "unspecified",
+              "author_label": null,
+              "average_price": null,
+              "bucket_detail": {
+                "acknowledged": false,
+                "declared": {
+                  "amount": "12098.40",
+                  "currency": "BRL"
+                },
+                "declared_on": "2026-11-30",
+                "pending": null,
+                "pending_since": null
+              },
+              "currency": "BRL",
+              "days_ago": 15,
+              "days_to_maturity": null,
+              "institution_name": "Nubank",
+              "institution_short_name": "Nubank",
+              "is_bucket": true,
+              "maturity_on": null,
+              "name": "Valor sem detalhe",
+              "origin": "bucket",
+              "position_id": "<id:14>",
+              "product_type": null,
+              "quantity": null,
+              "suggested_by_name": null,
+              "value": {
+                "amount": "12098.40",
+                "currency": "BRL"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-11-30"
+            }
+          ],
+          "share_percent": "12.33",
+          "value": {
+            "amount": "12098.40",
+            "currency": "BRL"
+          }
+        }
+      ]
+    },
+    {
+      "bar_total": {
+        "amount": "1741.20",
+        "currency": "USD"
+      },
+      "composition_status": "exact",
+      "currency": "USD",
+      "idle_cash": null,
+      "segments": [
+        {
+          "asset_class": "equity",
+          "institution_names": [],
+          "position_count": 1,
+          "positions": [
+            {
+              "account_id": "<id:2>",
+              "alerts": [],
+              "asset_class": "equity",
+              "author_label": null,
+              "average_price": null,
+              "bucket_detail": null,
+              "currency": "USD",
+              "days_ago": 45,
+              "days_to_maturity": null,
+              "institution_name": "Avenue",
+              "institution_short_name": "Avenue",
+              "is_bucket": false,
+              "maturity_on": null,
+              "name": "IVV · 3 cotas",
+              "origin": "detailed",
+              "position_id": "<id:15>",
+              "product_type": "etf",
+              "quantity": "3",
+              "suggested_by_name": null,
+              "value": {
+                "amount": "1741.20",
+                "currency": "USD"
+              },
+              "value_source": "manual",
+              "value_status": "exact",
+              "valued_on": "2026-10-31"
+            }
+          ],
+          "share_percent": "100.00",
+          "value": {
+            "amount": "1741.20",
+            "currency": "USD"
+          }
+        }
+      ]
+    }
+  ],
+  "detail_invite": {
+    "account_id": "<id:4>",
+    "account_name": "Nubank",
+    "account_short_name": "Nubank",
+    "amount": {
+      "amount": "12098.40",
+      "currency": "BRL"
+    },
+    "reward": "maturity_alert"
+  },
+  "institution_count": 5,
+  "institutions": [
+    {
+      "account_id": "<id:5>",
+      "account_type": "investment",
+      "alerts": [
+        {
+          "alert_key": "maturity:<id:8>:2027-01-09",
+          "cycle_key": "2027-01-09",
+          "kind": "maturity",
+          "open_target": {
+            "id": "<id:8>",
+            "type": "position"
+          },
+          "params": {
+            "account_name": "XP Investimentos",
+            "account_short_name": "XP",
+            "checked_on": "2026-11-30",
+            "days_left": 25,
+            "maturity_on": "2027-01-09",
+            "position_id": "<id:8>",
+            "position_name": "CDB XP 110% do CDI",
+            "status": "upcoming",
+            "value": {
+              "amount": "34180.42",
+              "currency": "BRL"
+            }
+          },
+          "snooze_options": [
+            {
+              "code": "in_7_days",
+              "until": "2026-12-22"
+            },
+            {
+              "code": "week_before_maturity",
+              "until": "2027-01-02"
+            },
+            {
+              "code": "on_maturity",
+              "until": "2027-01-09"
+            }
+          ],
+          "subject_id": "<id:8>"
+        }
+      ],
+      "currency": "BRL",
+      "declared": true,
+      "flags": [
+        "idle_cash",
+        "estimated"
+      ],
+      "idle_cash": {
+        "amount": "5000.00",
+        "currency": "BRL"
+      },
+      "kind": "bank_or_broker",
+      "last_check": {
+        "author_label": null,
+        "check_id": "<id:16>",
+        "checked_on": "2026-11-30",
+        "days_ago": 15,
+        "recorded_by": {
+          "name": "",
+          "role": "owner",
+          "user_id": null,
+          "via": "app"
+        },
+        "value": {
+          "amount": "67000.00",
+          "currency": "BRL"
+        }
+      },
+      "last_month": {
+        "gain": {
+          "amount": "838.78",
+          "currency": "BRL"
+        },
+        "month": "2026-11",
+        "percent": "1.30",
+        "reason": null
+      },
+      "missing_answers": [],
+      "name": "XP Investimentos",
+      "pending_new_money": {
+        "amount": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "items": [
+          {
+            "amount": {
+              "amount": "1000.00",
+              "currency": "BRL"
+            },
+            "id": "<id:17>",
+            "kind": "transfer",
+            "on": "2026-12-05"
+          }
+        ],
+        "since": "2026-12-05"
+      },
+      "position_count": 4,
+      "position_names": [
+        "CDB",
+        "Tesouro Direto",
+        "ITUB4",
+        "HGLG11"
+      ],
+      "short_name": "XP",
+      "subtitle_hint": {
+        "crypto_quantity": null,
+        "only_quick_split": false
+      },
+      "unspecified": null,
+      "value": {
+        "amount": "68000.00",
+        "currency": "BRL"
+      },
+      "value_source": "check",
+      "value_status": "estimated"
+    },
+    {
+      "account_id": "<id:7>",
+      "account_type": "investment",
+      "alerts": [],
+      "currency": "BRL",
+      "declared": true,
+      "flags": [
+        "missing_answer"
+      ],
+      "idle_cash": null,
+      "kind": "retirement",
+      "last_check": {
+        "author_label": null,
+        "check_id": "<id:18>",
+        "checked_on": "2026-11-30",
+        "days_ago": 15,
+        "recorded_by": {
+          "name": "",
+          "role": "owner",
+          "user_id": null,
+          "via": "app"
+        },
+        "value": {
+          "amount": "20140.65",
+          "currency": "BRL"
+        }
+      },
+      "last_month": {
+        "gain": {
+          "amount": "129.25",
+          "currency": "BRL"
+        },
+        "month": "2026-11",
+        "percent": "0.65",
+        "reason": null
+      },
+      "missing_answers": [
+        {
+          "check_id": "<id:6>",
+          "month": "2026-10",
+          "period_end": "2026-10-31",
+          "period_start": "2026-09-30"
+        }
+      ],
+      "name": "Brasilprev",
+      "pending_new_money": null,
+      "position_count": 1,
+      "position_names": [
+        "Previdência"
+      ],
+      "short_name": "Brasilprev",
+      "subtitle_hint": {
+        "crypto_quantity": null,
+        "only_quick_split": false
+      },
+      "unspecified": null,
+      "value": {
+        "amount": "20140.65",
+        "currency": "BRL"
+      },
+      "value_source": "check",
+      "value_status": "checked"
+    },
+    {
+      "account_id": "<id:4>",
+      "account_type": "investment",
+      "alerts": [],
+      "currency": "BRL",
+      "declared": true,
+      "flags": [
+        "unspecified"
+      ],
+      "idle_cash": null,
+      "kind": "bank_or_broker",
+      "last_check": {
+        "author_label": null,
+        "check_id": "<id:19>",
+        "checked_on": "2026-11-30",
+        "days_ago": 15,
+        "recorded_by": {
+          "name": "",
+          "role": "owner",
+          "user_id": null,
+          "via": "app"
+        },
+        "value": {
+          "amount": "12098.40",
+          "currency": "BRL"
+        }
+      },
+      "last_month": {
+        "gain": {
+          "amount": "98.40",
+          "currency": "BRL"
+        },
+        "month": "2026-11",
+        "percent": "0.82",
+        "reason": null
+      },
+      "missing_answers": [],
+      "name": "Nubank",
+      "pending_new_money": null,
+      "position_count": 0,
+      "position_names": [],
+      "short_name": "Nubank",
+      "subtitle_hint": {
+        "crypto_quantity": null,
+        "only_quick_split": true
+      },
+      "unspecified": {
+        "amount": "12098.40",
+        "currency": "BRL"
+      },
+      "value": {
+        "amount": "12098.40",
+        "currency": "BRL"
+      },
+      "value_source": "check",
+      "value_status": "checked"
+    },
+    {
+      "account_id": "<id:3>",
+      "account_type": "crypto",
+      "alerts": [],
+      "currency": "BRL",
+      "declared": true,
+      "flags": [],
+      "idle_cash": null,
+      "kind": "crypto",
+      "last_check": {
+        "author_label": null,
+        "check_id": "<id:20>",
+        "checked_on": "2026-11-30",
+        "days_ago": 15,
+        "recorded_by": {
+          "name": "",
+          "role": "owner",
+          "user_id": null,
+          "via": "app"
+        },
+        "value": {
+          "amount": "2861.90",
+          "currency": "BRL"
+        }
+      },
+      "last_month": {
+        "gain": {
+          "amount": "-28.40",
+          "currency": "BRL"
+        },
+        "month": "2026-11",
+        "percent": "-1.04",
+        "reason": null
+      },
+      "missing_answers": [],
+      "name": "Mercado Bitcoin",
+      "pending_new_money": null,
+      "position_count": 1,
+      "position_names": [
+        "BTC"
+      ],
+      "short_name": "Mercado Bitcoin",
+      "subtitle_hint": {
+        "crypto_quantity": {
+          "quantity": "0.0052",
+          "unit": "BTC"
+        },
+        "only_quick_split": false
+      },
+      "unspecified": null,
+      "value": {
+        "amount": "2861.90",
+        "currency": "BRL"
+      },
+      "value_source": "check",
+      "value_status": "checked"
+    },
+    {
+      "account_id": "<id:2>",
+      "account_type": "investment",
+      "alerts": [
+        {
+          "alert_key": "stale:<id:2>:2026-11",
+          "cycle_key": "2026-11",
+          "kind": "stale",
+          "open_target": {
+            "id": "<id:2>",
+            "type": "institution"
+          },
+          "params": {
+            "account_id": "<id:2>",
+            "account_name": "Avenue",
+            "account_short_name": "Avenue",
+            "days_since": 45,
+            "last_checked_on": "2026-10-31",
+            "last_value": {
+              "amount": "1741.20",
+              "currency": "USD"
+            },
+            "missing_month": "2026-11"
+          },
+          "snooze_options": [
+            {
+              "code": "in_7_days",
+              "until": "2026-12-22"
+            },
+            {
+              "code": "end_of_month",
+              "until": "2026-12-31"
+            }
+          ],
+          "subject_id": "<id:2>"
+        }
+      ],
+      "currency": "USD",
+      "declared": true,
+      "flags": [
+        "stale"
+      ],
+      "idle_cash": null,
+      "kind": "bank_or_broker",
+      "last_check": {
+        "author_label": null,
+        "check_id": "<id:21>",
+        "checked_on": "2026-10-31",
+        "days_ago": 45,
+        "recorded_by": {
+          "name": "",
+          "role": "owner",
+          "user_id": null,
+          "via": "app"
+        },
+        "value": {
+          "amount": "1741.20",
+          "currency": "USD"
+        }
+      },
+      "last_month": {
+        "gain": null,
+        "month": "2026-11",
+        "percent": null,
+        "reason": {
+          "code": "NOT_CHECKED_IN_MONTH",
+          "params": {
+            "month": "2026-11"
+          }
+        }
+      },
+      "missing_answers": [],
+      "name": "Avenue",
+      "pending_new_money": null,
+      "position_count": 1,
+      "position_names": [
+        "IVV"
+      ],
+      "short_name": "Avenue",
+      "subtitle_hint": {
+        "crypto_quantity": null,
+        "only_quick_split": false
+      },
+      "unspecified": null,
+      "value": {
+        "amount": "1741.20",
+        "currency": "USD"
+      },
+      "value_source": "check",
+      "value_status": "checked"
+    }
+  ],
+  "last_month": {
+    "by_currency": [
+      {
+        "assumptions": [],
+        "currency": "BRL",
+        "gain": {
+          "amount": "1038.03",
+          "currency": "BRL"
+        },
+        "missing": [],
+        "percent": "1.05",
+        "reason": null
+      },
+      {
+        "assumptions": [],
+        "currency": "USD",
+        "gain": null,
+        "missing": [
+          {
+            "account_id": "<id:2>",
+            "name": "Avenue",
+            "reason": {
+              "code": "NOT_CHECKED_IN_MONTH",
+              "params": {
+                "month": "2026-11"
+              }
+            }
+          }
+        ],
+        "percent": null,
+        "reason": {
+          "code": "NOT_CHECKED_IN_MONTH",
+          "params": {
+            "month": "2026-11"
+          }
+        }
+      }
+    ],
+    "month": "2026-11",
+    "through": null
+  },
+  "month_in_progress": null,
+  "new_money_year": {
+    "by_currency": [
+      {
+        "amount": null,
+        "currency": "BRL",
+        "includes_pending": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "includes_pending_since": "2026-12-05",
+        "known_amount": {
+          "amount": "8800.00",
+          "currency": "BRL"
+        },
+        "missing_answers": [
+          {
+            "account_id": "<id:7>",
+            "check_id": "<id:6>",
+            "month": "2026-10",
+            "name": "Brasilprev",
+            "period_end": "2026-10-31",
+            "period_start": "2026-09-30",
+            "short_name": "Brasilprev"
+          }
+        ],
+        "since": "2026-08-31",
+        "until": "2026-11-30"
+      },
+      {
+        "amount": {
+          "amount": "0.00",
+          "currency": "USD"
+        },
+        "currency": "USD",
+        "includes_pending": null,
+        "includes_pending_since": null,
+        "known_amount": {
+          "amount": "0.00",
+          "currency": "USD"
+        },
+        "missing_answers": [],
+        "since": "2026-08-31",
+        "until": "2026-10-31"
+      }
+    ],
+    "year": 2026
+  },
+  "positions_without_institution": [],
+  "state": "active",
+  "suggestions": [],
+  "timezone": "America/Sao_Paulo",
+  "today": "2026-12-15",
+  "totals": {
+    "by_currency": [
+      {
+        "amount": "103100.95",
+        "currency": "BRL"
+      },
+      {
+        "amount": "1741.20",
+        "currency": "USD"
+      }
+    ],
+    "consolidation": {
+      "rates": [
+        {
+          "base": "USD",
+          "quote": "BRL",
+          "quoted_on": "2026-12-15",
+          "rate": "5.4210"
+        }
+      ],
+      "target_currency": "BRL",
+      "unavailable": null
+    },
+    "total": {
+      "amount": "112540.00",
+      "currency": "BRL"
+    }
+  },
+  "totals_estimated_part": [
+    {
+      "amount": "1000.00",
+      "currency": "BRL"
+    }
+  ],
+  "viewer": {
+    "role": "owner"
+  },
+  "year": {
+    "by_currency": [
+      {
+        "assumptions": [],
+        "currency": "BRL",
+        "gain": null,
+        "known_parts": [
+          {
+            "account_id": "<id:3>",
+            "gain": {
+              "amount": "161.90",
+              "currency": "BRL"
+            },
+            "name": "Mercado Bitcoin",
+            "short_name": "Mercado Bitcoin"
+          },
+          {
+            "account_id": "<id:4>",
+            "gain": {
+              "amount": "98.40",
+              "currency": "BRL"
+            },
+            "name": "Nubank",
+            "short_name": "Nubank"
+          },
+          {
+            "account_id": "<id:5>",
+            "gain": {
+              "amount": "2080.00",
+              "currency": "BRL"
+            },
+            "name": "XP Investimentos",
+            "short_name": "XP"
+          }
+        ],
+        "missing_answers": [
+          {
+            "account_id": "<id:7>",
+            "check_id": "<id:6>",
+            "month": "2026-10",
+            "name": "Brasilprev",
+            "period_end": "2026-10-31",
+            "period_start": "2026-09-30",
+            "short_name": "Brasilprev"
+          }
+        ],
+        "percent": null,
+        "reason": {
+          "code": "CHAIN_BROKEN",
+          "params": {}
+        },
+        "since": "2026-08-31",
+        "until": "2026-11-30"
+      },
+      {
+        "assumptions": [],
+        "currency": "USD",
+        "gain": {
+          "amount": "91.20",
+          "currency": "USD"
+        },
+        "known_parts": [
+          {
+            "account_id": "<id:2>",
+            "gain": {
+              "amount": "91.20",
+              "currency": "USD"
+            },
+            "name": "Avenue",
+            "short_name": "Avenue"
+          }
+        ],
+        "missing_answers": [],
+        "percent": "5.53",
+        "reason": null,
+        "since": "2026-08-31",
+        "until": "2026-10-31"
+      }
+    ],
+    "year": 2026
+  }
+}
