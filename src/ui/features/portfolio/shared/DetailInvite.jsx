@@ -12,6 +12,7 @@ import { TYPE } from "../../../typography";
  * têm 44. Quem usa guarda o Desfazer do “Agora não” (some por 30 dias, S16).
  */
 export function DetailInvite({ title, body, primaryLabel, onPrimary, onLater = null, laterLabel = "Agora não", isMobile = false, icon: Icon = Bell, busy = false }) {
+  const ICON_BOX = isMobile ? 36 : 40; // tokens-ok: quadro do ícone da prancha (40 no computador, 36 no celular)
   const buttonStyle = { color: T.blueDeep, ...(isMobile ? { minHeight: TOUCH_TARGET } : null) };
   return (
     <section
@@ -27,7 +28,7 @@ export function DetailInvite({ title, body, primaryLabel, onPrimary, onLater = n
         background: T.blueLight,
       }}
     >
-      <span aria-hidden="true" style={{ flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", width: isMobile ? 36 : 40, height: isMobile ? 36 : 40, borderRadius: isMobile ? RADIUS.control : RADIUS.chip, background: T.surface, color: T.blueDeep }}>
+      <span aria-hidden="true" style={{ flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", width: ICON_BOX, height: ICON_BOX, borderRadius: isMobile ? RADIUS.control : RADIUS.chip, background: T.surface, color: T.blueDeep }}>
         <Icon size={20} />
       </span>
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[2] }}>
