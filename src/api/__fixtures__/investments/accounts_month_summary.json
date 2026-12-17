@@ -1,0 +1,40 @@
+{
+  "account_id": "<id:2>",
+  "currency": "BRL",
+  "debt_movements": {
+    "inflow": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "outflow": {
+      "amount": "0.00",
+      "currency": "BRL"
+    }
+  },
+  "entries_count": 1,
+  "expenses": {
+    "amount": "0.00",
+    "currency": "BRL"
+  },
+  "income": {
+    "amount": "0.00",
+    "currency": "BRL"
+  },
+  "inflow": {
+    "amount": "0.00",
+    "currency": "BRL"
+  },
+  "month": "2026-12",
+  "outflow": {
+    "amount": "1000.00",
+    "currency": "BRL"
+  },
+  "transfers_in": {
+    "amount": "0.00",
+    "currency": "BRL"
+  },
+  "transfers_out": {
+    "amount": "1000.00",
+    "currency": "BRL"
+  }
+}

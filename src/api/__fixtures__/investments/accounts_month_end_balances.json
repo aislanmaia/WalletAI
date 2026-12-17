@@ -1,0 +1,69 @@
+{
+  "account_id": "<id:2>",
+  "currency": "BRL",
+  "points": [
+    {
+      "balance": {
+        "amount": "31678.67",
+        "currency": "BRL"
+      },
+      "month": "2026-06",
+      "on": "2026-06-30",
+      "partial": false
+    },
+    {
+      "balance": {
+        "amount": "31678.67",
+        "currency": "BRL"
+      },
+      "month": "2026-07",
+      "on": "2026-07-31",
+      "partial": false
+    },
+    {
+      "balance": {
+        "amount": "31678.67",
+        "currency": "BRL"
+      },
+      "month": "2026-08",
+      "on": "2026-08-31",
+      "partial": false
+    },
+    {
+      "balance": {
+        "amount": "31678.67",
+        "currency": "BRL"
+      },
+      "month": "2026-09",
+      "on": "2026-09-30",
+      "partial": false
+    },
+    {
+      "balance": {
+        "amount": "31678.67",
+        "currency": "BRL"
+      },
+      "month": "2026-10",
+      "on": "2026-10-31",
+      "partial": false
+    },
+    {
+      "balance": {
+        "amount": "31678.67",
+        "currency": "BRL"
+      },
+      "month": "2026-11",
+      "on": "2026-11-30",
+      "partial": false
+    },
+    {
+      "balance": {
+        "amount": "30678.67",
+        "currency": "BRL"
+      },
+      "month": "2026-12",
+      "on": "2026-12-15",
+      "partial": true
+    }
+  ]
+}

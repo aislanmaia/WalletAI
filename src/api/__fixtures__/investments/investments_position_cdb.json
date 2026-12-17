@@ -1,0 +1,179 @@
+{
+  "account_id": "<id:3>",
+  "alerts": [
+    {
+      "alert_key": "maturity:<id:2>:2027-01-09",
+      "cycle_key": "2027-01-09",
+      "kind": "maturity",
+      "open_target": {
+        "id": "<id:2>",
+        "type": "position"
+      },
+      "params": {
+        "account_name": "XP Investimentos",
+        "account_short_name": "XP",
+        "checked_on": "2026-11-30",
+        "days_left": 25,
+        "maturity_on": "2027-01-09",
+        "position_id": "<id:2>",
+        "position_name": "CDB XP 110% do CDI",
+        "status": "upcoming",
+        "value": {
+          "amount": "34180.42",
+          "currency": "BRL"
+        }
+      },
+      "snooze_options": [
+        {
+          "code": "in_7_days",
+          "until": "2026-12-22"
+        },
+        {
+          "code": "week_before_maturity",
+          "until": "2027-01-02"
+        },
+        {
+          "code": "on_maturity",
+          "until": "2027-01-09"
+        }
+      ],
+      "subject_id": "<id:2>"
+    }
+  ],
+  "asset_class": "fixed_income",
+  "author_label": null,
+  "average_price": null,
+  "bucket_detail": null,
+  "chart": [
+    {
+      "estimated": false,
+      "on": "2026-10-31",
+      "value": {
+        "amount": "33983.32",
+        "currency": "BRL"
+      }
+    },
+    {
+      "estimated": false,
+      "on": "2026-11-30",
+      "value": {
+        "amount": "34180.42",
+        "currency": "BRL"
+      }
+    }
+  ],
+  "conditions": {
+    "applied_amount": {
+      "amount": "30000.00",
+      "currency": "BRL"
+    },
+    "applied_on": "2025-01-09",
+    "average_price": null,
+    "cost": null,
+    "dividends_received": null,
+    "liquidity": "at_maturity",
+    "market": null,
+    "maturity_on": "2027-01-09",
+    "product_type": "cdb",
+    "quantity": null,
+    "ticker": null,
+    "unit_price": null,
+    "yield_kind": "cdi_percent",
+    "yield_value": "110"
+  },
+  "currency": "BRL",
+  "days_ago": 15,
+  "days_to_maturity": 25,
+  "institution_name": "XP Investimentos",
+  "institution_short_name": "XP",
+  "is_bucket": false,
+  "last_month": {
+    "assumptions": [
+      "NO_NEW_MONEY_DECLARED"
+    ],
+    "end_value": {
+      "amount": "34180.42",
+      "currency": "BRL"
+    },
+    "flow_answer": null,
+    "gain": {
+      "amount": "197.10",
+      "currency": "BRL"
+    },
+    "month": "2026-11",
+    "new_money": null,
+    "percent": "0.58",
+    "period_end": "2026-11-30",
+    "period_start": "2026-10-31",
+    "reason": null,
+    "start_value": {
+      "amount": "33983.32",
+      "currency": "BRL"
+    }
+  },
+  "maturity": {
+    "alert_on": "2026-12-10",
+    "alert_sent_on": null,
+    "days_left": 25,
+    "on": "2027-01-09"
+  },
+  "maturity_on": "2027-01-09",
+  "name": "CDB XP 110% do CDI",
+  "origin": "detailed",
+  "position_id": "<id:2>",
+  "product_type": "cdb",
+  "quantity": null,
+  "since_applied": {
+    "gain": {
+      "amount": "4180.42",
+      "currency": "BRL"
+    },
+    "includes_dividends": null,
+    "method": "simple_return",
+    "percent": "13.93",
+    "reason": null
+  },
+  "suggested_by_name": null,
+  "suggestion": null,
+  "timezone": "America/Sao_Paulo",
+  "today": "2026-12-15",
+  "valuations": [
+    {
+      "as_of": "2026-11-30",
+      "author_label": null,
+      "gain": {
+        "amount": "197.10",
+        "currency": "BRL"
+      },
+      "percent": "0.58",
+      "reason": null,
+      "valuation_id": "<id:4>",
+      "value": {
+        "amount": "34180.42",
+        "currency": "BRL"
+      }
+    },
+    {
+      "as_of": "2026-10-31",
+      "author_label": null,
+      "gain": null,
+      "percent": null,
+      "reason": {
+        "code": "FIRST_VALUATION",
+        "params": {}
+      },
+      "valuation_id": "<id:5>",
+      "value": {
+        "amount": "33983.32",
+        "currency": "BRL"
+      }
+    }
+  ],
+  "value": {
+    "amount": "34180.42",
+    "currency": "BRL"
+  },
+  "value_source": "manual",
+  "value_status": "exact",
+  "valued_on": "2026-11-30"
+}
