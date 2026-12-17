@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { Sidebar } from "../Sidebar.jsx";
+import { Sidebar, SIDEBAR_NAV } from "../Sidebar.jsx";
 
 afterEach(cleanup);
 
@@ -119,5 +119,25 @@ describe("<Sidebar>", () => {
     expect(block.style.height).toBe("64px");
     expect(block.style.boxSizing).toBe("border-box");
     expect(block.style.borderBottom).toContain("1px solid");
+  });
+});
+
+describe("<Sidebar>: Carteira de Investimentos (SPEC-telas A6)", () => {
+  it("GESTÃO na ordem da prancha: Minhas Contas · Cartões · Dívidas · Investimentos · Relatórios", () => {
+    const labels = SIDEBAR_NAV.filter((i) => i.id).map((i) => i.label);
+    const start = labels.indexOf("Minhas Contas");
+    expect(labels.slice(start, start + 5)).toEqual(["Minhas Contas", "Cartões", "Dívidas", "Investimentos", "Relatórios"]);
+    expect(labels).not.toContain("Contas & Saldo");
+    expect(SIDEBAR_NAV.find((i) => i.id === "investments").Icon.displayName ?? "").toMatch(/TrendingUp|Trending/i);
+  });
+
+  it("o item Investimentos abre /investments (id do segmento) e fica ativo nas rotas dele", () => {
+    const onNav = vi.fn();
+    const { rerender } = render(<Sidebar page="dashboard" onNav={onNav} isMobile={false} user={_user([])} />);
+    screen.getByRole("button", { name: "Investimentos" }).click();
+    expect(onNav).toHaveBeenCalledWith("investments");
+    expect(screen.getByRole("button", { name: "Investimentos" }).style.background).toBe("transparent");
+    rerender(<Sidebar page="investments" onNav={onNav} isMobile={false} user={_user([])} />);
+    expect(screen.getByRole("button", { name: "Investimentos" }).style.background).toBe("rgb(15, 15, 13)");
   });
 });

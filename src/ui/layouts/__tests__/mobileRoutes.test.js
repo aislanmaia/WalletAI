@@ -12,7 +12,7 @@ describe("mobileTopConfig (what the phone top shows per route)", () => {
     ["/planning/budgets", "Planejar"],
     ["/recurring", "Recorrências"],
     ["/rhythm", "Ritmo de gastos"],
-    ["/accounts", "Contas"],
+    ["/accounts", "Minhas Contas"],
     ["/investments", "Meus Investimentos"],
     ["/cards", "Cartões"],
     ["/reports", "Relatórios"],
@@ -82,7 +82,7 @@ describe("mobileTopConfig: Carteira de Investimentos (SPEC-telas A7)", () => {
   });
 
   it("o detalhe da conta (/accounts/$id) é tela de dentro com título grande (DC-M1); conciliar continua 'Conciliar extrato'", () => {
-    expect(mobileTopConfig("/accounts/acc1")).toEqual({ kind: "inner", title: "", back: { label: "Contas", to: "/accounts" }, largeTitle: true });
+    expect(mobileTopConfig("/accounts/acc1")).toEqual({ kind: "inner", title: "", back: { label: "Minhas Contas", to: "/accounts" }, largeTitle: true });
     expect(mobileTopConfig("/accounts/acc1/reconcile")).toMatchObject({ kind: "inner", title: "Conciliar extrato" });
     expect(mobileTopConfig("/accounts/acc1/reconcile/imp1")).toMatchObject({ kind: "inner", title: "Conciliar extrato" });
     expect(mobileTopConfig("/accounts/acc1/reconcile/imp1/undo")).toMatchObject({ kind: "inner", title: "Desfazer importação" });

@@ -10,7 +10,7 @@ const MAIN_TITLES = {
   planning: "Planejar",
   recurring: "Recorrências",
   rhythm: "Ritmo de gastos",
-  accounts: "Contas",
+  accounts: "Minhas Contas",
   cards: "Cartões",
   debts: "Dívidas",
   investments: "Meus Investimentos",
@@ -43,7 +43,7 @@ export function mobileTopConfig(pathname) {
   }
   // Detalhe da conta (DC-M1): uma rota só para a conta corrente e a instituição; a tela diz de onde veio (`useMobileTop`).
   if (seg === "accounts" && id && !third) {
-    return { kind: "inner", title: "", back: { label: "Contas", to: "/accounts" }, largeTitle: true };
+    return { kind: "inner", title: "", back: { label: "Minhas Contas", to: "/accounts" }, largeTitle: true };
   }
   if (seg === "accounts" && id) {
     return { kind: "inner", title: third === "reconcile" && parts[4] === "undo" ? "Desfazer importação" : "Conciliar extrato", back: { label: "Contas", to: "/accounts" } };
