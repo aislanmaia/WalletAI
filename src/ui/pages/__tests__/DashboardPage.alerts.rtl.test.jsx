@@ -294,10 +294,7 @@ describe("gaveta A", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
-  // REGRESSION: com a API de orçamentos fora do ar o detalhe do aviso oferecia "Tentar de novo" (histórico dos meses) e
-  // não oferecia "Ajustar orçamento" (limite desconhecido). Agora, com a seção `budgets` inteira falhada, `historyFor`
-  // devolve "sem histórico, sem falha": nem "Tentar de novo" nem a nova leitura do histórico aparecem (só "Avisos" e "Ver lançamentos").
-  it.fails("REGRESSION: orçamentos fora do ar: o detalhe oferece 'Tentar de novo' e não oferece 'Ajustar orçamento'", async () => {
+  it("orçamentos fora do ar: o detalhe oferece 'Tentar de novo' e não oferece 'Ajustar orçamento'", async () => {
     serve();
     api.state.sectionErrors = { budgets: "piece_failed" };
     await renderDash();
@@ -709,11 +706,7 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
     await waitFor(() => expect(stmt()).toContain("vence hoje"));
   });
 
-  // REGRESSION: o servidor escolhe a fatura de `invoice_due_today` entre TODAS as não pagas (pieces/assessment.py, R-22), não só
-  // a que `invoices_due.items` mostra por cartão. Se o cartão mostra a vencida (março) e a que vence hoje é a de abril, a frase
-  // aparece ("vence hoje") mas "Marcar como paga" não faz nada: `dueEntry` só procura em `invoices_due.items`, não acha a de abril.
-  // Antes a ação achava a fatura de abril entre as faturas lidas do cartão e gravava `2026/4`.
-  it.fails("REGRESSION: a frase do topo acha a fatura que vence HOJE mesmo quando o cartão mostra outra, vencida e mais antiga", async () => {
+  it("a frase do topo acha a fatura que vence HOJE mesmo quando o cartão mostra outra, vencida e mais antiga", async () => {
     // O servidor escolhe, entre TODAS as faturas não pagas, a que vence hoje (abril, R$ 20): o card mostra a vencida (março).
     const overdue = invoice("2026-04-05", { invoice_month: "2026-03", is_overdue: true, overdue: true, amount: money("700.00"), days_until_due: -10 });
     const today = invoice("2026-04-15", { amount: money("20.00") });

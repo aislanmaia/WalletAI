@@ -235,10 +235,7 @@ describe("B · orçamento apertado", () => {
     expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516");
   });
 
-  // REGRESSION: com a seção `budgets` inteira falhada (a API de orçamentos fora do ar) o detalhe mostrava "Não foi possível
-  // carregar os últimos meses." + "Tentar de novo". Agora `historyFor` devolve "sem histórico e sem falha" quando a seção
-  // inteira vem nula: a seção do histórico não aparece e a pessoa não tem como tentar de novo (só uma recarga completa).
-  it.fails("REGRESSION: com os orçamentos fora do ar a seção diz que não foi possível carregar os últimos meses", async () => {
+  it("com os orçamentos fora do ar a seção diz que não foi possível carregar os últimos meses", async () => {
     serve();
     api.state.sectionErrors = { budgets: "piece_failed" };
     await renderDash();
