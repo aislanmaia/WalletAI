@@ -71,7 +71,7 @@ describe("estados da página (B6 §5)", () => {
     http = installHttp([{ method: "GET", match: /^\/investments\/positions\//, reply: () => fail(404, { error: "POSITION_NOT_FOUND", params: {} }) }]);
     const onNavigate = vi.fn();
     render(<InvestmentDetailScreen organizationId="org-1" positionId="gone" onNavigate={onNavigate} />);
-    expect(await screen.findByText("Não encontramos este investimento.")).toBeInTheDocument();
+    expect(await screen.findByText("Este investimento não existe mais.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(onNavigate).toHaveBeenCalledWith("/investments");
   });
@@ -328,7 +328,7 @@ describe("Excluir (B6 §6)", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Excluir" }));
     await screen.findByText("CDB XP 110% do CDI saiu da carteira.");
     await flush();
-    expect(screen.queryByText("Não encontramos este investimento.")).toBeNull();
+    expect(screen.queryByText("Este investimento não existe mais.")).toBeNull();
   });
 
   it("falha ao excluir: texto de erro e a janela fica", async () => {

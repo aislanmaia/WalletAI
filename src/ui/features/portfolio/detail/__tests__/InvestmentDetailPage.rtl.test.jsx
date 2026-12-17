@@ -43,7 +43,7 @@ describe("InvestmentDetailPage (isolamento por organização)", () => {
     await flush();
     expect(onNavigate).toHaveBeenCalledTimes(1);
     expect(onNavigate).toHaveBeenCalledWith("/investments");
-    expect(screen.queryByText("Não encontramos este investimento.")).toBeNull();
+    expect(screen.queryByText("Este investimento não existe mais.")).toBeNull();
     expect(http.calls.filter((c) => c.params.organization_id === "org-2")).toHaveLength(0);
   });
 });

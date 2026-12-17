@@ -25,7 +25,7 @@ import { PositionValueSheet } from "./PositionValueSheet.jsx";
 import { backTarget, chartWindow } from "./investmentDetailModel.js";
 
 const FORBIDDEN_TEXT = "Você não tem acesso a este investimento."; // F37: sem “Tentar de novo”
-const NOT_FOUND_TEXT = "Não encontramos este investimento.";
+const NOT_FOUND_TEXT = "Este investimento não existe mais.";
 const GENERIC = "Não foi possível salvar. Tente de novo.";
 const CHART_ARIA = "Gráfico de linha do valor mês a mês";
 const RANGES = Object.freeze({ desktop: [["6m", "6 meses"], ["12m", "12 meses"], ["all", "Tudo"]], mobile: [["6m", "6 m"], ["12m", "12 m"], ["all", "Tudo"]] });
