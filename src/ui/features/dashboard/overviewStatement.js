@@ -12,7 +12,8 @@ import { daysLeftText } from "./overviewDetailFigures.js";
 const seg = (text, strong = false) => (strong ? { text, strong: true } : { text });
 const plural = (n, one, many) => (n === 1 ? one : many);
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-const amountOf = (money) => (money && Number.isFinite(Number(money.amount)) ? Number(money.amount) : null);
+// `amount: null` é "não sei", nunca zero (`Number(null)` é 0).
+const amountOf = (money) => (money && money.amount != null && Number.isFinite(Number(money.amount)) ? Number(money.amount) : null);
 
 /** Nome curto do cartão nas frases e avisos: com dois cartões de mesmo nome curto, o nome inteiro (com o final). */
 export function invoiceCardShortName({ card_description: description, brand, last4, short_name_needs_last4: needsLast4 }) {
@@ -80,6 +81,8 @@ export function statementFromSituation(situation, ctx) {
       };
     }
     case "spending_above_expected":
+      // Sem a diferença não há o que afirmar: nunca "R$ 0 a mais".
+      if (amountOf(figures.diff) === null) return null;
       return {
         id: "above-forecast",
         level: "attention",
@@ -87,6 +90,7 @@ export function statementFromSituation(situation, ctx) {
         action: { kind: "see-where-it-went", label: "Ver para onde foi →", style: "link" },
       };
     case "income_today_cleared_negative":
+      if (amountOf(figures.income_today) === null) return null;
       return {
         id: "income-today",
         level: "good",
@@ -94,6 +98,7 @@ export function statementFromSituation(situation, ctx) {
         action: { kind: "see-income", label: "Ver o que entrou →", style: "link" },
       };
     case "spending_below_expected":
+      if (amountOf(figures.diff) === null) return null;
       return {
         id: "calm-month",
         level: "good",

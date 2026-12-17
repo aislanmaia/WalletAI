@@ -123,7 +123,9 @@ export function buildRhythmSeries(period, spent) {
 export function expectedSeries(expected, count, weekly = false) {
   if (!Array.isArray(expected) || weekly || expected.length === 0) return Array.from({ length: Math.max(count, 0) }, () => null);
   return Array.from({ length: Math.max(count, 0) }, (_, i) => {
-    const n = Number(expected[i]?.value);
+    // Sem valor (`null`, vazio) é "não sei": `Number(null)` seria 0.
+    const raw = expected[i]?.value;
+    const n = raw == null || raw === "" ? Number.NaN : Number(raw);
     return Number.isFinite(n) ? Math.round(n) : null;
   });
 }
