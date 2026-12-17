@@ -210,12 +210,3 @@ export function invoiceAlerts(entries, today) {
 
 /** Opções do `onNav("cards", …)` que abrem a fatura DAQUELE cartão; sem o id público, o hub. */
 export const invoiceNavOpts = (e) => (e.publicId ? { path: invoiceDashboardPath(e.publicId, e.year, e.month) } : {});
-
-/**
- * A fatura que vence HOJE e ainda não foi paga (a frase e a ação do topo da Visão Geral), entre TODAS as lidas
- * (`rows`), mesmo que o cartão mostre outra, mais antiga. Vem da mesma leitura do card e dos avisos: pagar ou desfazer em qualquer lugar muda os três ao mesmo tempo.
- */
-export function dueTodayInvoice(entries, today) {
-  const e = (entries ?? []).find((x) => x.status !== "paid" && x.dueDate === today);
-  return e ? { cardId: e.cardId, cardName: e.shortName, amount: e.amount, currency: e.currency, status: e.status, year: e.year, month: e.month, entry: e } : null;
-}

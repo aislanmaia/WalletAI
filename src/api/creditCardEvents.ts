@@ -1,6 +1,6 @@
 // api/creditCardEvents.ts
 //
-// "Um cartão foi criado" como evento, sem NENHUM import. `dashboardCache` (carregado pelo setup do Vitest e por
+// "Um cartão foi criado" como evento, sem NENHUM import. `overviewCache` (carregado por
 // várias telas) assina aqui em vez de importar `api/creditCards`: assim, assinar não puxa a camada de API (nem o
 // axios real) para dentro de quem só quer ouvir — o que fazia o `vi.mock` de cada teste chegar tarde demais.
 
