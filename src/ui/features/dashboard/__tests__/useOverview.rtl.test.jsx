@@ -416,3 +416,119 @@ describe("useOverview — desligado", () => {
     expect(view.result.current.isLoading).toBe(false);
   });
 });
+
+describe("useOverview — corridas entre leituras (revisão)", () => {
+  const K = `${ORG_A}|${DEC.dateStart}|${DEC.dateEnd}||4|14`;
+  const props = (over = {}) => ({ organizationId: ORG_A, ...DEC, recentLimit: 4, upcomingDays: 14, ...over });
+  const secErr = (section) => ({ section, code: "piece_failed", field: null, inputs: [] });
+
+  it("tentar de novo uma seção que falha DEPOIS de uma leitura completa nova não apaga o dado válido", async () => {
+    getOverview.mockResolvedValueOnce(withError(resp(ORG_A, "full"), "totals"));
+    const view = mount({ refreshToken: 0 });
+    await waitFor(() => expect(view.result.current.data).not.toBeNull());
+    const r = deferred();
+    const l = deferred();
+    getOverview.mockReturnValueOnce(r.promise).mockReturnValueOnce(l.promise);
+    let p;
+    act(() => {
+      p = view.result.current.retrySection("totals");
+    });
+    view.rerender(props({ refreshToken: 1 }));
+    await act(async () => l.resolve(resp(ORG_A, "fresh")));
+    expect(view.result.current.data.totals.tag).toBe("fresh");
+    await act(async () => {
+      r.resolve({ organization_id: ORG_A, period: {}, totals: null, section_errors: [secErr("totals")] });
+      await p;
+    });
+    expect(view.result.current.data.totals).toEqual({ tag: "fresh" });
+    expect(view.result.current.data.section_errors).toEqual([]);
+  });
+
+  it("tentar de novo que volta com sucesso velho não sobrescreve nem vai ao cache por cima da leitura completa mais nova", async () => {
+    getOverview.mockResolvedValueOnce(withError(resp(ORG_A, "full"), "totals"));
+    const view = mount({ refreshToken: 0 });
+    await waitFor(() => expect(view.result.current.data).not.toBeNull());
+    const r = deferred();
+    const l = deferred();
+    getOverview.mockReturnValueOnce(r.promise).mockReturnValueOnce(l.promise);
+    let p;
+    act(() => {
+      p = view.result.current.retrySection("totals");
+    });
+    view.rerender(props({ refreshToken: 1 }));
+    await act(async () => l.resolve(resp(ORG_A, "fresh-after-save")));
+    await act(async () => {
+      r.resolve({ organization_id: ORG_A, period: {}, totals: { tag: "before-save" }, section_errors: [] });
+      await p;
+    });
+    expect(view.result.current.data.totals.tag).toBe("fresh-after-save");
+    expect(readOverviewCache(K).totals.tag).toBe("fresh-after-save");
+  });
+
+  it("leitura completa começada DEPOIS do tentar de novo vence, mesmo se o tentar de novo chegar por último", async () => {
+    getOverview.mockResolvedValueOnce(withError(resp(ORG_A, "full"), "totals"));
+    const view = mount();
+    await waitFor(() => expect(view.result.current.data).not.toBeNull());
+    const r = deferred();
+    getOverview.mockReturnValueOnce(r.promise);
+    let p;
+    act(() => {
+      p = view.result.current.retrySection("totals");
+    });
+    getOverview.mockResolvedValueOnce(resp(ORG_A, "novo"));
+    await act(async () => view.result.current.retry());
+    await act(async () => {
+      r.resolve({ organization_id: ORG_A, period: {}, totals: { tag: "velho" }, section_errors: [] });
+      await p;
+    });
+    expect(view.result.current.data.totals.tag).toBe("novo");
+  });
+
+  it("duas respostas da mesma chave fora de ordem: a mais velha, chegando por último, não desatualiza o cache", async () => {
+    const a = deferred();
+    const b = deferred();
+    getOverview.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    const view = mount({ refreshToken: 0 });
+    view.rerender(props({ refreshToken: 1 }));
+    await act(async () => b.resolve(resp(ORG_A, "new")));
+    await act(async () => a.resolve(resp(ORG_A, "old")));
+    expect(view.result.current.data.totals.tag).toBe("new");
+    expect(readOverviewCache(K).totals.tag).toBe("new");
+  });
+
+  it("troca de período + falha da chamada inteira: sem dado (o período anterior não fica como se fosse o atual) e com erro", async () => {
+    getOverview.mockResolvedValueOnce(resp(ORG_A, "dez"));
+    const view = mount();
+    await waitFor(() => expect(view.result.current.data).not.toBeNull());
+    getOverview.mockRejectedValueOnce(new Error("boom"));
+    view.rerender(props(NOV));
+    await waitFor(() => expect(view.result.current.error).toBeTruthy());
+    expect(view.result.current).toMatchObject({ data: null, isPlaceholder: false, isLoading: false, isRefreshing: false });
+  });
+
+  it("depois do erro, tentar de novo com sucesso volta a mostrar o dado do período", async () => {
+    getOverview.mockResolvedValueOnce(resp(ORG_A, "dez"));
+    const view = mount();
+    await waitFor(() => expect(view.result.current.data).not.toBeNull());
+    getOverview.mockRejectedValueOnce(new Error("boom"));
+    view.rerender(props(NOV));
+    await waitFor(() => expect(view.result.current.error).toBeTruthy());
+    getOverview.mockResolvedValueOnce(resp(ORG_A, "nov"));
+    await act(async () => view.result.current.retry());
+    await waitFor(() => expect(view.result.current.data?.totals.tag).toBe("nov"));
+    expect(view.result.current.error).toBeNull();
+  });
+
+  it("retryingSection não atravessa a troca de organização", async () => {
+    getOverview.mockResolvedValueOnce(withError(resp(ORG_A, "a"), "totals"));
+    const view = mount();
+    await waitFor(() => expect(view.result.current.data).not.toBeNull());
+    getOverview.mockReturnValueOnce(new Promise(() => {})).mockReturnValueOnce(new Promise(() => {}));
+    act(() => {
+      view.result.current.retrySection("totals");
+    });
+    expect(view.result.current.retryingSection).toBe("totals");
+    view.rerender(props({ organizationId: ORG_B }));
+    expect(view.result.current.retryingSection).toBeNull();
+  });
+});

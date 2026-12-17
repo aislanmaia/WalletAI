@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, describe, it, expect } from "vitest";
 import { setupServer } from "msw/node";
 import { HttpResponse, http } from "msw";
 import exemplo from "../__fixtures__/overview.example.json";
-import { getOverview, OVERVIEW_SECTIONS } from "../overview";
+import { getOverview, OVERVIEW_ENUMS, OVERVIEW_SECTIONS } from "../overview";
 
 const CENARIOS = [
   "overview_current_month",
@@ -110,5 +110,58 @@ describe("overview — o cliente aceita cada cenário sem perder campo", () => {
     expect(lido.pace).toBeNull();
     expect(lido.balance.opening).toBeNull();
     expect(lido.period.state).toBe("future");
+  });
+});
+
+/** Todo valor que o exemplo usa para um enum precisa estar na lista tipada de `overview.ts` (de onde saem os tipos). */
+describe("overview — enums do contrato (valores do exemplo × uniões do TypeScript)", () => {
+  const cenarios = Object.values(exemplo);
+  /** Coleta, em todos os cenários, os valores de `campo` nos caminhos dados (listas são percorridas). */
+  const valores = (caminho) => {
+    const out = new Set();
+    const descer = (no, partes) => {
+      if (no == null) return;
+      if (Array.isArray(no)) return no.forEach((n) => descer(n, partes));
+      if (partes.length === 0) return out.add(no);
+      if (typeof no === "object") descer(no[partes[0]], partes.slice(1));
+    };
+    for (const c of cenarios) descer(c, caminho.split("."));
+    return [...out];
+  };
+  const CAMINHOS = {
+    periodState: ["period.state"],
+    situationLevel: ["assessment.situation.level"],
+    situationCode: ["assessment.situation.code"],
+    verdict: ["assessment.verdict"],
+    status: ["assessment.status"],
+    paceLevel: ["pace.level", "alerts.rhythm_row.level"],
+    balanceBasis: ["balance.basis"],
+    reserveState: ["balance.reserve_state"],
+    invoicesState: ["invoices_due.state"],
+    invoiceStatus: ["invoices_due.items.status", "alerts.items.invoice.status", "assessment.situation.figures.invoice_status"],
+    categoryKind: ["spending_by_category.rows.kind"],
+    sectionErrorCode: ["section_errors.code"],
+    alertLevel: ["alerts.items.level"],
+    alertType: ["alerts.items.type"],
+  };
+
+  for (const [enumName, caminhos] of Object.entries(CAMINHOS)) {
+    it(`${enumName}: todo valor do exemplo está na união`, () => {
+      const presentes = caminhos.flatMap(valores);
+      expect(presentes.length).toBeGreaterThan(0);
+      for (const v of presentes) expect(OVERVIEW_ENUMS[enumName]).toContain(v);
+    });
+  }
+
+  it("não sobra enum tipado sem conferência (cada lista de OVERVIEW_ENUMS tem caminho acima)", () => {
+    expect(Object.keys(OVERVIEW_ENUMS).sort()).toEqual(Object.keys(CAMINHOS).sort());
+  });
+
+  it("os valores que o servidor realmente manda hoje (erro antigo: 'category', 'period_end', 'on_track' no nível da situação)", () => {
+    expect(valores("spending_by_category.rows.kind")).not.toContain("category");
+    expect(OVERVIEW_ENUMS.categoryKind).toEqual(["tag", "legacy_name", "uncategorized"]);
+    expect(OVERVIEW_ENUMS.balanceBasis).toContain("end_of_period");
+    expect(OVERVIEW_ENUMS.balanceBasis).not.toContain("period_end");
+    expect(OVERVIEW_ENUMS.situationLevel).toEqual(["good", "attention", "urgent"]);
   });
 });

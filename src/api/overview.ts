@@ -41,11 +41,53 @@ export const OVERVIEW_SECTIONS = [
 ] as const;
 export type OverviewSectionName = (typeof OVERVIEW_SECTIONS)[number];
 
+/**
+ * Enums FECHADOS do contrato (guia § GET /v1/overview). Cada tipo abaixo é derivado destas listas, e o teste de contrato
+ * confere que todo valor presente no exemplo do backend está aqui: um valor novo no servidor quebra o teste antes de
+ * virar caso sem tratamento na tela.
+ */
+export const OVERVIEW_ENUMS = {
+  periodState: ['current', 'closed', 'future'],
+  situationLevel: ['good', 'attention', 'urgent'],
+  verdict: ['good', 'attention', 'urgent', 'neutral'],
+  status: ['negative_balance', 'needs_attention', 'good', 'unknown'],
+  paceLevel: ['on_track', 'attention', 'urgent'],
+  balanceBasis: ['today', 'end_of_period'],
+  reserveState: ['within_available', 'using_goal_money', 'goal_money_exhausted'],
+  invoicesState: ['no_card', 'none_due', 'has_due', 'partial'],
+  invoiceStatus: ['open', 'closed'],
+  categoryKind: ['tag', 'legacy_name', 'uncategorized'],
+  sectionErrorCode: ['piece_failed', 'input_unavailable', 'all_cards_failed', 'field_unavailable'],
+  alertLevel: ['urgent', 'attention', 'on_track'],
+  alertType: [
+    'invoice_due',
+    'spending_above_income',
+    'budget_exceeded',
+    'budget_near_limit',
+    'category_above_average',
+    'no_income',
+    'result_on_track',
+    'categories_on_track',
+  ],
+  situationCode: [
+    'no_activity',
+    'negative_balance_no_income',
+    'invoice_due_today',
+    'budget_near_limit',
+    'spending_above_expected',
+    'income_today_cleared_negative',
+    'spending_below_expected',
+    'closed_vs_expected',
+    'closed_result',
+  ],
+} as const;
+type EnumValue<K extends keyof typeof OVERVIEW_ENUMS> = (typeof OVERVIEW_ENUMS)[K][number];
+
 export interface OverviewPeriod {
   start: string;
   end: string;
   today: string;
-  state: Open<'current' | 'closed' | 'future'>;
+  state: Open<EnumValue<'periodState'>>;
   contains_today: boolean;
   up_to: string;
   is_whole_month: boolean;
@@ -67,28 +109,19 @@ export interface OverviewConsolidation {
 }
 
 export interface OverviewSituation {
-  code: Open<
-    | 'no_activity'
-    | 'negative_balance_no_income'
-    | 'invoice_due_today'
-    | 'budget_near_limit'
-    | 'spending_above_expected'
-    | 'income_today_cleared_negative'
-    | 'spending_below_expected'
-    | 'closed_vs_expected'
-    | 'closed_result'
-  >;
-  level: Open<'urgent' | 'attention' | 'on_track' | 'neutral'>;
-  /** Números do código (o conjunto de chaves muda por código). */
-  figures: Record<string, unknown> | null;
+  code: Open<EnumValue<'situationCode'>>;
+  level: Open<EnumValue<'situationLevel'>>;
+  /** Números do código (o conjunto de chaves muda por código); `{}` quando o código não tem números. */
+  figures: Record<string, unknown>;
 }
 
 export interface OverviewAssessment {
   statement_month: string;
   income_today: OverviewMoney | null;
-  situation: OverviewSituation;
-  verdict: Open<'good' | 'attention' | 'urgent' | 'neutral'>;
-  status: Open<'good' | 'needs_attention' | 'negative_balance' | 'unknown'>;
+  /** `null` quando nenhuma situação vale. */
+  situation: OverviewSituation | null;
+  verdict: Open<EnumValue<'verdict'>>;
+  status: Open<EnumValue<'status'>>;
 }
 
 export interface OverviewTotalsByCurrency {
@@ -138,28 +171,31 @@ export interface OverviewPace {
   spent_to_date: OverviewMoney;
   diff: OverviewMoney;
   points: number;
-  level: Open<'on_track' | 'attention' | 'urgent'>;
+  level: Open<EnumValue<'paceLevel'>>;
   elapsed_days: number;
   period_days: number;
   days_in_month: number;
   full_month: boolean;
-  forecast: OverviewPaceForecast;
-  growth: Array<{ tag_id: string; name: string; color: string | null; increase: OverviewMoney }>;
+  /** `null` com zero dias decorridos. */
+  forecast: OverviewPaceForecast | null;
+  /** `null` quando os avisos falharam. */
+  growth: Array<{ tag_id: string; name: string; color: string | null; increase: OverviewMoney }> | null;
 }
 
 export interface OverviewBalanceAccount {
   account_id: string;
   name: string;
   institution: string | null;
-  balance: OverviewMoney;
+  balance: OverviewMoney | null;
 }
 
 export interface OverviewBalance {
-  basis: Open<'today' | 'period_end'>;
+  basis: Open<EnumValue<'balanceBasis'>>;
   at_date: string;
   known: boolean;
   negative: boolean;
-  by_currency: OverviewMoney[];
+  /** `null` = saldo desconhecido (`known = false`). */
+  by_currency: OverviewMoney[] | null;
   converted_total: OverviewMoney | null;
   consolidation: OverviewConsolidation | null;
   account_count: number;
@@ -171,24 +207,17 @@ export interface OverviewBalance {
   total_available: OverviewMoney | null;
   reserved: OverviewMoney | null;
   available: OverviewMoney | null;
-  reserve_state: string | null;
-  using_goal_money: unknown;
-  overdraft: unknown;
+  reserve_state: Open<EnumValue<'reserveState'>> | null;
+  using_goal_money: OverviewMoney | null;
+  overdraft: OverviewMoney | null;
   reserve_consolidation: OverviewConsolidation | null;
   reserved_goals: Array<{ goal_id: string; name: string; amount: OverviewMoney }> | null;
 }
 
 export interface OverviewAlertItem {
   id: string;
-  level: Open<'urgent' | 'attention' | 'on_track'>;
-  type: Open<
-    | 'invoice_due'
-    | 'budget_near_limit'
-    | 'budget_exceeded'
-    | 'category_above_average'
-    | 'result_on_track'
-    | 'no_income'
-  >;
+  level: Open<EnumValue<'alertLevel'>>;
+  type: Open<EnumValue<'alertType'>>;
   category: OverviewCategoryRef | null;
   budget: {
     limit: OverviewMoney;
@@ -198,7 +227,8 @@ export interface OverviewAlertItem {
     usage_percent: number;
     days_remaining: number;
     per_day: OverviewMoney | null;
-    average: OverviewMoney;
+    /** `null` sem média (categoria sem histórico, ou orçamento de tag que não é categoria). */
+    average: OverviewMoney | null;
     transaction_count: number;
     result_without_overage: OverviewMoney | null;
   } | null;
@@ -223,13 +253,13 @@ export interface OverviewAlertItem {
   largest_transactions: Array<{ id: number; description: string; date: string; amount: OverviewMoney }>;
   invoice: {
     card_id: number;
-    public_id: string;
-    card_description: string;
+    public_id: string | null;
+    card_description: string | null;
     brand: string;
     last4: string;
     short_name_needs_last4: boolean;
     invoice_month: string;
-    status: string;
+    status: Open<EnumValue<'invoiceStatus'>>;
     due_date: string;
     days_until_due: number;
     amount: OverviewMoney;
@@ -253,42 +283,43 @@ export interface OverviewAlerts {
   month_result: { income: OverviewMoney; expenses: OverviewMoney; result: OverviewMoney } | null;
   month_result_by_currency: Array<{ income: OverviewMoney; expenses: OverviewMoney; result: OverviewMoney }>;
   on_track_summary: { count: number; includes_result: boolean; categories_count: number | null } | null;
-  rhythm_row: { level: Open<'on_track' | 'attention' | 'urgent'> } | null;
+  rhythm_row: { level: Open<EnumValue<'paceLevel'>> } | null;
   consolidation: OverviewConsolidation | null;
 }
 
 export interface OverviewInvoiceItem {
   card_id: number;
-  public_id: string;
-  card_description: string;
+  public_id: string | null;
+  card_description: string | null;
   brand: string;
   last4: string;
   short_name_needs_last4: boolean;
-  color: string;
-  currency: string;
+  /** `null` = o aparelho escolhe a cor. */
+  color: string | null;
+  currency: string | null;
   has_limit: boolean;
   limit_usage_percent: number | null;
   available_limit: OverviewMoney | null;
   invoice_month: string;
-  status: string;
+  status: Open<EnumValue<'invoiceStatus'>>;
   is_overdue: boolean;
   overdue: boolean;
   due_date: string;
-  closing_date: string;
+  closing_date: string | null;
   paid_date: string | null;
   amount: OverviewMoney;
   days_until_due: number;
-  days_until_closing: number;
+  days_until_closing: number | null;
   due_soon: boolean;
   can_mark_paid: boolean;
 }
 
 export interface OverviewInvoicesDue {
-  state: Open<'no_card' | 'none_due' | 'has_due' | 'partial'>;
+  state: Open<EnumValue<'invoicesState'>>;
   card_count: number;
   failed_card_count: number;
   items: OverviewInvoiceItem[];
-  total_due_by_currency: OverviewMoney[];
+  total_due_by_currency: OverviewMoney[] | null;
   failed_cards: Array<{ card_id: number; card_description: string; brand: string; last4: string; color: string }>;
 }
 
@@ -300,7 +331,7 @@ export interface OverviewUpcomingRecurring {
 }
 
 export interface OverviewCategoryRow {
-  kind: Open<'category' | 'uncategorized'>;
+  kind: Open<EnumValue<'categoryKind'>>;
   tag_id: string | null;
   name: string | null;
   color: string | null;
@@ -329,7 +360,8 @@ export interface OverviewSpendingCurve {
   up_to: string;
   last_point_date: string | null;
   spent: Array<{ date: string; cumulative: string }> | null;
-  expected: Array<{ date: string; value: string }>;
+  /** `null` sem renda ou com período que cruza meses. */
+  expected: Array<{ date: string; value: string }> | null;
 }
 
 /** Linha de `GET /v1/transactions` já normalizada: `value` número, moeda em `value_currency`. */
@@ -354,14 +386,15 @@ export interface OverviewBudgets {
     month_limit: { month: string; amount: OverviewMoney } | null;
     spent: OverviewMoney;
     usage_percent: number;
-    history: Array<{ month: string; spent: OverviewMoney }>;
+    /** `null` quando a leitura do histórico falhou. */
+    history: Array<{ month: string; spent: OverviewMoney }> | null;
   }>;
-  budgeted_tag_ids: string[];
+  budgeted_tag_ids: string[] | null;
 }
 
 export interface OverviewSectionError {
   section: OverviewSectionName | (string & {});
-  code: Open<'piece_failed' | 'input_unavailable' | 'all_cards_failed' | 'field_unavailable'>;
+  code: Open<EnumValue<'sectionErrorCode'>>;
   /** Só com `field_unavailable` (ex.: `balance.opening`). */
   field: string | null;
   inputs: string[];

@@ -9,6 +9,9 @@ import { onCreditCardCreated } from "../../../api/creditCardEvents";
  *  - Só respostas COMPLETAS (sem `section_errors`) entram. Uma degradada é mostrada, mas não vira "o atual".
  *  - `clearOverviewCache()` (logout, troca de conta em exibição) zera tudo e muda a `generation`: uma resposta
  *    que estava no ar quando o cache foi limpo não o repovoa (`writeOverviewCache` recusa a geração velha).
+ *  - O guardado é a última resposta COMPLETA: se depois dela chega uma degradada (com `section_errors`) para a mesma
+ *    chave, a completa anterior continua guardada. É de propósito (uma revisita mostra o último bom e revalida), e a
+ *    degradada aparece só enquanto a tela está montada.
  *  - Cartão criado derruba as entradas da organização (o card de faturas muda de "sem cartão").
  */
 const MAX_ENTRIES = 24;

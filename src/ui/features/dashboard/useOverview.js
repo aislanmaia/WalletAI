@@ -38,10 +38,16 @@ export function useOverview(params) {
     fetching: active,
   }));
 
+  // `{ name, key }`: a seção em nova tentativa e o pedido (organização incluída) a que ela pertence.
   const [retrying, setRetrying] = useState(null);
 
   // Sempre o último pedido: respostas de pedidos antigos (outro período, outra org) não pousam.
   const seq = useRef(0);
+  // Só o pedido mais novo DE CADA chave grava no cache (uma resposta velha que chega por último não o desatualiza).
+  const latestByKey = useRef(new Map());
+  // Versão da base sobre a qual um `retrySection` junta: toda leitura completa nova (ou desligar) a invalida.
+  const baseVersion = useRef(0);
+  const retryId = useRef(0);
   const live = useRef({ params, key, active });
   live.current = { params, key, active };
   const stateRef = useRef(state);
@@ -53,7 +59,12 @@ export function useOverview(params) {
   let data = null;
   if (active) {
     if (state.org === organizationId && state.dataKey === key) data = state.data ?? cached;
-    else data = cached ?? (state.org === organizationId ? state.data : null);
+    else {
+      // Erro da chamada inteira neste pedido e nada dele para mostrar: sem dado (a tela mostra o erro). O período
+      // anterior só serve de apoio ENQUANTO o novo carrega; depois de falhar, não pode ficar como se fosse atual.
+      const failedWithoutData = sameKey && state.error != null;
+      data = cached ?? (state.org === organizationId && !failedWithoutData ? state.data : null);
+    }
   }
   const error = active && sameKey ? state.error : null;
   const fetching = active && (sameKey ? state.fetching : true);
@@ -65,6 +76,8 @@ export function useOverview(params) {
     const myKey = cur.key;
     const myGeneration = overviewCacheGeneration();
     const mySeq = ++seq.current;
+    latestByKey.current.set(myKey, mySeq);
+    baseVersion.current += 1;
     setState((prev) => {
       const sameOrg = prev.org === org;
       const hit = readOverviewCache(myKey);
@@ -80,7 +93,7 @@ export function useOverview(params) {
     });
     try {
       const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: secs, recentLimit: rl, upcomingDays: ud });
-      writeOverviewCache(myKey, res, myGeneration);
+      if (latestByKey.current.get(myKey) === mySeq) writeOverviewCache(myKey, res, myGeneration);
       if (mySeq !== seq.current) return;
       setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataKey: myKey, error: null, fetching: false } : prev));
     } catch (e) {
@@ -96,9 +109,13 @@ export function useOverview(params) {
     const { organizationId: org, dateStart: ds, dateEnd: de, recentLimit: rl, upcomingDays: ud } = cur.params;
     const myKey = cur.key;
     const myGeneration = overviewCacheGeneration();
-    setRetrying(name);
+    const myVersion = baseVersion.current;
+    const myRetry = ++retryId.current;
+    setRetrying({ name, key: myKey });
     try {
       const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: [name], recentLimit: rl, upcomingDays: ud });
+      // Uma leitura completa começou depois deste pedido (token, período, evento, tentar de novo): ela vale mais.
+      if (baseVersion.current !== myVersion) return;
       setState((prev) => {
         // O pedido mudou (período/organização) enquanto a seção voltava: o resultado não é mais desta tela.
         if (prev.org !== org || prev.dataKey !== myKey || !prev.data) return prev;
@@ -110,7 +127,7 @@ export function useOverview(params) {
     } catch {
       /* a seção continua com o erro que já tinha */
     } finally {
-      setRetrying((cur2) => (cur2 === name ? null : cur2));
+      if (retryId.current === myRetry) setRetrying(null);
     }
   }, []);
 
@@ -118,6 +135,7 @@ export function useOverview(params) {
   useEffect(() => {
     if (!active) {
       seq.current += 1;
+      baseVersion.current += 1;
       return;
     }
     load();
@@ -151,7 +169,7 @@ export function useOverview(params) {
     retry,
     retrySection,
     /** Nome da seção em nova tentativa (ou `null`). */
-    retryingSection: retrying,
+    retryingSection: retrying && retrying.key === key ? retrying.name : null,
   };
 }
 
