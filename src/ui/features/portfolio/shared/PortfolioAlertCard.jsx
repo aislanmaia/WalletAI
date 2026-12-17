@@ -42,7 +42,7 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
         {badge.label}
       </span>
       <span style={{ ...TYPE.rowText, color: T.inkMid }}>
-        {sentence.map((part, i) => (part.strong ? <strong key={i}>{part.text}</strong> : <span key={i}>{part.text}</span>))}
+        {sentence.map((part, i) => (part.strong ? <strong key={i} style={{ color: T.ink }}>{part.text}</strong> : <span key={i}>{part.text}</span>))}
       </span>
     </button>
   );
