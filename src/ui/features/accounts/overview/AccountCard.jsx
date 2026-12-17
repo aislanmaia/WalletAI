@@ -14,7 +14,7 @@ const NO_DATA = "sem dados para calcular";
 const NO_DATA_TIP = "Falta a conferência do mês ou a resposta de colocou ou tirou dinheiro";
 
 /** L36: a ⓘ do “estimado” sempre diz de onde vem o número. */
-function estimatedTip(institution) {
+export function estimatedTip(institution) {
   const pending = institution?.pending_new_money;
   return pending && signOf(pending.amount) != null
     ? `último valor conferido + ${fmtMoney(pending.amount)} que entrou depois; fica estimado até você conferir`

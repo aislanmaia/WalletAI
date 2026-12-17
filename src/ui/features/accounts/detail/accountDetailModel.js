@@ -98,13 +98,13 @@ const dayOf = (iso) => String(iso ?? "").slice(0, 10);
  * (já com o sinal em `val`); `transfers` = `GET /v1/transfers` da conta (a lista vem inteira: recorta-se o mês aqui). A transferência
  * é um lançamento à parte: não é Receita nem Despesa ("transferência entre suas contas").
  */
-export function monthEntries({ transactions = [], transfers = [], accountId, accountNames = {}, month }) {
+export function monthEntries({ transactions = [], transfers = [], accountId, accountNames = {}, month, currency = null }) {
   const rows = [];
   for (const t of transactions) {
     const on = dayOf(t.dateIsoForEdit ?? t.date);
     if (!on.startsWith(month)) continue;
     const income = t.type === "income" || t.type === "refund" || Number(t.val) > 0;
-    rows.push({ kind: "transaction", id: t.id, on, name: t.desc, meta: t.cat, value: t.currency ? { amount: two(t.val), currency: t.currency } : null, tone: t.type === "income" ? "income" : "default", income });
+    rows.push({ kind: "transaction", id: t.id, on, name: t.desc, meta: t.cat, value: t.currency ?? currency ? { amount: two(t.val), currency: t.currency ?? currency } : null, tone: t.type === "income" ? "income" : "default", income });
   }
   for (const tr of transfers) {
     const on = dayOf(tr.day ?? tr.date);
