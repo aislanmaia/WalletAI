@@ -35,39 +35,53 @@ function currencyOfValue(value, currency) {
   return own || currency || null;
 }
 
+/** Casas decimais da moeda do valor (registro); sem moeda conhecida (percentual, texto solto), 2. */
+function placesOf(value) {
+  const code = value && typeof value === "object" ? value.currency : null;
+  return code ? currencyInfo(code).decimalPlaces : 2;
+}
+
+/**
+ * O valor JÁ arredondado nas casas da moeda, em texto: o sinal só existe se sobrar algum centavo (zero arredondado é
+ * zero, “-0.004” → “0.00”). Tudo que decide sinal, seta ou “−” parte daqui, nunca do texto cru.
+ */
+function roundedAmount(value) {
+  const amount = amountOf(value);
+  return amount == null ? null : roundDecimalHalfUp(amount, placesOf(value));
+}
+
 const isZeroText = (amount) => /^-?0+(\.0+)?$/.test(amount);
 
-/** Sinal de um decimal em texto: -1, 0, 1. `null` quando não há número. */
+/** Sinal do valor arredondado nas casas da moeda: -1, 0, 1. `null` quando não há número. */
 export function signOf(value) {
-  const amount = amountOf(value);
-  if (amount == null) return null;
-  if (isZeroText(amount)) return 0;
-  return amount.startsWith("-") ? -1 : 1;
+  const rounded = roundedAmount(value);
+  if (rounded == null) return null;
+  if (isZeroText(rounded)) return 0;
+  return rounded.startsWith("-") ? -1 : 1;
 }
 
 // ---------------------------------------------------------------- dinheiro (R-G1, R-G2)
 
 /** R-G1/R-G2: “R$ 1.873,47”, “US$ 1.741,20” na moeda do valor; ausência “—”; `"0.00"` → “R$ 0,00”. */
 export function fmtMoney(value, currency = null) {
-  const amount = amountOf(value);
   const code = currencyOfValue(value, currency);
-  if (amount == null || !code) return ABSENT;
-  const abs = amount.startsWith("-") ? amount.slice(1) : amount;
-  const text = formatMoneyPlainSpace(abs, code);
+  const rounded = roundedAmount(value);
+  if (rounded == null || !code) return ABSENT;
+  const negative = rounded.startsWith("-");
+  const text = formatMoneyPlainSpace(negative ? rounded.slice(1) : rounded, code);
   if (text == null) return ABSENT;
-  return signOf(amount) < 0 ? `${MINUS}${text}` : text;
+  return negative ? `${MINUS}${text}` : text;
 }
 
 /** R-G8: sinal na frente do símbolo, “+R$ 838,78” e “−R$ 28,40” (U+2212); zero sem sinal; ausência “—”. */
 export function fmtSignedMoney(value, currency = null) {
-  const amount = amountOf(value);
   const code = currencyOfValue(value, currency);
-  if (amount == null || !code) return ABSENT;
-  const abs = amount.startsWith("-") ? amount.slice(1) : amount;
-  const text = formatMoneyPlainSpace(abs, code);
+  const rounded = roundedAmount(value);
+  if (rounded == null || !code) return ABSENT;
+  const negative = rounded.startsWith("-");
+  const text = formatMoneyPlainSpace(negative ? rounded.slice(1) : rounded, code);
   if (text == null) return ABSENT;
-  const sign = signOf(amount);
-  return sign === 0 ? text : `${sign < 0 ? MINUS : "+"}${text}`;
+  return isZeroText(rounded) ? text : `${negative ? MINUS : "+"}${text}`;
 }
 
 /** R-G1: dinheiro de `params`/frases; `null` quando falta (a frase sai sem o trecho, nunca com “R$ 0,00”). */
@@ -138,12 +152,14 @@ export function totalsView(totals) {
   };
 }
 
+const RATE_FORMAT = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 6 });
+
 /** R-G2: “US$ 1 = R$ 5,4210 em 15/12”: a cotação que sustenta o consolidado; `null` sem cotação. */
 export function fmtQuote(rate, today = null) {
   if (!rate || amountOf(rate.rate) == null) return null;
   const base = currencyInfo(rate.base).symbol;
   const quote = currencyInfo(rate.quote).symbol;
-  const number = rate.rate.replace(".", ",");
+  const number = RATE_FORMAT.format(Number(amountOf(rate.rate)));
   const on = rate.quoted_on ? ` em ${fmtDate(rate.quoted_on, today)}` : "";
   return `${base} 1 = ${quote} ${number}${on}`;
 }

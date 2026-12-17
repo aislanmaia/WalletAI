@@ -6,18 +6,22 @@
 import { ABSENT, NO_DATA_TEXT, fmtPercent, fmtSignedMoney, gainTone, monthName, signOf, fmtMoney } from "./portfolioFormat.js";
 
 /**
- * Uma leitura de rendimento do servidor (`{gain, percent, reason}`) pronta para a tela.
- * - `known`: há `gain` (R-G4/R-G5/R-G7); `percent` pode faltar sozinho e então sai “—”.
- * - `missing`: `gain` e `percent` null → `missingText` conforme `missing`: “text” (frase) ou “dash” (número solto).
+ * Uma leitura de rendimento do servidor (`{gain, percent, reason}`) pronta para a tela. A leitura pode ser `null`
+ * (`last_month` vem `null` em E1, E2 e E3): vira “sem dados”.
+ * - `known`: há `gain` (R-G4/R-G5/R-G7). Sem `gain` não há rendimento conhecido, mesmo com `percent`.
+ * - `hasPercent`: há `percent`; pode faltar sozinho e então `percentText` sai “—”.
+ * - sem `gain`: `missingText` conforme `missing`: “text” (frase) ou “dash” (número solto).
  * - `reasonCode`: o código do servidor, para o ⓘ da tela; nunca inventado.
  */
-export function gainView({ gain = null, percent = null, reason = null } = {}, { missing = "text" } = {}) {
+export function gainView(read, { missing = "text" } = {}) {
+  const { gain = null, percent = null, reason = null } = read ?? {};
   const tone = gainTone(gain, percent);
   const hasGain = signOf(gain) != null;
   const hasPercent = signOf(percent) != null;
-  const known = hasGain || hasPercent;
+  const known = hasGain;
   return {
     known,
+    hasPercent,
     kind: tone.kind,
     tone: tone.tone,
     arrow: tone.arrow,

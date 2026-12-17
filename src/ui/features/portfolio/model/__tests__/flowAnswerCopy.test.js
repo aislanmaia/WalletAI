@@ -21,6 +21,14 @@ describe("R-G9: a pergunta do mês, por voz e largura (textos exatos)", () => {
   it("o FE não corta nem altera o nome", () => {
     expect(flowQuestion({ audience: "consultant", clientName: "Ana Maria", since: "2026-11-30", today })).toContain("Ana Maria colocou");
   });
+  it("sem data (since null/ausente/inválida): a pergunta sai sem o “desde”, nunca com “—” no meio", () => {
+    expect(flowQuestion({ audience: "self", since: null, today })).toBe("Você colocou ou tirou dinheiro daqui?");
+    expect(flowQuestion({ audience: "self", since: null, today, isMobile: true })).toBe("Colocou ou tirou dinheiro?");
+    expect(flowQuestion({ audience: "consultant", clientName: "Camila", today })).toBe("Camila colocou ou tirou dinheiro daqui?");
+    expect(flowQuestion({ audience: "consultant", clientName: "Camila", since: "xx", today, isMobile: true })).toBe("Camila colocou ou tirou?");
+    expect(flowQuestion({ audience: "consultant", clientName: null, since: null, today })).toBe("Seu cliente colocou ou tirou dinheiro daqui?");
+    for (const text of [flowQuestion({ since: null }), flowQuestion({})]) expect(text).not.toContain("—");
+  });
   it("o nome do cliente é ignorado para a própria pessoa", () => {
     expect(flowQuestion({ audience: "self", clientName: "Camila", since: "2026-11-30", today })).not.toContain("Camila");
   });

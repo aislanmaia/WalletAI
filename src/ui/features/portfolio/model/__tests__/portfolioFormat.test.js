@@ -26,6 +26,23 @@ describe("R-G1: ausência nunca vira zero", () => {
   });
 });
 
+describe("zero arredondado nas casas da moeda é zero, sem sinal (“−R$ 0,00” nunca)", () => {
+  it("fmtMoney e fmtSignedMoney", () => {
+    expect(fmtMoney(brl("-0.004"))).toBe("R$ 0,00");
+    expect(fmtMoney(brl("-0.005"))).toBe("−R$ 0,01");
+    expect(fmtSignedMoney(brl("-0.004"))).toBe("R$ 0,00");
+    expect(fmtSignedMoney(brl("0.004"))).toBe("R$ 0,00");
+    expect(fmtSignedMoney(brl("-0.005"))).toBe("−R$ 0,01");
+    expect(fmtSignedMoney(brl("0.005"))).toBe("+R$ 0,01");
+  });
+  it("gainTone vê o valor arredondado: -0.004 é zero, -0.005 é perda", () => {
+    expect(gainTone(brl("-0.004")).kind).toBe("flat");
+    expect(gainTone(brl("0.004")).kind).toBe("flat");
+    expect(gainTone(brl("-0.005")).kind).toBe("down");
+    expect(gainTone(null, "-0.004").kind).toBe("flat");
+  });
+});
+
 describe("R-G2: moeda por conta, total só com cotação", () => {
   it("cada valor sai na moeda dele, mesmo quando a moeda informada é outra", () => {
     expect(fmtMoney(usd("1741.20"), "BRL")).toBe("US$ 1.741,20");
@@ -42,6 +59,14 @@ describe("R-G2: moeda por conta, total só com cotação", () => {
     expect(fmtMoney(view.consolidated)).toBe("R$ 112.540,00");
     expect(fmtCurrencyLines(view.lines)).toBe("R$ 103.100,95 + US$ 1.741,20");
     expect(fmtQuote(view.quotes[0], "2026-12-15")).toBe("US$ 1 = R$ 5,4210 em 15/12");
+  });
+  it("a cotação é formatada como número pt-BR, de texto ou de número, sem mexer no texto cru", () => {
+    const q = (rate) => fmtQuote({ base: "USD", quote: "BRL", rate, quoted_on: "2026-12-15" }, "2026-12-15");
+    expect(q("5.4210")).toBe("US$ 1 = R$ 5,4210 em 15/12");
+    expect(q(5.421)).toBe("US$ 1 = R$ 5,4210 em 15/12");
+    expect(q("1234.5678")).toBe("US$ 1 = R$ 1.234,5678 em 15/12");
+    expect(q("abc")).toBeNull();
+    expect(q(null)).toBeNull();
   });
   it("sem cotação: nenhum consolidado (“—”), nada somado, linha por moeda, motivo repassado", () => {
     const totals = {
