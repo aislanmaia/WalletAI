@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 import { clearRequestMemory } from "../../features/cards/model/hooks/requestKey.js";
 import { clearPortfolioNotice } from "../../features/portfolio/shared/portfolioNotice.jsx";
-import { bucketPosition, installCreateHttp, institution, money, ok } from "../../features/portfolio/create/__tests__/harness.js";
+import { bucketPosition, installCreateHttp, institution, money, ok, positionDetail } from "../../features/portfolio/create/__tests__/harness.js";
 import { IdleDeclarationPage } from "../IdleDeclarationPage.jsx";
 import { InvestmentCreatePage, navigateTo } from "../InvestmentCreatePage.jsx";
 
@@ -34,6 +34,14 @@ describe("InvestmentCreatePage", () => {
     http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution()) }] });
     render(<InvestmentCreatePage organizationId="org-1" mode="complete" today="2026-12-15" accountId="acc-xp" navigate={vi.fn()} />);
     await waitFor(() => expect(http.calls.some((c) => /institutions\/acc-xp$/.test(c.path))).toBe(true));
+  });
+
+  it("Q-B6-2 · mode=complete com `editId` abre o modo edição do investimento (E3), não o cadastro", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/investments\/positions\/pos-cdb$/, reply: () => ok(positionDetail()) }] });
+    render(<InvestmentCreatePage organizationId="org-1" mode="complete" editId="pos-cdb" today="2026-12-15" navigate={vi.fn()} />);
+    expect(await screen.findByDisplayValue("CDB XP 110% do CDI")).toBeInTheDocument();
+    expect(screen.getByRole("dialog").textContent).toContain("Editar investimento");
+    expect(http.calls.some((c) => /institution-suggestions/.test(c.path))).toBe(false);
   });
 
   it("mode desconhecido não renderiza fluxo", () => {

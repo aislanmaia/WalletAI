@@ -31,3 +31,20 @@ export function installCreateHttp({ suggestions = SUGGESTIONS, over = [] } = {})
     { method: "GET", match: /^\/organizations\/[^/]+$/, reply: () => ok({ base_currency: "BRL" }) },
   ]);
 }
+
+/** E3: um CDB com as condições (o que o modo edição pré-preenche). */
+export const positionDetail = (over = {}) => ({
+  position_id: "pos-cdb", account_id: "acc-xp", institution_name: "XP Investimentos", institution_short_name: "XP", name: "CDB XP 110% do CDI", asset_class: "fixed_income",
+  product_type: "cdb", origin: "manual", currency: "BRL", value: money("34180.42"), value_status: "exact", value_source: "manual", valued_on: TODAY, days_ago: 0,
+  maturity_on: "2027-01-09", days_to_maturity: 25, average_price: null, quantity: null, is_bucket: false, bucket_detail: null, author_label: null, suggested_by_name: null, alerts: [],
+  today: TODAY, timezone: "America/Fortaleza",
+  conditions: { product_type: "cdb", yield_kind: "cdi_percent", yield_value: "110.00", applied_amount: money("30000.00"), applied_on: "2025-01-09", maturity_on: "2027-01-09", liquidity: "at_maturity", ticker: null, market: null, quantity: null, average_price: null, cost: null, unit_price: null, dividends_received: null },
+  since_applied: { method: "simple_return", gain: money("4180.42"), percent: "13.93", includes_dividends: null, reason: null }, last_month: null, maturity: null, chart: [], valuations: [], suggestion: null, ...over,
+});
+
+/** E3 de uma ação (ITUB4, 100 × R$ 30,00, dividendos R$ 200,00). */
+export const equityDetail = (over = {}) => positionDetail({
+  position_id: "pos-itub", name: "ITUB4", asset_class: "equity", product_type: "stock", maturity_on: null, days_to_maturity: null, quantity: "100", average_price: money("30.00"),
+  conditions: { product_type: "stock", yield_kind: null, yield_value: null, applied_amount: null, applied_on: null, maturity_on: null, liquidity: null, ticker: "ITUB4", market: "B3", quantity: "100", average_price: money("30.00"), cost: money("3000.00"), unit_price: money("35.00"), dividends_received: money("200.00") },
+  ...over,
+});

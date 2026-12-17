@@ -76,7 +76,7 @@ function NameField({ form, patch, errors, isMobile, suggestedName, placeholder =
  * (código, quantidade, preço médio, preço de hoje, dividendos), fundo/previdência/outro (nome, aplicou e quando opcionais,
  * valor de hoje) e cripto (moeda, quantidade, valor ou preço de hoje).
  */
-export function TermsStep({ form, patch, errors, isMobile, currency, today, suggestedName = null, hideName = false, hideValue = false }) {
+export function TermsStep({ form, patch, errors, isMobile, currency, today, suggestedName = null, hideName = false, hideValue = false, editing = false }) {
   const kind = formKindOf(form.productType);
   if (kind === "fixed") {
     const fixedTypes = typeGroups()[0].types;
@@ -111,11 +111,12 @@ export function TermsStep({ form, patch, errors, isMobile, currency, today, sugg
     if (isMobile) {
       return (
         <div style={col}>
-          {applied}
+          {editing ? type : null}
+          {editing ? null : applied}
           <YieldField form={form} patch={patch} errors={errors} isMobile />
           {maturity}
           {liquidity}
-          {hideName ? null : <NameField form={form} patch={patch} errors={errors} isMobile suggestedName={suggestedName} help={NAME_HELP_MOBILE} />}
+          {hideName ? null : <NameField form={form} patch={patch} errors={errors} isMobile suggestedName={suggestedName} help={editing ? null : NAME_HELP_MOBILE} />}
         </div>
       );
     }
@@ -123,9 +124,9 @@ export function TermsStep({ form, patch, errors, isMobile, currency, today, sugg
       <div style={col}>
         <div style={grid(false)}>
           {type}
-          {hideName ? <span /> : <NameField form={form} patch={patch} errors={errors} isMobile={false} suggestedName={suggestedName} help={NAME_HELP_DESKTOP} />}
+          {hideName ? <span /> : <NameField form={form} patch={patch} errors={errors} isMobile={false} suggestedName={suggestedName} help={editing ? null : NAME_HELP_DESKTOP} />}
         </div>
-        {applied}
+        {editing ? null : applied}
         <YieldField form={form} patch={patch} errors={errors} isMobile={false} />
         <div style={grid(false)}>{maturity}{liquidity}</div>
       </div>
@@ -146,9 +147,11 @@ export function TermsStep({ form, patch, errors, isMobile, currency, today, sugg
           </Field>
         </div>
         <div style={grid(isMobile)}>
-          <Field label="Preço de hoje" htmlFor="invest-unit" error={errors.unit_price}>
-            <MoneyField id="invest-unit" isMobile={isMobile} currency={currency} value={form.unitText} invalid={Boolean(errors.unit_price)} onChange={(v) => patch({ unitText: v })} />
-          </Field>
+          {editing ? null : (
+            <Field label="Preço de hoje" htmlFor="invest-unit" error={errors.unit_price}>
+              <MoneyField id="invest-unit" isMobile={isMobile} currency={currency} value={form.unitText} invalid={Boolean(errors.unit_price)} onChange={(v) => patch({ unitText: v })} />
+            </Field>
+          )}
           <Field label={isMobile ? "Dividendos" : <>Dividendos recebidos <span style={{ ...TYPE.support, color: T.inkGhost }}>· opcional</span></>} htmlFor="invest-dividends" error={errors.dividends_received}
             help={isMobile ? null : "Entram no quanto rendeu."}>
             <MoneyField id="invest-dividends" isMobile={isMobile} currency={currency} value={form.dividendsText} invalid={Boolean(errors.dividends_received)} onChange={(v) => patch({ dividendsText: v })} />
@@ -177,22 +180,28 @@ export function TermsStep({ form, patch, errors, isMobile, currency, today, sugg
           <Field label="Quantidade" htmlFor="invest-quantity" error={errors.quantity}>
             <TextField id="invest-quantity" isMobile={isMobile} inputMode="decimal" placeholder="0,0052" value={form.quantityText} invalid={Boolean(errors.quantity)} onChange={(v) => patch({ quantityText: v.replace(/[^\d.,]/g, "") })} />
           </Field>
-          <Field label="Valor de hoje" htmlFor="invest-value" error={errors.value} help={isMobile ? null : VALUE_HELP}>
-            <MoneyField id="invest-value" isMobile={isMobile} currency={currency} value={form.valueText} invalid={Boolean(errors.value)} onChange={(v) => patch({ valueText: v })} />
-          </Field>
+          {editing ? null : (
+            <Field label="Valor de hoje" htmlFor="invest-value" error={errors.value} help={isMobile ? null : VALUE_HELP}>
+              <MoneyField id="invest-value" isMobile={isMobile} currency={currency} value={form.valueText} invalid={Boolean(errors.value)} onChange={(v) => patch({ valueText: v })} />
+            </Field>
+          )}
         </div>
-        <Field label="Preço de hoje" htmlFor="invest-unit" error={errors.unit_price} help="Se preferir, informe o preço da moeda no lugar do valor de hoje.">
-          <MoneyField id="invest-unit" isMobile={isMobile} currency={currency} value={form.unitText} invalid={Boolean(errors.unit_price)} onChange={(v) => patch({ unitText: v })} />
-        </Field>
-        {applied}
+        {editing ? null : (
+          <>
+            <Field label="Preço de hoje" htmlFor="invest-unit" error={errors.unit_price} help="Se preferir, informe o preço da moeda no lugar do valor de hoje.">
+              <MoneyField id="invest-unit" isMobile={isMobile} currency={currency} value={form.unitText} invalid={Boolean(errors.unit_price)} onChange={(v) => patch({ unitText: v })} />
+            </Field>
+            {applied}
+          </>
+        )}
       </div>
     );
   }
   return (
     <div style={col}>
       {hideName ? null : <NameField form={form} patch={patch} errors={errors} isMobile={isMobile} suggestedName={null} help={null} />}
-      {applied}
-      {hideValue ? null : <ValueFields form={form} patch={patch} errors={errors} isMobile={isMobile} currency={currency} today={today} />}
+      {editing ? null : applied}
+      {hideValue || editing ? null : <ValueFields form={form} patch={patch} errors={errors} isMobile={isMobile} currency={currency} today={today} />}
     </div>
   );
 }

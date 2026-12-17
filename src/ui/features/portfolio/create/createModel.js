@@ -393,6 +393,78 @@ export function positionBody(form, { accountId = null, currency = "BRL", suggest
   return body;
 }
 
+// ---------------------------------------------------------------- modo edição (Q-B6-2, E8)
+
+/** O formulário do cadastro completo preenchido com o que o E3 devolveu (só atributos que o E8 aceita; o resto fica em branco). */
+export function formFromPosition(position, { today = "" } = {}) {
+  const c = position?.conditions ?? {};
+  const currency = position?.currency ?? "BRL";
+  const money = (m) => prefilledAmount(amountOf(m), currency);
+  return {
+    ...emptyInvestment(today),
+    productType: position?.product_type ?? c.product_type ?? "other",
+    name: position?.name ?? "",
+    nameTouched: true,
+    yieldKind: c.yield_kind ?? "cdi_percent",
+    yieldText: c.yield_value ?? "",
+    maturityOn: c.maturity_on ?? "",
+    liquidity: c.liquidity ?? "at_maturity",
+    ticker: c.ticker ?? "",
+    quantityText: c.quantity ?? "",
+    averageText: money(c.average_price),
+    dividendsText: money(c.dividends_received),
+  };
+}
+
+/** Os atributos editáveis (E8) que este formulário diz, por tipo; opcional em branco = `null` (limpa). `value` nunca entra. */
+function editableAttributes(form, currency) {
+  const kind = formKindOf(form.productType);
+  const out = { product_type: form.productType };
+  if (kind === "fixed") {
+    out.name = form.name.trim();
+    const rate = readNumber(form.yieldText);
+    out.yield_kind = rate.status === "ok" ? form.yieldKind : null;
+    out.yield_value = rate.status === "ok" ? rate.decimal : null;
+    out.maturity_on = form.maturityOn || null;
+    out.liquidity = form.liquidity;
+  } else if (kind === "equity") {
+    out.ticker = form.ticker.trim().toUpperCase();
+    const quantity = readNumber(form.quantityText);
+    out.quantity = quantity.status === "ok" ? quantity.decimal : null;
+    const average = readAmount(form.averageText, currency);
+    out.average_price = average.status === "ok" ? average.decimal : null;
+    const dividends = readAmount(form.dividendsText, currency);
+    out.dividends_received = dividends.status === "ok" ? dividends.decimal : null;
+  } else if (kind === "crypto") {
+    out.ticker = form.ticker.trim();
+    const quantity = readNumber(form.quantityText);
+    out.quantity = quantity.status === "ok" ? quantity.decimal : null;
+  } else {
+    out.name = form.name.trim();
+  }
+  return out;
+}
+
+const sameAttribute = (a, b) => (a === b || (a != null && b != null && /^-?\d+(\.\d+)?$/.test(String(a)) && /^-?\d+(\.\d+)?$/.test(String(b)) && Number(a) === Number(b)));
+
+/** E8: só o que mudou em relação ao que o E3 trouxe (`base`); corpo vazio = nada a salvar. */
+export function positionPatchBody(form, base, { currency = "BRL" } = {}) {
+  const now = editableAttributes(form, currency);
+  const before = editableAttributes(base, currency);
+  const body = {};
+  for (const [key, value] of Object.entries(now)) if (!sameAttribute(value, before[key])) body[key] = value;
+  // O rendimento é um par: mudou um, vão os dois.
+  if ("yield_kind" in body || "yield_value" in body) { body.yield_kind = now.yield_kind; body.yield_value = now.yield_value; }
+  return body;
+}
+
+/** A8 no modo edição: os mesmos textos dos campos do tipo; aplicado, data e valor não existem aqui. */
+export function validateEditStep(form, { currency = "BRL" } = {}) {
+  const errors = validateInvestmentStep("terms", { ...form, appliedOn: "" }, { currency });
+  for (const key of ["applied_amount", "applied_on", "unit_price", "value", "as_of", "maturity_on"]) delete errors[key];
+  return errors;
+}
+
 /** Os campos que a prévia (E7) precisa para fazer sentido: sem eles, nenhuma chamada (o servidor recusaria). */
 export function previewReady(form, { currency = "BRL" } = {}) {
   const kind = formKindOf(form.productType);

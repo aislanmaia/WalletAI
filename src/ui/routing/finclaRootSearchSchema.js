@@ -35,6 +35,15 @@ function optionalTxIdParam() {
   }, z.string().optional());
 }
 
+/** Decimal com ponto, maior que zero (`?amount=1500.50`); qualquer outra coisa vira `undefined`. */
+function optionalPositiveDecimalParam() {
+  return z.preprocess((val) => {
+    if (typeof val !== "string" && typeof val !== "number") return undefined;
+    const s = String(val).trim();
+    return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? s : undefined;
+  }, z.string().optional());
+}
+
 const fcModalSchema = z.preprocess((val) => {
   const s = val == null || val === "" ? "" : String(val).trim();
   if (s === FC_MODAL.NEW_TRANSACTION || s === FC_MODAL.NEW_REFUND || s === FC_MODAL.EDIT_TRANSACTION || s === FC_MODAL.NEW_RECURRING) return s;
@@ -131,6 +140,11 @@ export const finclaRootSearchSchema = z.object({
   req: optionalTrimmedString(500),
   /** Id da dívida (`/debts/new/complete?debt=`, "Completar termos"). */
   debt: optionalUuidParam(),
+  /** Carteira (F37): instituição pré-selecionada, valor sugerido, origem (`account`) e investimento em edição. */
+  account: optionalUuidParam(),
+  amount: optionalPositiveDecimalParam(),
+  from: z.preprocess((val) => (typeof val === "string" && val.trim() === "account" ? "account" : undefined), z.literal("account").optional()),
+  edit: optionalUuidParam(),
 
   [FC.MODAL]: fcModalSchema,
   [FC.TX]: optionalTxIdParam(),

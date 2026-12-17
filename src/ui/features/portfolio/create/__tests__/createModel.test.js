@@ -244,3 +244,37 @@ describe("F36 · readAmountParam (?amount= da página “O que tem aqui?”)", (
   it.each([["5000.00", "5000.00"], ["1234.5", "1234.5"], ["100", "100"]])("%s vale", (text, decimal) => expect(readAmountParam(text)).toBe(decimal));
   it.each([["-5"], ["0"], ["0.00"], ["abc"], [""], [null], [undefined], ["1,5"], ["1e3"]])("%s é ignorado (sem prefill, sem erro)", (text) => expect(readAmountParam(text)).toBeNull());
 });
+
+import { formFromPosition, positionPatchBody, validateEditStep } from "../createModel.js";
+import { equityDetail, positionDetail } from "./harness.js";
+
+describe("Q-B6-2 · modo edição: formFromPosition, positionPatchBody, validateEditStep", () => {
+  it("renda fixa: pré-preenche o que o E8 aceita, nas casas da moeda", () => {
+    const form = formFromPosition(positionDetail());
+    expect(form).toMatchObject({ productType: "cdb", name: "CDB XP 110% do CDI", nameTouched: true, yieldKind: "cdi_percent", yieldText: "110.00", maturityOn: "2027-01-09", liquidity: "at_maturity" });
+  });
+  it("ação: código, quantidade, preço médio e dividendos", () => {
+    expect(formFromPosition(equityDetail())).toMatchObject({ productType: "stock", ticker: "ITUB4", quantityText: "100", averageText: "30,00", dividendsText: "200,00" });
+  });
+  it("sem mudança, corpo vazio; só vai o que mudou (valor, aplicado e data nunca vão)", () => {
+    const base = formFromPosition(positionDetail());
+    expect(positionPatchBody(base, base)).toEqual({});
+    expect(positionPatchBody({ ...base, name: "CDB novo" }, base)).toEqual({ name: "CDB novo" });
+    expect(positionPatchBody({ ...base, yieldText: "112", liquidity: "daily" }, base)).toEqual({ yield_kind: "cdi_percent", yield_value: "112", liquidity: "daily" });
+    const body = positionPatchBody({ ...base, name: "x", appliedText: "1,00", valueText: "9,99", appliedOn: "2020-01-01" }, base);
+    expect(Object.keys(body)).toEqual(["name"]);
+  });
+  it("campo opcional apagado limpa com null; obrigatório em branco não vira corpo", () => {
+    const base = formFromPosition(positionDetail());
+    expect(positionPatchBody({ ...base, maturityOn: "", yieldText: "" }, base)).toEqual({ yield_kind: null, yield_value: null, maturity_on: null });
+    const eq = formFromPosition(equityDetail());
+    expect(positionPatchBody({ ...eq, dividendsText: "" }, eq)).toEqual({ dividends_received: null });
+    expect(positionPatchBody({ ...eq, quantityText: "150", averageText: "31,50", ticker: " vale3 " }, eq)).toEqual({ ticker: "VALE3", quantity: "150", average_price: "31.50" });
+  });
+  it("validação do modo edição ignora o que não se edita e mantém os textos de A8", () => {
+    const eq = formFromPosition(equityDetail());
+    expect(validateEditStep({ ...eq, ticker: "", quantityText: "" })).toMatchObject({ ticker: "Informe o código.", quantity: "Informe a quantidade." });
+    expect(validateEditStep(eq)).toEqual({});
+    expect(validateEditStep(formFromPosition(positionDetail()))).toEqual({});
+  });
+});
