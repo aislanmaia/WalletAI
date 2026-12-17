@@ -102,17 +102,17 @@ function MobileRow({ inst, today, inProgress, monthLabel, onOpen }) {
       data-institution-row={inst.account_id}
       aria-label={ariaName(inst)}
       onClick={() => onOpen(inst.account_id)}
-      style={{ display: "grid", gridTemplateColumns: "1fr auto 14px", gap: `${SPACE[2]}px ${SPACE[10]}px`, alignItems: "start", width: "100%", padding: `${SPACE[12]}px ${SPACE[14]}px`, borderTop: `1px solid ${T.grayLight}`, borderLeft: 0, borderRight: 0, borderBottom: 0, background: "transparent", textAlign: "left", cursor: "pointer", font: "inherit", color: T.ink, minHeight: TOUCH_TARGET }}
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto 14px", gap: `${SPACE[2]}px ${SPACE[10]}px`, alignItems: "start", width: "100%", padding: `${SPACE[12]}px ${SPACE[14]}px`, borderTop: `1px solid ${T.grayLight}`, borderLeft: 0, borderRight: 0, borderBottom: 0, background: "transparent", textAlign: "left", cursor: "pointer", font: "inherit", color: T.ink, minHeight: TOUCH_TARGET }}
     >
-      <span style={{ ...TYPE.cardTitleMobile, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{inst.name}</span>
-      <span style={{ ...MONEY_SIZES.row, color: T.ink, textAlign: "right" }}>{fmtMoney(inst.value)}</span>
-      <span style={{ gridRow: "1 / span 2", alignSelf: "center" }}><Chevron /></span>
-      <span style={{ ...TYPE.rowMeta, color: T.inkGhost, display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE[4]}px ${SPACE[6]}px` }}>
+      <span style={{ gridColumn: 1, gridRow: 1, ...TYPE.cardTitleMobile, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{inst.name}</span>
+      <span style={{ gridColumn: 2, gridRow: 1, ...MONEY_SIZES.row, color: T.ink, textAlign: "right", whiteSpace: "nowrap" }}>{fmtMoney(inst.value)}</span>
+      <span style={{ gridColumn: 3, gridRow: "1 / span 2", alignSelf: "center" }}><Chevron /></span>
+      <span style={{ gridColumn: 1, gridRow: 2, minWidth: 0, ...TYPE.rowMeta, color: T.inkGhost, display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE[4]}px ${SPACE[6]}px` }}>
         {checked.kind === "never" ? <ValueOriginTag kind="stale" label={checked.text} /> : null}
         {meta ? <span>{meta}</span> : null}
         {seals.map((seal) => <ValueOriginTag key={seal.label} kind={seal.kind} label={seal.kind === "idle" ? seal.label.replace(" · o que tem aqui?", "") : seal.label} />)}
       </span>
-      <span style={{ ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE[4] }}>
+      <span style={{ gridColumn: 2, gridRow: 2, ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right", whiteSpace: "nowrap", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE[4] }}>
         {inst.value_status === "estimated" ? <ValueOriginTag kind="estimated" /> : null}
         {gain.known ? (
           <span><GainText amount={gain.gain} size="inline" />{` ${month ? `em ${month}` : ""}`}</span>

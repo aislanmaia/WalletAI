@@ -2,7 +2,6 @@ import React from "react";
 
 import { Btn, PageTitle } from "../../../components/primitives.jsx";
 import { SPACE, T, TOUCH_TARGET } from "../../../tokens";
-import { TYPE } from "../../../typography";
 
 /** O ⋯ do topo do celular (alvo 44×44, os 3 pontos do `MobileTopBar`). */
 export const MoreButton = React.forwardRef(function MoreButtonView({ onClick, expanded = false }, ref) {
@@ -31,7 +30,7 @@ export function PortfolioHeader({ isMobile = false, actions = true, onCheck, onC
   if (isMobile) {
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}>
-        <h1 data-spec="I-M1" style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>Meus Investimentos</h1>
+        <span data-spec="I-M1"><PageTitle sans="Meus" serif="Investimentos" /></span>
         <MoreButton ref={moreRef} onClick={onMore} expanded={moreOpen} />
       </div>
     );
