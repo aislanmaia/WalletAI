@@ -29,6 +29,7 @@ describe("InvestmentDetailPage (isolamento por organização)", () => {
     view.rerender(<InvestmentDetailPage organizationId="org-1" positionId="pos-other" onNavigate={() => {}} />);
     await screen.findByRole("heading", { level: 1, name: "LCI Outro" });
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(view.container.querySelector("[data-page='investment-detail']")).toHaveAttribute("data-position-id", "pos-other");
   });
 
   it("A5: trocar de organização vai para /investments (uma vez) e nunca mostra o 404 da outra org", async () => {
