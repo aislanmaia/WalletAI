@@ -10,7 +10,7 @@ export function InvestmentConditions({ position, today, isMobile = false, onNavi
   const rows = conditionRows(position, today);
   return (
     <Card data-block="conditions" style={{ padding: isMobile ? `${SPACE[12]}px ${SPACE[16]}px ${SPACE[4]}px` : `${SPACE[14]}px ${SPACE[20]}px ${SPACE[8]}px`, minWidth: 0 }}>
-      <h2 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: 0, color: T.ink }}>Condições</h2>
+      <h2 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: `0 0 ${SPACE[10]}px`, color: T.ink }}>Condições</h2>
       <dl style={{ margin: 0 }}>
         {rows.map((row, index) => (
           <div key={row.key} data-row={row.key} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: SPACE[16], padding: `${SPACE[8]}px 0`, borderTop: index === 0 ? "none" : `1px solid ${T.grayLight}` }}>

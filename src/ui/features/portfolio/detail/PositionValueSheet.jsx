@@ -100,7 +100,7 @@ export function PositionValueSheet({ organizationId, position, today, isMobile =
 
   return (
     <DialogFrame title={copy.title} subtitle={copy.subtitle} ariaLabel={copy.title} onClose={onClose} isMobile={isMobile} mobile="sheet" width={SIZE.dialog} titleSize="sheet" busy={saving} footer={footer}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[10] }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: SPACE[10] }}>
         <Field label={copy.fieldLabel} htmlFor="position-value" error={errors.value} help={copy.help}>
           <MoneyField id="position-value" value={text} currency={currency} isMobile={isMobile} disabled={saving} invalid={Boolean(errors.value)} placeholder={`${currencyInfo(currency).symbol} —`} onChange={(value) => change({ text: value })} />
         </Field>

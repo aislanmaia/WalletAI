@@ -84,7 +84,7 @@ function DeleteConfirm({ position, organizationId, isMobile, onClose, onDeleted 
 
 function PageSkeleton({ isMobile, back, onBack }) {
   return (
-    <div data-testid="investment-detail-loading" data-page="investment-detail" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
+    <div data-testid="investment-detail-loading" data-page="investment-detail" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[14] : SPACE[20] }}>
       <HeaderSkeleton isMobile={isMobile} back={back} onBack={onBack} />
       <KpisSkeleton isMobile={isMobile} />
       <SkelBlock height={isMobile ? SIZE.historyChart.hMobile : 220 /* tokens-ok: SkelBlock 220 (B6 §5) */} radius={RADIUS.card} />
@@ -142,7 +142,7 @@ export function InvestmentDetailScreen({ organizationId, positionId, isMobile = 
   }
   if (res.status === "error" || (!position && res.status !== "loading")) {
     return (
-      <div data-page="investment-detail" data-state="error" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
+      <div data-page="investment-detail" data-state="error" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[14] : SPACE[20] }}>
         <HeaderSkeleton isMobile={isMobile} back={back.label} onBack={goBack} />
         <KpisError isMobile={isMobile} onRetry={res.retry} />
         <BlockError text="Não foi possível carregar as conferências." onRetry={res.retry} />
@@ -161,11 +161,11 @@ export function InvestmentDetailScreen({ organizationId, positionId, isMobile = 
   };
 
   return (
-    <div data-page="investment-detail" data-position-id={positionId} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0 }}>
+    <div data-page="investment-detail" data-position-id={positionId} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[14] : SPACE[20], minWidth: 0 }}>
       <InvestmentHeader position={position} today={today} isMobile={isMobile} onBack={goBack} onEdit={edit} onCheck={() => setSheet(true)} onDelete={() => setConfirming(true)} />
       <InvestmentKpis position={position} today={today} isMobile={isMobile} onNavigate={go} />
       <ChartBlock position={position} today={today} isMobile={isMobile} organizationId={organizationId} />
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1.2fr", gap: isMobile ? SPACE[12] : SPACE[16], alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1.2fr", gap: isMobile ? SPACE[14] : SPACE[16], alignItems: "start" }}>
         <InvestmentConditions position={position} today={today} isMobile={isMobile} onNavigate={go} />
         <InvestmentChecks position={position} today={today} isMobile={isMobile} />
       </div>

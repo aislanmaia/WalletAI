@@ -29,10 +29,9 @@ function MaturityTag({ text }) {
   );
 }
 
-function TypeTag({ position, plain = false }) {
+function TypeTag({ position }) {
   const label = productTypeLabel(position.conditions?.product_type ?? position.product_type);
   if (!label) return null;
-  if (plain) return <span data-type-tag style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{label}</span>;
   return <span data-type-tag style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: PILL_PAD, borderRadius: RADIUS.pill, whiteSpace: "nowrap" }}>{label}</span>;
 }
 
@@ -42,8 +41,7 @@ function OriginLine({ position, today, withInstitution }) {
   const institution = withInstitution && position.institution_name ? ` · ${position.institution_name}` : "";
   return (
     <div data-origin style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[6], ...TYPE.note, color: T.inkGhost }}>
-      {origin.estimated ? <ValueOriginTag kind="estimated" /> : <span>{origin.text}</span>}
-      {institution ? <span>{institution.trim()}</span> : null}
+      {origin.estimated ? <><ValueOriginTag kind="estimated" />{institution ? <span>{institution.trim()}</span> : null}</> : <span>{`${origin.text}${institution}`}</span>}
       <AuthorMeta recordedBy={position.author_label} variant="after" />
     </div>
   );
@@ -55,7 +53,7 @@ function MoreMenu({ onDelete }) {
   const ref = useRef(null);
   return (
     <>
-      <Btn ref={ref} variant="outGray" aria-label="Mais ações: excluir" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={{ width: CONTROL_H.md, height: CONTROL_H.md, padding: 0, color: T.ink }}>⋯</Btn>
+      <Btn ref={ref} variant="outGray" size="md" aria-label="Mais ações: excluir" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={{ width: CONTROL_H.md, height: CONTROL_H.md, padding: 0, color: T.ink }}>⋯</Btn>
       {open ? (
         <AnchoredMenu anchorRef={ref} onClose={() => setOpen(false)} width={MENU_WIDTH} scrim>
           <MenuSection title="Mais ações">
@@ -74,31 +72,31 @@ export function InvestmentHeader({ position, today, isMobile = false, onBack, on
 
   if (isMobile) {
     return (
-      <header data-block="header" style={{ display: "flex", flexDirection: "column", gap: SPACE[8], minWidth: 0 }}>
+      <header data-block="header" style={{ display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8] }}>
           <Swatch position={position} />
-          <TypeTag position={position} plain />
+          <TypeTag position={position} />
           {badge ? <MaturityTag text={badge} /> : null}
         </div>
         <h1 style={{ ...TYPE.largeTitle, margin: 0, color: T.ink, overflowWrap: "anywhere" }}>{position.name}</h1>
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE[2] }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
           <span data-value style={{ ...MONEY_SIZES.metric, color: T.ink }}>{value}</span>
           <OriginLine position={position} today={today} withInstitution={false} />
         </div>
-        <Btn variant="dark" size="lg" full onClick={onCheck}>Conferir valor</Btn>
+        <div style={{ marginTop: SPACE[8] }}><Btn variant="dark" size="lg" full onClick={onCheck}>Conferir valor</Btn></div>
       </header>
     );
   }
 
   const back = backTarget(position);
   return (
-    <header data-block="header" style={{ display: "flex", flexDirection: "column", gap: SPACE[12], minWidth: 0 }}>
+    <header data-block="header" style={{ display: "flex", flexDirection: "column", gap: SPACE[20], minWidth: 0 }}>
       <button type="button" data-back onClick={onBack} style={{ ...TYPE.link, color: T.inkMid, background: "transparent", border: 0, padding: 0, height: CONTROL_H.xs, alignSelf: "flex-start", cursor: "pointer", display: "inline-flex", alignItems: "center" }}>
         {`‹ ${back.label}`}
       </button>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE[16] }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: SPACE[16] }}>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[10] }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[10], marginBottom: SPACE[2] }}>
             <Swatch position={position} />
             <h1 style={{ ...TYPE.emptyTitleMobile, margin: 0, color: T.ink }}>{position.name}</h1>
             <TypeTag position={position} />

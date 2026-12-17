@@ -29,7 +29,7 @@ export function InvestmentChecks({ position, today, isMobile = false }) {
   const rows = checkRows(position, today);
   return (
     <Card data-block="checks" style={{ padding: isMobile ? `${SPACE[12]}px ${SPACE[16]}px ${SPACE[4]}px` : `${SPACE[14]}px ${SPACE[20]}px ${SPACE[8]}px`, minWidth: 0 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: SPACE[12], flexWrap: "wrap" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE[12], flexWrap: "wrap", marginBottom: SPACE[10] }}>
         <h2 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: 0, color: T.ink }}>Conferências</h2>
         {isMobile ? null : <span style={{ ...TYPE.note, color: T.inkGhost }}>{FORMULA}</span>}
       </div>
@@ -40,9 +40,10 @@ export function InvestmentChecks({ position, today, isMobile = false }) {
             data-check-row
             style={{
               display: "grid",
+              boxSizing: "content-box", // a linha mínima de 52 (DI12) não inclui o respiro de cima e de baixo
               gridTemplateColumns: isMobile ? "1fr auto" : "minmax(80px, auto) 1fr 1.4fr",
               alignItems: "center",
-              columnGap: SPACE[16],
+              columnGap: isMobile ? SPACE[16] : SPACE[12],
               rowGap: SPACE[2],
               minHeight: isMobile ? undefined : 52, // tokens-ok: linha mínima 52 (DI12)
               padding: isMobile ? `${SPACE[10]}px ${SPACE[2]}px` : `${SPACE[8]}px ${SPACE[16]}px`,
@@ -51,7 +52,7 @@ export function InvestmentChecks({ position, today, isMobile = false }) {
           >
             <span style={{ ...TYPE.rowText, color: T.inkMid }}>{row.dateText}<AuthorMeta recordedBy={row.authorLabel} variant="after" /></span>
             <span style={{ ...MONEY_SIZES.row, color: T.ink, textAlign: isMobile ? "right" : "left" }}>{row.valueText}</span>
-            <span style={{ gridColumn: isMobile ? "1 / -1" : "auto", justifySelf: isMobile ? "end" : "end", textAlign: "right" }}><RowGain row={row} position={position} today={today} /></span>
+            <span style={{ gridColumn: isMobile ? "1 / -1" : "auto", justifySelf: isMobile ? "end" : "start", textAlign: isMobile ? "right" : "left" }}><RowGain row={row} position={position} today={today} /></span>
           </li>
         ))}
       </ul>

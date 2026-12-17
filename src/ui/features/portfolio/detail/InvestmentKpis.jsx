@@ -70,11 +70,10 @@ function Support({ children }) {
 /** Cartão de número do computador (DI6–DI8): rótulo (+ ⓘ), número grande, apoio. Não é clicável. */
 function KpiCard({ label, info = null, children }) {
   return (
-    <Card data-kpi style={{ padding: CARD_PAD.desktop, display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE[8] }}>
-        <span style={{ ...TYPE.kpiLabel, color: T.inkLight }}>{label}</span>
-        {info}
-      </div>
+    <Card data-kpi style={{ position: "relative", padding: CARD_PAD.desktop, display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
+      <span style={{ ...TYPE.kpiLabel, color: T.inkLight }}>{label}</span>
+      {/* O ⓘ fica no canto, fora do fluxo: o rótulo longo usa a largura toda e nunca empurra o ⓘ para a linha de baixo. */}
+      {info ? <span style={{ position: "absolute", top: SPACE[8], right: SPACE[6] }}>{info}</span> : null}
       {children}
     </Card>
   );
@@ -117,7 +116,7 @@ export function InvestmentKpis({ position, today, isMobile = false, onNavigate =
     const toggle = (key) => () => setOpenBox((current) => (current === key ? null : key));
     const box = openBox === "since" ? sinceExplain : openBox === "month" ? monthExplain : null;
     const mobileCard = (key, label, content) => (
-      <Card data-kpi={key} style={{ padding: SPACE[12], display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
+      <Card data-kpi={key} style={{ padding: SPACE[12], display: "flex", flexDirection: "column", gap: SPACE[2], minWidth: 0 }}>
         <span style={{ ...TYPE.kpiLabelMobile, color: T.inkLight }}>{label}</span>
         {content}
       </Card>
