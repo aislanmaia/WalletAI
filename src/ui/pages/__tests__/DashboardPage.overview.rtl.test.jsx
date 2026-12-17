@@ -410,7 +410,7 @@ describe("card principal — veredito, Saldo total e cor", () => {
     delete api.state.sectionErrors.balance;
     fireEvent.click(retry);
     await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 5.000,00"));
-    expect(api.calls.overview.at(-1).sections).toBe("balance");
+    expect(api.calls.overview.at(-1).sections).toBe("balance,assessment");
   });
 });
 

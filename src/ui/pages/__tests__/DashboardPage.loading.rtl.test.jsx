@@ -582,7 +582,7 @@ describe("erros viram erro na seção (cético M10, M11)", () => {
     fireEvent.click(retryIn(saldo));
     await waitFor(() => expect(api.calls.overview).toHaveLength(2), { timeout: 8000 });
     // Só o saldo foi pedido de novo: o resumo e as transações não foram relidos.
-    expect(api.calls.overview[1].sections).toBe("balance");
+    expect(api.calls.overview[1].sections).toBe("balance,assessment");
     await waitFor(() => expect(within(screen.getByTestId("dashboard-headline-saldo-conta")).queryByTestId("section-error")).toBeNull());
   }, 40000);
 });

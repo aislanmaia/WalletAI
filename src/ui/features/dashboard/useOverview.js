@@ -115,11 +115,13 @@ export function useOverview(params) {
     });
     try {
       const res = await getOverview({ organizationId: org, dateStart: ds, dateEnd: de, sections: secs, recentLimit: rl, upcomingDays: ud });
-      if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, res, myGeneration, myStamp);
+      // Moeda ainda desconhecida quando o pedido saiu: vale a de agora (nada diz que mudou). Conhecida e outra: vale a do pedido.
+      const settled = settleStamp(myStamp, live.current.stamp);
+      if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, res, myGeneration, settled);
       if (mySeq !== seq.current) return;
       // Respondeu num contexto que já não vale (a moeda base mudou no caminho): fica esmaecido até a leitura nova.
-      const arrivedStale = isStaleStamp(myStamp, live.current.stamp);
-      setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataStamp: arrivedStale ? myStamp : null, dataDay: myStamp.day, dataKey: myKey, error: null, fetching: false } : prev));
+      const arrivedStale = isStaleStamp(settled, live.current.stamp);
+      setState((prev) => (prev.org === org ? { org, key: myKey, data: res, dataStamp: arrivedStale ? settled : null, dataDay: myStamp.day, dataKey: myKey, error: null, fetching: false } : prev));
     } catch (e) {
       if (mySeq !== seq.current) return;
       setState((prev) => (prev.org === org ? { ...prev, key: myKey, error: e, fetching: false } : prev));
@@ -151,7 +153,7 @@ export function useOverview(params) {
         if (prev.org !== org || prev.dataKey !== myKey || !prev.data) return prev;
         const next = names.reduce((acc, n) => mergeSection(acc, res, n), prev.data);
         // Fechou a lista de erros: virou uma resposta completa e passa a ser a atual.
-        if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration, myStamp);
+        if (isLatestWriteTicket(myKey, myTicket)) writeOverviewCache(myKey, next, myGeneration, settleStamp(myStamp, live.current.stamp));
         return { ...prev, data: next, dataStamp: null };
       });
     } catch {
@@ -202,6 +204,9 @@ export function useOverview(params) {
     retryingSection: retrying && retrying.key === key ? retrying.name : null,
   };
 }
+
+/** O carimbo do pedido, com a moeda base de agora se ela ainda não se conhecia quando o pedido saiu. */
+const settleStamp = (requestStamp, nowStamp) => ({ ...requestStamp, currency: requestStamp.currency ?? nowStamp?.currency ?? null });
 
 /** O dado é de um dia da organização e a tela já está em outro (os dois conhecidos). */
 const dayMoved = (dataDay, day) => dataDay != null && day != null && dataDay !== day;
