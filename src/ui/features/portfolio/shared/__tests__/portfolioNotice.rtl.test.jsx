@@ -29,6 +29,16 @@ beforeEach(() => { notifyPortfolioChanged.mockReset(); replayUndo.mockReset(); r
 afterEach(async () => { clearPortfolioNotice(); await flush(); cleanup(); });
 
 describe("portfolioNotice (aviso pós-gravação com Desfazer, sem cronômetro)", () => {
+  it("Desfazer da declaração (E16) coberta por uma conferência: 409 FLOW_COVERED_BY_CHECK (F32)", async () => {
+    replayUndo.mockRejectedValue(httpError(409, "FLOW_COVERED_BY_CHECK", {}));
+    showPortfolioNotice({ id: "n10", text: "Registrado.", undo: BE_UNDO, organizationId: "org-1" });
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
+    await flush();
+    expect(screen.getByText("Esta movimentação já entrou numa conferência. Desfaça a conferência primeiro.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Desfazer/ })).toBeNull();
+  });
+
   it("Desfazer recusado com 409 NEWER_CHECK_EXISTS (F31): diz para desfazer primeiro a conferência mais recente", async () => {
     replayUndo.mockRejectedValue(httpError(409, "NEWER_CHECK_EXISTS", {}));
     showPortfolioNotice({ id: "n9", text: "Conferência salva.", undo: BE_UNDO, organizationId: "org-1" });

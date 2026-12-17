@@ -119,7 +119,9 @@ export function PastFlowAnswerDialog({
       const view = investmentErrorView(error, { answer, today });
       const mapped = declaration ? E16_FIELD[view.field] ?? view.field : view.field;
       const field = FIELDS.includes(mapped) ? mapped : "general";
-      setErrors({ [field]: view.text ?? GENERIC });
+      // F32: na declaração a data tem de ser DEPOIS da última conferência (a do E13 pode ser a mesma data).
+      const text = declaration && view.code === "INVESTMENT_CHECK_DATE_NOT_AFTER_LAST" ? `A data precisa ser depois da última conferência (${fmtDate(view.params?.last_checked_on, today)}).` : view.text;
+      setErrors({ [field]: text ?? GENERIC });
     } finally {
       setSaving(false);
     }

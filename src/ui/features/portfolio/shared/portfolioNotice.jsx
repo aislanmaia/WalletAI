@@ -16,6 +16,10 @@ import { notifyPortfolioChanged } from "../model/portfolioInvalidation.js";
 /** F31: o E14 só desfaz a conferência mais nova da instituição (409 `NEWER_CHECK_EXISTS`). */
 const NEWER_CHECK_NOTICE = "Desfaça primeiro a conferência mais recente desta instituição.";
 
+/** F32: o desfazer de uma declaração (E16) já coberta por uma conferência posterior (409 `FLOW_COVERED_BY_CHECK`). */
+const COVERED_BY_CHECK_NOTICE = "Esta movimentação já entrou numa conferência. Desfaça a conferência primeiro.";
+const UNDO_REFUSED_TEXT = Object.freeze({ NEWER_CHECK_EXISTS: NEWER_CHECK_NOTICE, FLOW_COVERED_BY_CHECK: COVERED_BY_CHECK_NOTICE });
+
 let host = null;
 let root = null;
 let stopRouter = null;
@@ -71,8 +75,8 @@ export function showPortfolioNotice({ id, text, undo = null, isMobile = false, o
     }
   };
   const failed = (error) => {
-    const newer = error?.response?.data?.detail?.error === "NEWER_CHECK_EXISTS";
-    render({ id: `${id}:undo-failed`, label: newer ? NEWER_CHECK_NOTICE : SAVE_FAILED_NOTICE }, undefined, isMobile, dataSpec);
+    const refused = UNDO_REFUSED_TEXT[error?.response?.data?.detail?.error];
+    render({ id: `${id}:undo-failed`, label: refused ?? SAVE_FAILED_NOTICE }, undefined, isMobile, dataSpec);
     watchRouter();
   };
   const undoKey = undo && !undo.run && undo.path ? newUndoKey() : null;

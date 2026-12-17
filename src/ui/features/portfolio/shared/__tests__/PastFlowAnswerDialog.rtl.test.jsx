@@ -206,6 +206,11 @@ describe("PastFlowAnswerDialog · modo declaração (R-I22, E16)", () => {
       const message = await screen.findByText("A data não pode ser depois de hoje.");
       expect(message.closest("div").querySelector("label[for='flow-date']")).not.toBeNull();
     });
+    it("data na/antes da última conferência (F32): texto claro debaixo da data", async () => {
+      decl({ error: "INVESTMENT_CHECK_DATE_NOT_AFTER_LAST", params: { last_checked_on: "2026-12-10" } });
+      const message = await screen.findByText("A data precisa ser depois da última conferência (10/12).");
+      expect(message.closest("div").querySelector("label[for='flow-date']")).not.toBeNull();
+    });
     it("direction → a pergunta", async () => {
       decl({ error: "INVESTMENT_FIELD_REQUIRED", params: { field: "direction" } });
       expect(await screen.findByText("Escolha uma resposta.")).toBeInTheDocument();
