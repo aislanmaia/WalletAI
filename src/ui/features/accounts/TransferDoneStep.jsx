@@ -51,7 +51,7 @@ export function TransferDoneStep({ created, fromName, toName, shortName = null, 
   const body = useRef(null);
   useEffect(() => { body.current?.focus(); }, []);
   const declare = () => onDeclare?.({ accountId: effect?.account_id ?? created?.to_account_id, amount: toMoney(created?.to_amount, created?.to_currency) });
-  const button = (props) => ({ full: isMobile, ...props });
+  const button = (props) => ({ full: isMobile, size: isMobile ? "lg" : "md", ...props });
   return (
     <ModalShell
       titleSans="Transferência"

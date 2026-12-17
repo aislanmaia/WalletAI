@@ -28,7 +28,7 @@ export function DetailTitle({ name, type, isMobile = false }) {
     <div style={{ display: "flex", alignItems: "center", gap: SPACE[10], minWidth: 0, flexWrap: "wrap" }}>
       <AccountTypeIcon type={type} size={32} />
       <h1 style={{ ...(isMobile ? TYPE.screenTitle : TYPE.emptyTitleMobile), margin: 0, color: T.ink, minWidth: 0, overflowWrap: "anywhere" }}>{name}</h1>
-      <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, borderRadius: RADIUS.pill, padding: `${SPACE[2]}px ${SPACE[8]}px` }}>{meta.label}</span>
+      {isMobile ? null : <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, borderRadius: RADIUS.pill, padding: `${SPACE[2]}px ${SPACE[8]}px` }}>{meta.label}</span>}
     </div>
   );
 }
@@ -102,13 +102,13 @@ export function DetailActions({ variant, menu, onTransfer, onNewTransaction, onI
     <div style={{ display: "flex", gap: SPACE[8], alignItems: "center", flexWrap: "wrap" }}>
       {variant === "cash" ? (
         <>
-          {canTransfer ? <Btn variant="outGray" onClick={onTransfer}>⇄ Transferir</Btn> : null}
-          <Btn variant="dark" onClick={onNewTransaction}>+ Nova transação</Btn>
+          {canTransfer ? <Btn size="md" variant="outGray" onClick={onTransfer}>⇄ Transferir</Btn> : null}
+          <Btn size="md" variant="dark" onClick={onNewTransaction}>+ Nova transação</Btn>
         </>
       ) : (
         <>
-          <Btn variant="outGray" onClick={onInform}>+ Informar um investimento</Btn>
-          <Btn variant="dark" onClick={onCheck}>Conferir valor</Btn>
+          <Btn size="md" variant="outGray" onClick={onInform}>+ Informar um investimento</Btn>
+          <Btn size="md" variant="dark" onClick={onCheck}>Conferir valor</Btn>
         </>
       )}
       <MoreMenu items={menu} />

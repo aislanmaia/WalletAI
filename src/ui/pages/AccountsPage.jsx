@@ -160,8 +160,8 @@ export function AccountsPage({
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
             <PageTitle sans="Minhas" serif="Contas" />
             <div style={{ display: "flex", gap: SPACE[8], flexWrap: "wrap" }}>
-              {canTransfer ? <Btn variant="outGray" onClick={() => openTransfer()} small={isMobile}>⇄ Transferir</Btn> : null}
-              <Btn variant="dark" onClick={() => setShowNova(true)} small={isMobile}>+ Nova conta</Btn>
+              {canTransfer ? <Btn size={isMobile ? "sm" : "md"} variant="outGray" onClick={() => openTransfer()}>⇄ Transferir</Btn> : null}
+              <Btn size={isMobile ? "sm" : "md"} variant="dark" onClick={() => setShowNova(true)}>+ Nova conta</Btn>
             </div>
           </div>
         )}

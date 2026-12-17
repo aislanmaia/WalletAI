@@ -36,7 +36,7 @@ function Row({ row, kind, month, isMobile, grown, index, icon, onOpen }) {
   const aria = kind === "investments"
     ? `${row.name}: rendeu ${row.money.amount.replace("-", "−")}`
     : `${row.name}`;
-  const cols = isMobile ? "1fr 1fr" : "minmax(0,230px) minmax(0,1fr) minmax(0,1fr) 150px"; // tokens-ok: colunas da linha do “O que mudou” (MC12)
+  const cols = isMobile ? "1fr 1fr" : "minmax(0,230px) minmax(0,1fr) minmax(0,1fr) minmax(150px,max-content)"; // tokens-ok: colunas da linha do “O que mudou” (MC12); a 4ª cresce para o selo caber sem cobrir as barras
   const open = () => onOpen?.(row.id);
   const badge = <ChangeBadge amount={row.money} verb={kind === "investments" ? "rendeu" : null} period={period} compact={isMobile} />;
   const name = (

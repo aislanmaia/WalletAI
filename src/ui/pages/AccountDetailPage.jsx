@@ -37,7 +37,6 @@ import { CONTROL_H, RADIUS, SPACE, T } from "../tokens.js";
 import { MONEY_SIZES, TYPE } from "../typography.js";
 
 const CASH_RANGES = [{ value: "6", label: "6 meses" }, { value: "12", label: "12 meses" }];
-const CASH_RANGES_SHORT = [{ value: "6", label: "6 m" }, { value: "12", label: "12 m" }];
 const INSTITUTION_RANGES = [{ value: "6m", label: "6 meses" }, { value: "12m", label: "12 meses" }, { value: "all", label: "Tudo" }];
 const INSTITUTION_RANGES_SHORT = [{ value: "6m", label: "6 m" }, { value: "12m", label: "12 m" }, { value: "all", label: "Tudo" }];
 
@@ -267,7 +266,7 @@ export function AccountDetailPage({ isMobile = false, organizationId, accountId 
               <>
                 <AccountChartPanel
                   title={isMobile ? "Saldo no fim do mês" : "Saldo no fim de cada mês"}
-                  ranges={isMobile ? CASH_RANGES_SHORT : CASH_RANGES}
+                  ranges={CASH_RANGES}
                   range={cashMonths}
                   onRange={setCashMonths}
                   view={cashView}
