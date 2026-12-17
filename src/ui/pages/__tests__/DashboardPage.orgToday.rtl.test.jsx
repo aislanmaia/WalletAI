@@ -41,7 +41,7 @@ const mount = (today) => {
   return render(
     <ActiveOrganizationProvider organizationId={ORG} initialOrganization={SP(today)}>
       <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-        <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={ORG} declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+        <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={ORG} onNewTx={vi.fn()} />
       </FinclaPageContext.Provider>
     </ActiveOrganizationProvider>,
   );
@@ -74,7 +74,7 @@ describe("Visão Geral com a organização em 14/04 e o aparelho em 15/04", () =
     render(
       <ActiveOrganizationProvider organizationId={ORG} initialOrganization={null}>
         <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-          <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={ORG} declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+          <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={ORG} onNewTx={vi.fn()} />
         </FinclaPageContext.Provider>
       </ActiveOrganizationProvider>,
     );
