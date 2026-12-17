@@ -132,8 +132,9 @@ export function useDashboardModel({
 
   // A fatura que a frase do topo trata (acha a entrada do card; a ação "Marcar como paga" age sobre ela).
   const ref = screen.dueInvoiceRef;
+  // Se o card mostra outra fatura do cartão (a vencida, mais antiga), vale a entrada montada das cifras da frase.
   const dueEntry = ref
-    ? entries.find((e) => e.cardId === ref.cardId && `${e.year}-${String(e.month).padStart(2, "0")}` === ref.month) ?? null
+    ? entries.find((e) => e.cardId === ref.cardId && `${e.year}-${String(e.month).padStart(2, "0")}` === ref.month) ?? ref.entry
     : null;
   const dueInvoice = dueEntry && dueEntry.status !== "paid"
     ? { cardId: dueEntry.cardId, cardName: dueEntry.shortName, amount: dueEntry.amount, currency: dueEntry.currency, status: dueEntry.status, year: dueEntry.year, month: dueEntry.month, entry: dueEntry }

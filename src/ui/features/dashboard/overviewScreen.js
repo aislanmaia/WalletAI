@@ -179,6 +179,8 @@ export function budgetsViewFromOverview(block, { failed, retry }) {
     retry,
     /** "Seus últimos meses em X": `history: null` no servidor = a leitura falhou (a tela mostra o erro com nova tentativa). */
     historyFor(tagId) {
+      // A seção `budgets` inteira falhou (API de orçamentos fora do ar): o histórico não veio, e a pessoa pode tentar de novo.
+      if (failed) return { rows: [], loaded: true, failed: true, retry };
       const item = items.find((b) => String(b.tag_id) === String(tagId));
       if (!item) return { rows: [], loaded: true, failed: false, retry };
       if (item.history == null) return { rows: [], loaded: true, failed: true, retry };
@@ -187,6 +189,28 @@ export function budgetsViewFromOverview(block, { failed, retry }) {
     /** "Tem orçamento" (para oferecer "Criar orçamento"): `null` no servidor = não deu para saber. */
     budgeted: { tagIds: new Set((block?.budgeted_tag_ids ?? []).map(String)), loaded: true, failed: block?.budgeted_tag_ids == null },
   };
+}
+
+/**
+ * A fatura da frase "vence hoje". O servidor a escolhe entre TODAS as não pagas (R-22), não só a que `invoices_due` mostra
+ * por cartão (que pode ser outra, vencida e mais antiga): por isso a referência leva também a entrada montada das próprias
+ * cifras da frase (`entry`), usada quando o card não tem a fatura.
+ */
+function dueInvoiceRefOf(figures, todayYmd) {
+  const entry = entryFromInvoiceItem({
+    card_id: figures.card_id,
+    public_id: figures.public_id ?? null,
+    card_description: figures.card_description,
+    brand: figures.brand,
+    last4: figures.last4,
+    short_name_needs_last4: figures.short_name_needs_last4,
+    invoice_month: figures.invoice_month,
+    status: figures.invoice_status,
+    due_date: todayYmd,
+    amount: figures.amount,
+    currency: figures.amount?.currency ?? null,
+  });
+  return { cardId: figures.card_id, month: figures.invoice_month, entry };
 }
 
 /**
@@ -257,7 +281,7 @@ export function buildOverviewScreen(data, ctx) {
     statement,
     /** A fatura que a frase do topo (`invoice_due_today`) trata: o cartão e o mês (acha a entrada em `invoices.entries`). */
     dueInvoiceRef: assessment?.situation?.code === "invoice_due_today"
-      ? { cardId: assessment.situation.figures.card_id, month: assessment.situation.figures.invoice_month }
+      ? dueInvoiceRefOf(assessment.situation.figures, ctx.todayYmd)
       : null,
     alertsResponse,
     rhythmSafe: rhythm.series,
