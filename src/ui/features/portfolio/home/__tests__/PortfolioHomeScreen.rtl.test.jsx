@@ -459,6 +459,8 @@ describe("B1 celular", () => {
     for (let i = 1; i < nodes.length; i += 1) expect(nodes[i - 1].compareDocumentPosition(nodes[i]) & Node.DOCUMENT_POSITION_FOLLOWING, order[i]).toBeTruthy();
     expect(screen.getByText("Você informa o valor de hoje; o Fincla soma tudo e mostra quanto rendeu.")).toBeTruthy();
     expect(within(document.querySelector("[data-spec='I-M5']")).queryByText(/Em reais ·/)).toBeNull();
+    // I-M5 / Q-B1-8: no celular o cartão do total não leva “inclui R$ … estimado”.
+    expect(document.querySelector("[data-spec='I-M5']").textContent).not.toMatch(/inclui/);
     expect(screen.getByText("Em dólar · US$ 1.741,20")).toBeTruthy();
     expect(screen.getByText("Por instituição")).toBeTruthy();
     expect(screen.getByText("maior valor primeiro")).toBeTruthy();

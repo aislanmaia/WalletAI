@@ -41,8 +41,8 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
         <span aria-hidden="true" style={{ width: SPACE[6], height: SPACE[6], borderRadius: RADIUS.pill, background: T.amber, flex: "none" }} />
         {badge.label}
       </span>
-      <span style={{ ...TYPE.rowText, color: T.inkMid }}>
-        {sentence.map((part, i) => (part.strong ? <strong key={i} style={{ color: T.ink }}>{part.text}</strong> : <span key={i}>{part.text}</span>))}
+      <span style={{ ...(isMobile ? TYPE.support : TYPE.rowText), color: T.inkMid }}>
+        {sentence.map((part, i) => (part.strong ? <strong key={i} style={{ color: T.ink, ...(isMobile ? { fontWeight: TYPE.chipValue.fontWeight } : null) }}>{part.text}</strong> : <span key={i}>{part.text}</span>))}
       </span>
     </button>
   );

@@ -30,7 +30,7 @@ export function TotalCard({ data, isMobile = false, onClassPress, onIdlePress })
     />
   );
   const totals = (
-    <CurrencyTotals totals={data.totals} estimatedPart={data.totals_estimated_part} today={data.today} isMobile={isMobile} />
+    <CurrencyTotals totals={data.totals} estimatedPart={isMobile ? [] : data.totals_estimated_part} today={data.today} isMobile={isMobile} />
   );
   if (!isMobile) {
     return (
