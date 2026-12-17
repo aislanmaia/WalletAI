@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forgetOrganization } from "../../../cards/model/hooks/requestKey.js";
+import { MobileChromeContext } from "../../../../layouts/mobileChrome.js";
 import { ClientViewContext } from "../../../clientView/clientViewContext.js";
 import { installHttp, ok, fail, hold } from "../../model/__tests__/portfolioHttpDouble.js";
 import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
@@ -477,5 +478,25 @@ describe("“Conferir valor” abre a folha DI15 (P11), não o lote", () => {
     await screen.findByRole("heading", { level: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Conferir valor" }));
     expect(await screen.findByRole("dialog", { name: "Valor de hoje deste investimento" })).toBeInTheDocument();
+  });
+});
+
+describe("topo e menu do celular (DI-M1, DI-M8: desenhados pelo shell)", () => {
+  it("registra título, voltar para a instituição e o menu Editar / Excluir; Excluir abre a confirmação", async () => {
+    http = installHttp(routes());
+    const api = { setTop: vi.fn(), setMenu: vi.fn(), setSelection: vi.fn(), setScroller: vi.fn() };
+    const onNavigate = vi.fn();
+    render(<MobileChromeContext.Provider value={api}><InvestmentDetailScreen organizationId="org-1" positionId="pos-cdb" isMobile onNavigate={onNavigate} /></MobileChromeContext.Provider>);
+    await screen.findByRole("heading", { level: 1 });
+    const top = api.setTop.mock.calls.map((c) => c[0]).filter(Boolean).pop();
+    expect(top.title).toBe("CDB XP 110% do CDI");
+    expect(top.back.label).toBe("XP Investimentos");
+    const menu = api.setMenu.mock.calls.map((c) => c[0]).filter(Boolean).pop();
+    expect(menu.map((a) => a.label)).toEqual(["Editar", "Excluir"]);
+    expect(menu[1].danger).toBe(true);
+    act(() => { menu[1].onRun(); });
+    expect(await screen.findByText("Excluir CDB XP 110% do CDI?")).toBeInTheDocument();
+    act(() => { menu[0].onRun(); });
+    expect(onNavigate).toHaveBeenCalledWith("/investments/new/complete", { edit: "pos-cdb" });
   });
 });
