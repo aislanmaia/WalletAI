@@ -45,7 +45,7 @@ export function availableChange(overview) {
   const change = overview?.available?.change;
   const list = change?.by_currency ?? [];
   if (!change || list.length === 0) return null;
-  const known = list.filter((entry) => signOf(entry.amount) != null);
+  const known = list.filter((item) => signOf(item.amount) != null);
   if (known.length === 0) return null;
   const target = overview.available.total?.consolidation?.target_currency;
   const entry = list.length === 1 ? known[0] : overview.available.total?.total ? known.find((e) => e.currency === target) : null;

@@ -4,7 +4,8 @@ import { G } from "../../typography";
 import { Btn } from "../../components/primitives";
 import { ModalShell } from "./ModalShell.jsx";
 import { useUserToday } from "../../time/useUserToday.js";
-import { accountMeta, formatDay, formatMoney } from "./accountMeta.js";
+import { accountMeta, formatDay, formatMoney, isPortfolioAccountType } from "./accountMeta.js";
+import { TransferDoneStep } from "./TransferDoneStep.jsx";
 import { moneyInputStatus, parseMoneyInputFor, reformatMoneyInputOnBlur } from "../../money/moneyInput.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
 import { convertAmountExact } from "../../money/convertAmount.js";
@@ -24,10 +25,17 @@ const inputStyle = {
 const labelStyle = { ...G, fontSize: 12, fontWeight: 600, color: T.inkMid, marginBottom: 6, display: "block" };
 
 
-/** Modal de transferência entre contas próprias da org. */
-export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, error }) {
-  const [fromId, setFromId] = useState(accounts[0]?.account_id || "");
-  const [toId, setToId] = useState(accounts[1]?.account_id || accounts[0]?.account_id || "");
+/**
+ * Modal de transferência entre contas próprias da org. Quando a conta Para é da carteira (`investment`/`crypto`) e a
+ * gravação dá certo, o MESMO modal vira “Transferência feita” (B9): `onSubmit` devolve a transferência gravada
+ * (com `investment_effect`) ou lança/devolve `null` em caso de erro. Entre contas comuns quem fecha é quem chamou, como hoje.
+ * `initialFromId`/`initialToId` pré-preenchem as pontas (arrastar a conta no celular); `shortNameOf(accountId)` = nome curto
+ * da instituição; `onDeclare({accountId, amount})` abre “O que tem aqui?” (R-TR5).
+ */
+export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, error, initialFromId = null, initialToId = null, isMobile = false, shortNameOf = null, onDeclare = null }) {
+  const [fromId, setFromId] = useState(initialFromId || accounts[0]?.account_id || "");
+  const [toId, setToId] = useState(initialToId || (initialFromId ? accounts.find((a) => a.account_id !== initialFromId)?.account_id : null) || accounts[1]?.account_id || accounts[0]?.account_id || "");
+  const [done, setDone] = useState(null);
   const [amount, setAmount] = useState("");
   // Data sugerida de um lançamento novo = hoje do USUÁRIO (F-H3), nunca o relógio/fuso do aparelho.
   const userToday = useUserToday();
@@ -92,9 +100,10 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
     }
   }, [crossCurrency, quotation, amountNum, toAmount]);
 
-  function handleSubmit() {
+  async function handleSubmit() {
     if (!canSave) return;
-    onSubmit({
+    const toPortfolio = isPortfolioAccountType(byId[toId]?.type);
+    const created = await onSubmit({
       from_account_id: fromId,
       to_account_id: toId,
       amount: amountNum,
@@ -102,6 +111,8 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
       date: `${date}T12:00:00`,
       note: note.trim() || null,
     });
+    // R-TR1: só vira “Transferência feita” quando a Para é da carteira E a gravação deu certo.
+    if (created && toPortfolio) setDone({ created, fromId, toId });
   }
 
   function optionLabel(a) {
@@ -109,6 +120,21 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
     // Na moeda da conta: no seletor de transferência, unidade errada é o que
     // faz alguém mandar 100 achando que são reais.
     return `${m.emoji}  ${a.name} — ${formatMoney(a.balance, a.currency) ?? "—"}`;
+  }
+
+  if (done) {
+    return (
+      <TransferDoneStep
+        created={done.created}
+        fromName={byId[done.fromId]?.name ?? ""}
+        toName={byId[done.toId]?.name ?? ""}
+        shortName={shortNameOf?.(done.toId) ?? null}
+        today={userToday}
+        isMobile={isMobile}
+        onClose={onClose}
+        onDeclare={(target) => { onClose(); onDeclare?.(target); }}
+      />
+    );
   }
 
   return (
