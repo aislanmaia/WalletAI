@@ -133,3 +133,14 @@ describe("barLayout — barras proporcionais e linha na mesma escala", () => {
     expect(barLayout([0, 0], 0, 100)).toEqual({ heights: [0, 0], line: 0 });
   });
 });
+
+describe("growthRows — ausência não vira zero", () => {
+  it("a média sem valor (amount: null) não conta como 0: a categoria não 'cresceu' R$ 50", () => {
+    const alerts = [{ category: { tag_id: "t1", name: "Lazer" }, trend: { spent: money(50), average: { amount: null, currency: "BRL" } } }];
+    expect(growthRows(alerts, [], "BRL")).toEqual([]);
+  });
+  it("com a média conhecida (inclusive 0) a alta aparece", () => {
+    const alerts = [{ category: { tag_id: "t1", name: "Lazer" }, trend: { spent: money(50), average: money("0.00") } }];
+    expect(growthRows(alerts, [], "BRL")).toEqual([{ tagId: "t1", name: "Lazer", increase: 50, currency: "BRL" }]);
+  });
+});

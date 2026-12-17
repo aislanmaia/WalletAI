@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { cleanup, render, screen } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../../../pages/DashboardPage.jsx";
-import { FAKE_TODAY, apiTransaction, dashboardApi } from "../../../../test/fakeDashboardApi.js";
+import { overviewApi, overviewForPeriod } from "../../../../test/fakeOverviewApi.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -40,12 +40,9 @@ afterEach(() => {
 
 describe("RhythmSection — eixo X", () => {
   it("passa as marcas do planXTicks e manda o recharts não descartar nenhuma (interval 0)", async () => {
-    const api = dashboardApi({
-      summary: { total_income: 3000, total_expenses: 2000, total_refunds: 0, balance: 1000, total_transactions: 1 },
-      transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 2000, date: "2026-04-10" })],
-    });
+    const api = overviewApi({ respond: (q) => overviewForPeriod({ today: "2026-04-28", start: q.date_start, end: q.date_end, spent: 2000 }) });
     server.resetHandlers(...api.handlers);
-    render(<DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} declaredMonthlyIncome={4800} />);
+    render(<DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} />);
     await screen.findByTestId("rhythm-label-spent");
     expect(axisProps.x.ticks).toEqual([1, 15, 28, 30]);
     expect(axisProps.x.interval).toBe(0);

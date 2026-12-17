@@ -11,6 +11,8 @@ import apiClient from "../../../../api/client";
 import { finclaRouter } from "../../../routing/finclaRouter.jsx";
 import { VIEWED_CLIENT_KEY } from "../viewedClientStore.js";
 
+import { overviewEmpty } from "../../../../test/fakeOverviewApi.js";
+import { orgDayBehindDevice } from "../../cardHub/__tests__/orgTodayMock.js";
 import { ACCOUNT_ID, BRUNO, CAMILA, CARD_ID, CATEGORY_ID, PERSONAL } from "./clientViewIds.js";
 
 export { ACCOUNT_ID, BRUNO, CAMILA, CARD_ID, CATEGORY_ID, PERSONAL };
@@ -57,7 +59,11 @@ export function createFakeServer() {
     },
   };
 
-  const respond = (url) => {
+  const respond = (url, params = null) => {
+    if (url === "/overview") {
+      // The whole Visão Geral in one call: an organization with nothing yet (the tests that need more override it).
+      return overviewEmpty({ today: orgDayBehindDevice(new Date()), start: params?.date_start, end: params?.date_end, organizationId: params?.organization_id, declaredIncome: ORGS[params?.organization_id]?.monthly_income ? Number(ORGS[params.organization_id].monthly_income.amount) : null });
+    }
     if (url === "/users/me") return server.user;
     if (url === "/memberships/my-organizations") {
       const organizations = server.memberships.map(([id, role]) => membership(id, role));
@@ -94,7 +100,7 @@ export function createFakeServer() {
     // The impact preview is not under test here; the drawer copes with it being unavailable.
     const custom = (await server.override?.(request)) ?? (["/financial-impact/simulate", "/budgets/preview-transaction"].includes(url) ? { status: 422, data: { detail: "unavailable" } } : undefined);
     const status = custom?.status ?? 200;
-    const data = custom && "data" in custom ? custom.data : respond(url);
+    const data = custom && "data" in custom ? custom.data : respond(url, config.params ?? null);
     const response = { data: structuredClone(data), status, statusText: String(status), headers: {}, config };
     if (status >= 400) throw new AxiosError(`HTTP ${status}`, AxiosError.ERR_BAD_RESPONSE, config, null, response);
     return response;

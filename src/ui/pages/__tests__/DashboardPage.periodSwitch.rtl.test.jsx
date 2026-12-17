@@ -7,13 +7,13 @@ import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
-import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+import { money } from "../../../test/fakeOverviewApi.js";
+import { APRIL_TODAY as FAKE_TODAY, balanceOf, periodApi, situation } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
- * Carregamento da Visão Geral: dado que ainda não chegou NUNCA aparece como "sem dados".
- * A API é dublada pela rede (MSW) com respostas ADIADAS (promessas que o teste resolve), e um
- * `Profiler` registra a tela a CADA commit — o `act` do RTL esconderia o primeiro quadro, o log não.
+ * Troca de período: o dado anterior (saldo, etiqueta e frase do topo) fica na tela, esmaecido, até o novo chegar. A API é
+ * dublada pela rede (MSW) e a resposta do período novo é ADIADA (promessa que o teste resolve) para olhar o meio do caminho.
  */
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -41,20 +41,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function deferred() {
-  let resolve;
-  const promise = new Promise((r) => { resolve = r; });
-  return { promise, resolve };
-}
-
-
-const serve = (overrides = {}) => {
-  const api = dashboardApi({
-    summary: { ...defaultSummary(), total_income: 1000, total_expenses: 400, balance: 600, total_transactions: 3 },
-    balanceSummary: balanceSummary(5000),
-    orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a1", name: "Conta corrente", balance: 5000 })] },
-    accounts: [{ id: "a1", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
-    ...overrides,
+const serve = (options = {}) => {
+  const api = periodApi({
+    totalIncome: 1000,
+    spent: 400,
+    declaredIncome: 4800,
+    over: {
+      balance: balanceOf({ accounts: [{ id: "a1", name: "Conta corrente", institution: "Banco", balance: 5000 }] }),
+      // Gastou R$ 2.000 abaixo do previsto (R$ 2.400 até hoje): o servidor manda a frase "tranquilo" e o veredito "bom".
+      assessment: { situation: situation("spending_below_expected", { diff: money(2000) }), verdict: "good", status: "good" },
+    },
+    ...options,
   });
   server.resetHandlers(...api.handlers);
   return api;
@@ -69,10 +66,10 @@ const skeletons = () => document.querySelectorAll("[data-phase]");
 
 describe("troca de período: Saldo total, etiqueta e frase do topo (pacote 1)", () => {
   it("o anterior fica esmaecido em 0,55 até o novo chegar; nunca esqueleto na mesma organização", async () => {
-    serve();
+    const api = serve();
     render(
       <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-        <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-switch" declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+        <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-switch" onNewTx={vi.fn()} />
       </FinclaPageContext.Provider>,
     );
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
@@ -83,7 +80,7 @@ describe("troca de período: Saldo total, etiqueta e frase do topo (pacote 1)", 
     expect(dimmed(screen.getByTestId("overview-balance-BRL"))).toBe(false);
 
     let release;
-    serve({ gate: new Promise((r) => { release = r; }) });
+    api.state.gate = new Promise((r) => { release = r; });
     fireEvent.click(document.querySelector('button[aria-haspopup="dialog"]'));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /Mês passado/ }));
     await waitFor(() => expect(screen.getByTestId("period-dim")).toHaveAttribute("aria-busy", "true"));

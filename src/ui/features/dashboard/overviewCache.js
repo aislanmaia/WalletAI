@@ -12,6 +12,9 @@ import { onCreditCardCreated } from "../../../api/creditCardEvents";
  *  - O guardado é a última resposta COMPLETA: se depois dela chega uma degradada (com `section_errors`) para a mesma
  *    chave, a completa anterior continua guardada. É de propósito (uma revisita mostra o último bom e revalida), e a
  *    degradada aparece só enquanto a tela está montada.
+ *  - Cada entrada leva o CARIMBO em que foi lida `{ token, currency, day }` (versão de "transação salva", moeda base e dia
+ *    da organização). Outro DIA: a entrada não vale (o "até hoje" de ontem nunca aparece hoje). Outro token ou outra
+ *    moeda base: vale só como quadro esmaecido (`stale`) até a leitura nova chegar, nunca como atual.
  *  - Cartão criado derruba as entradas da organização (o card de faturas muda de "sem cartão").
  */
 const MAX_ENTRIES = 24;
@@ -58,12 +61,28 @@ export function readOverviewCache(key) {
   return hit.value;
 }
 
+/** `{ value, stamp, stale }` ou `null`. Dia diferente do carimbo = sem entrada; token/moeda diferentes = `stale`. */
+export function readOverviewFor(key, current) {
+  const hit = entries.get(key);
+  if (!hit) return null;
+  if (hit.stamp.day !== current?.day) return null;
+  readOverviewCache(key);
+  return { value: hit.value, stamp: hit.stamp, stale: isStaleStamp(hit.stamp, current) };
+}
+
+/** O carimbo é de outro token, ou de outra moeda base (as duas conhecidas e diferentes). */
+export function isStaleStamp(stamp, current) {
+  if (!stamp) return false;
+  if (stamp.token !== current?.token) return true;
+  return Boolean(stamp.currency && current?.currency && stamp.currency !== current.currency);
+}
+
 /** `true` se gravou. Resposta com erro de seção, vazia ou de geração anterior não grava. */
-export function writeOverviewCache(key, value, atGeneration = generation) {
+export function writeOverviewCache(key, value, atGeneration = generation, stamp = {}) {
   if (!value || atGeneration !== generation) return false;
   if (Array.isArray(value.section_errors) && value.section_errors.length > 0) return false;
   entries.delete(key);
-  entries.set(key, { value, organizationId: value.organization_id ?? null });
+  entries.set(key, { value, stamp: { token: stamp.token, currency: stamp.currency ?? null, day: stamp.day }, organizationId: value.organization_id ?? null });
   while (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value);
   return true;
 }

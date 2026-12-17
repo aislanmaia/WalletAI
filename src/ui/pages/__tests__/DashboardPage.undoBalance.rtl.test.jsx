@@ -4,10 +4,10 @@ import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
-import { HttpResponse, http } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
-import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+import { FAKE_TODAY, FIXTURE_ORG_ID, invoiceItem, money, overviewApi, overviewResponse } from "../../../test/fakeOverviewApi.js";
+import { balanceOf } from "../../../test/fakeOverviewScreenA.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
@@ -41,41 +41,36 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const PRINCIPAL = { id: 7, public_id: "00000000-0000-4000-8000-000000000007", description: "Principal", brand: "Visa", last4: "4821", currency: "BRL", credit_limit: { amount: "4000.00", currency: "BRL" }, available_limit: { amount: "2000.00", currency: "BRL" }, limit_usage_percent: 50 };
-const INVOICE = { month: "2026-04", due_date: "2026-04-15", closing_date: "2026-04-10", status: "closed", is_overdue: false, paid_date: null, total_amount: { amount: "1638.25", currency: "BRL" } };
 const BEFORE = 5000;
 const AFTER_PAY = 3361.75;
+const AMOUNT = 1638.25;
 
-/** O saldo que o servidor devolve depende de a fatura estar paga agora (pagamentos - desfeitos). */
-const serverBalance = () => (api.calls.markPaid.length - api.calls.unmarkPaid.length > 0 ? AFTER_PAY : BEFORE);
+/** O saldo e as faturas que o servidor devolve dependem de a fatura estar paga agora (pagamentos - desfeitos): paga some de `invoices_due` e dos avisos. */
+const paidNow = () => api.calls.markPaid.length - api.calls.unmarkPaid.length > 0;
+
+function respond() {
+  const due = invoiceItem({ amount: money(AMOUNT), due_date: "2026-12-15", days_until_due: 0, due_soon: true });
+  const base = overviewResponse();
+  const unpaid = !paidNow();
+  return overviewResponse({
+    balance: balanceOf({ total: unpaid ? BEFORE : AFTER_PAY, accounts: [{ account_id: "a0", name: "Conta corrente", institution: "Banco", balance: unpaid ? BEFORE : AFTER_PAY }] }),
+    assessment: unpaid
+      ? { situation: { code: "invoice_due_today", level: "urgent", figures: { card_id: 7, public_id: due.public_id, card_description: "Principal", brand: "Visa", last4: "4821", short_name_needs_last4: false, invoice_month: "2026-12", amount: money(AMOUNT), invoice_status: "closed", can_mark_paid: true } }, status: "needs_attention", verdict: "attention" }
+      : {},
+    invoices_due: { items: unpaid ? [due] : [], total_due_by_currency: unpaid ? [money(AMOUNT)] : [] },
+    alerts: { items: unpaid ? [{ ...base.alerts.items[0], invoice: { ...base.alerts.items[0].invoice, amount: money(AMOUNT), due_date: "2026-12-15", days_until_due: 0 } }] : [] },
+  });
+}
 
 function serve() {
-  api = dashboardApi({
-    summary: { ...defaultSummary(), total_transactions: 3 },
-    balanceSummary: balanceSummary(BEFORE),
-    accounts: [{ id: "a0", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
-    alerts: [],
-    cards: [PRINCIPAL],
-    closedInvoices: { 7: { "2026-04": INVOICE } },
-  });
-  server.resetHandlers(
-    http.get("*/v1/balances", ({ request }) => {
-      if (new URL(request.url).searchParams.get("at_date")) return HttpResponse.json({ detail: "x" }, { status: 503 });
-      const amount = serverBalance();
-      return HttpResponse.json({
-        as_of: "2026-04-15T12:00:00",
-        total: { amount: String(amount), currency: "BRL" },
-        accounts: [apiAccountBalance({ id: "a0", name: "Conta corrente", balance: amount, currency: "BRL" })],
-      });
-    }),
-    ...api.handlers,
-  );
+  api = overviewApi({ respond });
+  server.resetHandlers(...api.handlers);
 }
 
 async function renderDash(props = {}) {
   render(
     <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false, ...props }} dataMode="live" organizationId="org-undo" declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false, ...props }} dataMode="live" organizationId={FIXTURE_ORG_ID} onNewTx={vi.fn()} />
     </FinclaPageContext.Provider>,
   );
   await screen.findByTestId("alerts-card");

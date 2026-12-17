@@ -140,7 +140,8 @@ describe("useOverview — retrySection", () => {
     });
     await act(async () => result.current.retrySection("totals"));
 
-    expect(getOverview.mock.calls[1][0]).toMatchObject({ organizationId: ORG_A, ...DEC, sections: ["totals"] });
+    // `totals` leva junto o que o servidor deriva dela por dentro (`pace`, `assessment`, `alerts`).
+    expect(getOverview.mock.calls[1][0]).toMatchObject({ organizationId: ORG_A, ...DEC, sections: ["totals", "pace", "assessment", "alerts"] });
     const data = result.current.data;
     expect(data.totals).toEqual({ tag: "refeito" });
     expect(data.balance).toEqual({ tag: "full" });
@@ -177,7 +178,11 @@ describe("useOverview — retrySection", () => {
       organization_id: ORG_A,
       period: {},
       totals: null,
-      section_errors: [{ section: "totals", code: "input_unavailable", field: null, inputs: ["period_summary"] }],
+      pace: null,
+      section_errors: [
+        { section: "totals", code: "input_unavailable", field: null, inputs: ["period_summary"] },
+        { section: "pace", code: "piece_failed", field: null, inputs: ["totals"] },
+      ],
     });
     await act(async () => result.current.retrySection("totals"));
     expect(result.current.data.section_errors.map((e) => `${e.section}:${e.code}`).sort()).toEqual([
@@ -554,5 +559,68 @@ describe("cache writes are ordered across hook instances", () => {
     await act(async () => b.resolve(resp(ORG_A, "new")));
     await act(async () => a.resolve(resp(ORG_A, "old")));
     expect(readOverviewCache(K).totals.tag).toBe("new");
+  });
+});
+
+describe("the org day turning (finding 1)", () => {
+  const ctx = { currency: "BRL", refreshToken: 0 };
+  const props = (over = {}) => ({ organizationId: ORG_A, ...DEC, recentLimit: 4, upcomingDays: 14, ...over });
+  it("a new call is made when the day changes with the same period, and the old data is dimmed meanwhile", async () => {
+    getOverview.mockResolvedValueOnce(resp(ORG_A, "d14"));
+    const view = mount({ ...ctx, day: "2026-12-14" });
+    await waitFor(() => expect(view.result.current.data?.totals.tag).toBe("d14"));
+    const next = deferred();
+    getOverview.mockReturnValueOnce(next.promise);
+    view.rerender(props({ ...ctx, day: "2026-12-15" }));
+    await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
+    // Enquanto o dia novo carrega, o dado de ontem fica, mas não vale como atual.
+    expect(view.result.current.data.totals.tag).toBe("d14");
+    expect(view.result.current.isPlaceholder).toBe(true);
+    await act(async () => next.resolve(resp(ORG_A, "d15")));
+    expect(view.result.current.data.totals.tag).toBe("d15");
+    expect(view.result.current.isPlaceholder).toBe(false);
+  });
+
+  it("a response answered after the day turned is cached with the context of the REQUEST, not of its arrival", async () => {
+    const slow = deferred();
+    getOverview.mockReturnValueOnce(slow.promise);
+    const view = mount({ ...ctx, day: "2026-12-14" });
+    // O dia vira; o novo pedido fica pendente. A resposta velha chega depois.
+    getOverview.mockReturnValueOnce(new Promise(() => {}));
+    view.rerender(props({ ...ctx, day: "2026-12-15" }));
+    await act(async () => slow.resolve(resp(ORG_A, "old-day")));
+    view.unmount();
+    // Nova visita no dia 15: a entrada de ontem nunca pode aparecer como atual.
+    getOverview.mockReturnValueOnce(new Promise(() => {}));
+    const again = mount({ ...ctx, day: "2026-12-15" });
+    expect(again.result.current.data).toBeNull();
+  });
+
+  it("a response answered after the base currency changed is cached as stale (dimmed), not as current", async () => {
+    const slow = deferred();
+    getOverview.mockReturnValueOnce(slow.promise);
+    const view = mount({ ...ctx, currency: "BRL", day: "2026-12-15" });
+    view.rerender(props({ ...ctx, currency: "USD", day: "2026-12-15" }));
+    await act(async () => slow.resolve(resp(ORG_A, "brl")));
+    view.unmount();
+    getOverview.mockReturnValueOnce(new Promise(() => {}));
+    const again = mount({ ...ctx, currency: "USD", day: "2026-12-15" });
+    expect(again.result.current.data?.totals.tag).toBe("brl");
+    expect(again.result.current.isPlaceholder).toBe(true);
+  });
+});
+
+describe("a response that arrives stale reloads once (round 2)", () => {
+  const props = (over = {}) => ({ organizationId: ORG_A, ...DEC, recentLimit: 4, upcomingDays: 14, refreshToken: 0, day: "2026-12-15", ...over });
+  it("the base currency changed in flight: exactly one new call with the current context, then not dimmed", async () => {
+    const slow = deferred();
+    getOverview.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(resp(ORG_A, "usd"));
+    const view = mount({ currency: "BRL", refreshToken: 0, day: "2026-12-15" });
+    view.rerender(props({ currency: "USD" }));
+    await act(async () => slow.resolve(resp(ORG_A, "brl")));
+    await waitFor(() => expect(view.result.current.data.totals.tag).toBe("usd"));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(getOverview).toHaveBeenCalledTimes(2);
+    expect(view.result.current.isPlaceholder).toBe(false);
   });
 });

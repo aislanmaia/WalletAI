@@ -3,19 +3,20 @@
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { delay, http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
-import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+import { FIXTURE_ORG_ID, money, overviewApi } from "../../../test/fakeOverviewApi.js";
+import { APRIL_NOW, scene } from "../../../test/fakeOverviewScreenA.js";
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * "Ajustar orçamento" a partir do aviso (#377), com a API dublada pela rede (MSW) e o hook de
- * dados REAL. O servidor de mentira guarda o limite e o devolve nos avisos, para provar que o
- * card e a gaveta mostram o limite novo sem recarregar a página.
+ * dados REAL. O servidor de mentira guarda o limite e o devolve no `GET /v1/overview` (aviso e orçamento
+ * na mesma resposta), para provar que o card e a gaveta mostram o limite novo sem recarregar a página.
  */
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -33,7 +34,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
+  vi.setSystemTime(deviceAheadOfOrg(APRIL_NOW));
   localStorage.clear();
 });
 afterEach(() => {
@@ -47,8 +48,6 @@ const LAZER_TAG = LAZER.category.tag_id;
 const SPENT = 516;
 const ADJUST = "Ajustar orçamento de Lazer";
 
-const money = (amount) => ({ amount: Number(amount).toFixed(2), currency: "BRL" });
-
 /** O aviso do Lazer com o limite que o servidor de mentira guarda agora. */
 function lazerAlert(limit) {
   const usage = Math.round((SPENT / limit) * 100);
@@ -58,67 +57,43 @@ function lazerAlert(limit) {
   };
 }
 
-function budgetRow(state) {
+/** O orçamento do Lazer em `budgets.items`, como o servidor o devolve (limite do mês, limite normal e o ajuste do mês, se houver). */
+function budgetItem(state) {
   return {
-    id: "b-lazer",
-    organization_id: "org-adjust",
+    budget_id: "b-lazer",
     tag_id: LAZER_TAG,
-    tag_name: "Lazer",
-    tag_color: null,
-    amount: money(state.limit),
+    name: "Lazer",
+    color: null,
+    currency: "BRL",
+    limit: money(state.limit),
     base_amount: money(state.base),
     month_limit: state.monthLimit ? { month: "2026-04", amount: money(state.monthLimit) } : null,
-    period_type: "monthly",
-    is_active: true,
-    spent_amount: money(SPENT),
-    remaining_amount: money(state.limit - SPENT),
-    usage_percent: 0,
-    status: "ok",
-    created_at: "2026-01-01T00:00:00",
-    updated_at: "2026-01-01T00:00:00",
-    start_date: null,
-    end_date: null,
+    spent: money(SPENT),
+    usage_percent: (SPENT / state.limit) * 100,
+    history: [],
   };
 }
 
-/** Limite do Lazer R$ 600; `put`/`patch` registram o que chegou, na ordem. */
-function serve({ budgets = "ok", putStatus = 200, patchStatus = 200, deleteStatus = 204, activeMonthLimit = null, budgetsDelayMs = 0 } = {}) {
+/** Limite do Lazer R$ 600; `put`/`patch`/`delete` registram o que chegou, na ordem; cada leitura do overview também. */
+function serve({ budgets = "ok", putStatus = 200, patchStatus = 200, deleteStatus = 204, activeMonthLimit = null, average } = {}) {
   // `activeMonthLimit`: o orçamento já começa com um ajuste do mês (limite normal 600).
   const state = { limit: activeMonthLimit ?? 600, base: 600, monthLimit: activeMonthLimit };
   const log = [];
-  const api = dashboardApi({
-    summary: { ...defaultSummary(), total_income: 1000, total_expenses: 400, balance: 600, total_transactions: 3 },
-    balanceSummary: balanceSummary(5000),
-    orgBalances: {
-      as_of: "2026-04-15T12:00:00",
-      total: { amount: "5000", currency: "BRL" },
-      accounts: [apiAccountBalance({ id: "a0", name: "Conta corrente", balance: 5000, currency: "BRL" })],
+  const alert = () => {
+    const a = lazerAlert(state.limit);
+    return average === undefined ? a : { ...a, budget: { ...a.budget, average } };
+  };
+  const api = overviewApi({
+    respond: (q) => {
+      log.push({ call: "GET overview", ...q });
+      const body = scene({ start: q.date_start, end: q.date_end, alerts: [alert()], highestBudgetUsage: Math.round((SPENT / state.limit) * 100) });
+      if (budgets === "none") body.budgets = { items: [], budgeted_tag_ids: [] };
+      else if (budgets === "down") return { ...body, budgets: null, section_errors: [{ section: "budgets", code: "piece_failed", field: null, inputs: [] }] };
+      else body.budgets = { items: [budgetItem(state)], budgeted_tag_ids: [LAZER_TAG] };
+      return body;
     },
-    accounts: [{ id: "a0", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
-    alerts: [LAZER],
   });
   server.resetHandlers(
-    http.get("*/v1/overview/alerts", ({ request }) => {
-      log.push({ call: "GET alerts", today: new URL(request.url).searchParams.get("today") });
-      const alert = lazerAlert(state.limit);
-      return HttpResponse.json({
-        organization_id: "org",
-        as_of_date: "2026-04-15",
-        period_start: "2026-04-01",
-        period_end: "2026-04-30",
-        days_remaining: 16,
-        alerts: [alert],
-        counts: { urgent: 0, attention: 1, on_track: 0 },
-        highest_budget_usage_percent: alert.budget.usage_percent,
-      });
-    }),
-    http.get("*/v1/budgets", async ({ request }) => {
-      if (budgetsDelayMs) await delay(budgetsDelayMs);
-      log.push({ call: "GET budgets", today: new URL(request.url).searchParams.get("today") });
-      if (budgets === "down") return HttpResponse.json({ detail: "fora do ar" }, { status: 503 });
-      const rows = budgets === "none" ? [] : [budgetRow(state)];
-      return HttpResponse.json({ budgets: rows, summary: { total_budgeted: 0, total_spent: 0, total_remaining: 0, budgets_exceeded: 0, budgets_warning: 0, budgets_ok: 0 } });
-    }),
     http.put("*/v1/budgets/:id/month-limits/:month", async ({ request, params }) => {
       const body = await request.json();
       const org = new URL(request.url).searchParams.get("organization_id");
@@ -126,7 +101,7 @@ function serve({ budgets = "ok", putStatus = 200, patchStatus = 200, deleteStatu
       if (putStatus !== 200) return HttpResponse.json({ detail: "falhou" }, { status: putStatus });
       state.monthLimit = Number(body.amount);
       state.limit = Number(body.amount);
-      return HttpResponse.json(budgetRow(state));
+      return HttpResponse.json({ id: "b-lazer" });
     }),
     http.patch("*/v1/budgets/:id", async ({ request, params }) => {
       const body = await request.json();
@@ -140,7 +115,7 @@ function serve({ budgets = "ok", putStatus = 200, patchStatus = 200, deleteStatu
         state.limit = Number(body.amount);
         state.monthLimit = null;
       }
-      return HttpResponse.json(budgetRow(state));
+      return HttpResponse.json({ id: "b-lazer" });
     }),
     http.delete("*/v1/budgets/:id/month-limits/:month", ({ request, params }) => {
       const org = new URL(request.url).searchParams.get("organization_id");
@@ -159,7 +134,7 @@ function serve({ budgets = "ok", putStatus = 200, patchStatus = 200, deleteStatu
 async function renderDash(extra = {}) {
   render(
     <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-adjust" declaredMonthlyIncome={4800} onNewTx={vi.fn()} {...extra} />
+      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} declaredMonthlyIncome={4800} onNewTx={vi.fn()} {...extra} />
     </FinclaPageContext.Provider>,
   );
   await screen.findByTestId("alerts-card");
@@ -204,10 +179,10 @@ describe("Ajustar orçamento a partir do aviso", () => {
     await waitFor(() => expect(cardLines()).toContain("AtençãoLazer em 74% do orçamento"));
     expect(screen.getByTestId("alert-limit")).toHaveTextContent("R$ 700");
     const writes = log.filter((l) => !String(l.call).startsWith("GET"));
-    expect(writes).toEqual([{ call: "PUT month-limit", id: "b-lazer", month: "2026-04", org: "org-adjust", body: { amount: 700 } }]);
+    expect(writes).toEqual([{ call: "PUT month-limit", id: "b-lazer", month: "2026-04", org: FIXTURE_ORG_ID, body: { amount: 700 } }]);
     // A leitura dos avisos veio DEPOIS da gravação.
     const putAt = log.findIndex((l) => l.call === "PUT month-limit");
-    expect(log.slice(putAt + 1).some((l) => l.call === "GET alerts" && l.today === "2026-04-15")).toBe(true);
+    expect(log.slice(putAt + 1).some((l) => l.call === "GET overview" && l.date_start === "2026-04-01")).toBe(true);
   });
 
   it("'Abril em diante': PATCH {amount} no orçamento, sem PUT de mês; o aviso mostra o limite novo", async () => {
@@ -220,9 +195,9 @@ describe("Ajustar orçamento a partir do aviso", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
     await waitFor(() => expect(screen.getByTestId("alert-limit")).toHaveTextContent("R$ 751"));
     expect(log.filter((l) => l.call === "PUT month-limit")).toEqual([]);
-    expect(log.filter((l) => l.call === "PATCH budget")).toEqual([{ call: "PATCH budget", id: "b-lazer", org: "org-adjust", body: { amount: 750.5 }, today: "2026-04-15" }]);
-    // O orçamento é lido com a data LOCAL de hoje (a mesma do aviso).
-    expect(log.some((l) => l.call === "GET budgets" && l.today === "2026-04-15")).toBe(true);
+    expect(log.filter((l) => l.call === "PATCH budget")).toEqual([{ call: "PATCH budget", id: "b-lazer", org: FIXTURE_ORG_ID, body: { amount: 750.5 }, today: "2026-04-15" }]);
+    // Depois de gravar a tela relê o overview (aviso e orçamento juntos), pelo mesmo período.
+    expect(log.filter((l) => l.call === "GET overview").length).toBeGreaterThan(1);
     expect(state.base).toBe(750.5);
   });
 
@@ -238,11 +213,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
   });
 
   it("média com centavos preenche com centavos ('577,50') e o PUT sai com 577.5", async () => {
-    const { log } = serve();
-    server.use(http.get("*/v1/overview/alerts", () => HttpResponse.json({
-      organization_id: "org", as_of_date: "2026-04-15", period_start: "2026-04-01", period_end: "2026-04-30", days_remaining: 16,
-      alerts: [{ ...LAZER, budget: { ...LAZER.budget, average: money(577.5) } }], counts: { urgent: 0, attention: 1, on_track: 0 }, highest_budget_usage_percent: 86,
-    })));
+    const { log } = serve({ average: money(577.5) });
     await renderDash();
     const dialog = await openAdjust();
     fireEvent.click(within(dialog).getByRole("button", { name: /Sua média/ }));
@@ -253,12 +224,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
   });
 
   it("sem média no aviso a pílula não aparece", async () => {
-    serve();
-    const sem = { ...LAZER, budget: { ...LAZER.budget, average: null } };
-    server.use(http.get("*/v1/overview/alerts", () => HttpResponse.json({
-      organization_id: "org", as_of_date: "2026-04-15", period_start: "2026-04-01", period_end: "2026-04-30", days_remaining: 16,
-      alerts: [sem], counts: { urgent: 0, attention: 1, on_track: 0 }, highest_budget_usage_percent: 86,
-    })));
+    serve({ average: null });
     await renderDash();
     const dialog = await openAdjust();
     expect(within(dialog).queryByRole("button", { name: /Sua média/ })).toBeNull();
@@ -277,13 +243,13 @@ describe("Ajustar orçamento a partir do aviso", () => {
     const { log } = serve();
     await renderDash();
     const dialog = await openAdjust();
-    const readsBefore = log.filter((l) => l.call === "GET alerts").length;
+    const readsBefore = log.filter((l) => l.call === "GET overview").length;
     writeLimit(dialog, "999");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull();
     expect(screen.getByTestId("alert-limit")).toHaveTextContent("R$ 600");
     expect(log.filter((l) => l.call === "PUT month-limit" || l.call === "PATCH budget")).toEqual([]);
-    expect(log.filter((l) => l.call === "GET alerts")).toHaveLength(readsBefore);
+    expect(log.filter((l) => l.call === "GET overview")).toHaveLength(readsBefore);
   });
 
   it("Esc fecha só a janela (a gaveta continua) e não grava", async () => {
@@ -322,7 +288,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
     expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeEnabled();
   });
 
-  it("sem orçamento da categoria (ou com a leitura fora do ar) o botão não aparece", async () => {
+  it("sem orçamento da categoria (ou com a seção de orçamentos fora do ar) o botão não aparece", async () => {
     serve({ budgets: "none" });
     await renderDash();
     openLazer();
@@ -340,14 +306,13 @@ describe("Ajustar orçamento a partir do aviso", () => {
     expect(within(detail2).queryByRole("button", { name: "Ajustar orçamento" })).toBeNull();
   });
 
-  it("as ações só aparecem quando a leitura dos orçamentos termina, juntas e na ordem (nada se desloca depois)", async () => {
-    serve({ budgetsDelayMs: 150 });
+  it("as ações aparecem juntas e na ordem, já com o aviso (nada se desloca depois): o orçamento vem na mesma resposta", async () => {
+    // Antes os orçamentos eram outra leitura e as ações esperavam por ela; agora aviso e orçamento chegam juntos.
+    serve();
     await renderDash();
     openLazer();
     const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).queryByTestId("alert-actions")).toBeNull();
-    expect(within(detail).queryByRole("button", { name: /Ver lançamentos/ })).toBeNull();
-    const actions = await within(detail).findByTestId("alert-actions");
+    const actions = within(detail).getByTestId("alert-actions");
     expect(within(actions).getAllByRole("button").map(norm)).toEqual(["Ajustar orçamento", "Ver lançamentos de Lazer"]);
   });
 
@@ -432,7 +397,7 @@ describe("ajuste do mês já ativo e 'daqui em diante'", () => {
     expect(state.monthLimit).toBe(400);
     // O estado real foi relido depois do erro.
     const deleteAt = log.findIndex((l) => l.call === "DELETE month-limit");
-    expect(log.slice(deleteAt + 1).some((l) => l.call === "GET alerts")).toBe(true);
+    expect(log.slice(deleteAt + 1).some((l) => l.call === "GET overview")).toBe(true);
   });
 });
 
@@ -440,7 +405,7 @@ describe("período de outro mês", () => {
   it("com o seletor em março, o ajuste 'só este mês' é do mês do aviso (abril): PUT .../2026-04 e rótulo 'Só abril'", async () => {
     localStorage.setItem(
       "fincla.dashboard.period.v1",
-      JSON.stringify({ version: 1, orgs: { "org-adjust": { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
+      JSON.stringify({ version: 1, orgs: { [FIXTURE_ORG_ID]: { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
     );
     const { log } = serve();
     await renderDash();

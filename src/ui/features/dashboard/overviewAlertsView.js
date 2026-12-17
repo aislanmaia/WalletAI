@@ -20,7 +20,8 @@ export const CARD_MAX_LINES = 3;
 const MONTHS_LONG = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-const num = (money) => (money ? Number(money.amount) : null);
+// `amount: null` é "não sei": vira `null` (e "—"), nunca `Number(null)` = 0.
+const num = (money) => (money && money.amount != null && money.amount !== "" ? Number(money.amount) : null);
 const ABSENT = "—";
 /** Com centavos (lançamentos). Ausência é "—", nunca zero. */
 export const moneyText = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(num(money), money.currency) : ABSENT);
@@ -347,7 +348,7 @@ export function rhythmDetailTitle(tone, fullMonth = true) {
  * valores, `null`: a linha não aparece. `currency` = a moeda base da organização (os números do
  * detalhe nunca assumem "R$").
  */
-export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null, receipt = null }) {
+export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null, receipt = null, figures = null }) {
   if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.diff) || !Number.isFinite(spent)) return null;
   // A diferença já arredondada por `periodRhythm`: a frase do topo, a cor e esta linha leem o mesmo número.
   const diff = pace.diff;
@@ -362,6 +363,8 @@ export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthl
       elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range, currency, tone, fullMonth, series,
       // Previsão e diferença saem de um gasto convertido: o detalhe leva a cotação e a data que o produziram.
       receipt,
+      // Previsão e "onde mais cresceu" já vêm prontos do servidor (`pace.forecast` / `pace.growth`).
+      forecast: figures?.forecast ?? null, growth: figures?.growth ?? [],
     },
     // O título de 20 px do detalhe (D) é outro texto: a linha do card só diz quanto passou do previsto.
     detailParts: [{ text: rhythmDetailTitle(tone, fullMonth) }],

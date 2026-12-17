@@ -10,7 +10,7 @@ export const ABSENT = "—";
 export const DUE_WARNING_DAYS = 7;
 
 const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-const FALLBACK_COLORS = ["#2563EB", "#7C3AED", "#D97706", "#0F766E", "#DC2626"];
+export const FALLBACK_COLORS = ["#2563EB", "#7C3AED", "#D97706", "#0F766E", "#DC2626"];
 
 const parseYmd = (v) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ""));

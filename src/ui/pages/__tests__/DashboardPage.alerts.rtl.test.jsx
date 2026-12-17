@@ -5,18 +5,19 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
-import { HttpResponse, delay, http } from "msw";
+import { HttpResponse, http } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
-import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+import { FIXTURE_ORG_ID, money, overviewApi } from "../../../test/fakeOverviewApi.js";
+import { APRIL_NOW, dueItem, scene } from "../../../test/fakeOverviewScreenA.js";
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
- * Card de avisos, gaveta e detalhe (#376), com a API dublada pela rede (MSW) e o hook de dados
- * REAL. Os avisos vêm do exemplo canônico do contrato (`overview_alerts.example.json`): a ordem
- * que o servidor manda é a que a tela mostra.
+ * Card de avisos, gaveta e detalhe (#376), com a API dublada pela rede (MSW) e o hook de dados REAL: os avisos vêm em
+ * `alerts.items` da chamada única `GET /v1/overview` (a ordem que o servidor manda é a que a tela mostra) e os itens
+ * partem do exemplo canônico do contrato (`overview_alerts.example.json`). Relógio: 15/04/2026.
  */
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -36,7 +37,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
+  vi.setSystemTime(deviceAheadOfOrg(APRIL_NOW));
   localStorage.clear();
   onNav.mockClear();
 });
@@ -56,26 +57,19 @@ const baseProps = {
   onNav,
   stateCtrl: { mounted: true, isMobile: false },
   dataMode: "live",
-  organizationId: "org-alerts",
+  organizationId: FIXTURE_ORG_ID,
   declaredMonthlyIncome: 4800,
   onNewTx: vi.fn(),
 };
 
-function serve(overrides = {}) {
-  api = dashboardApi({
-    summary: { ...defaultSummary(), total_income: 1000, total_expenses: 400, balance: 600, total_transactions: 3 },
-    balanceSummary: balanceSummary(5000),
-    orgBalances: {
-      as_of: "2026-04-15T12:00:00",
-      total: { amount: "5000", currency: "BRL" },
-      accounts: [apiAccountBalance({ id: "a0", name: "Conta corrente", balance: 5000, currency: "BRL" })],
-    },
-    accounts: [{ id: "a0", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
-    alerts: ALL,
-    ...overrides,
-  });
+/** `opts` = a cena (ver `scene`); sem `alerts` valem os 5 avisos do exemplo do contrato. */
+function serve(opts = {}, fn = null) {
+  const o = { alerts: ALL, ...opts };
+  api = overviewApi({ respond: (q) => (fn ? fn(q, o) : scene({ ...o, start: q.date_start, end: q.date_end })) });
   server.resetHandlers(...api.handlers);
 }
+/** O que o servidor manda quando a pessoa não tem renda declarada: sem ritmo. */
+const NO_INCOME = { declaredIncome: null };
 
 async function renderDash(props = {}) {
   render(
@@ -104,7 +98,7 @@ describe("avisos dentro do card principal", () => {
   });
 
   it("no celular ficam abaixo da barra e antes da ação do estado", async () => {
-    serve({ summary: { ...defaultSummary(), total_income: 0, total_expenses: 512.4, balance: -512.4, total_transactions: 3 } });
+    serve({ income: 0, expenses: 512.4 });
     await renderDash({ stateCtrl: { mounted: true, isMobile: true } });
     const block = screen.getByTestId("alerts-card");
     const bar = screen.getByTestId("overview-income-bar");
@@ -126,7 +120,8 @@ describe("card de avisos", () => {
     ]);
     expect(screen.getByTestId("alerts-more")).toHaveTextContent("+1 aviso");
     expect(screen.getByRole("button", { name: /Ver todos os avisos/ })).toBeInTheDocument();
-    expect(api.calls.alerts[0].today).toBe("2026-04-15");
+    expect(api.calls.overview).toHaveLength(1);
+    expect(api.calls.overview[0]).toMatchObject({ date_start: "2026-04-01", date_end: "2026-04-30" });
   });
 
   it("o '+N' diz o nível do que ficou de fora", async () => {
@@ -145,18 +140,18 @@ describe("card de avisos", () => {
   });
 
   it("a linha do ritmo segue o tom do ritmo: Atenção (âmbar) e Urgente (vermelho) com 'a mais'", async () => {
-    serve({ summary: { ...defaultSummary(), total_income: 1000, total_expenses: 2500, balance: -1500, total_transactions: 3 } });
+    serve({ income: 1000, expenses: 2500 });
     await renderDash();
     // O ritmo entra na posição do nível dele: Atenção vem depois do Urgente do servidor.
     expect(lines().slice(0, 2)).toEqual(["UrgenteDelivery passou R$ 140 do limite", "AtençãoGastou R$ 100 a mais que o previsto até hoje"]);
     cleanup();
-    serve({ summary: { ...defaultSummary(), total_income: 1000, total_expenses: 3000, balance: -2000, total_transactions: 3 } });
+    serve({ income: 1000, expenses: 3000 });
     await renderDash();
     expect(lines()[0]).toBe("UrgenteGastou R$ 600 a mais que o previsto até hoje");
   });
 
   it("sem renda a linha do ritmo não aparece", async () => {
-    serve();
+    serve(NO_INCOME);
     await renderDash({ declaredMonthlyIncome: null });
     expect(lines()[0]).toBe("UrgenteDelivery passou R$ 140 do limite");
     expect(screen.queryByText(/que o previsto/)).toBeNull();
@@ -171,7 +166,7 @@ describe("card de avisos", () => {
   it("com um período encerrado escolhido os avisos ganham 'hoje, DD/MM', e a etiqueta some ao voltar ao período atual", async () => {
     localStorage.setItem(
       "fincla.dashboard.period.v1",
-      JSON.stringify({ version: 1, orgs: { "org-alerts": { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
+      JSON.stringify({ version: 1, orgs: { [FIXTURE_ORG_ID]: { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
     );
     serve();
     await renderDash();
@@ -188,7 +183,7 @@ describe("card de avisos", () => {
     ["personalizado", "2026-05-02", "2026-05-20"],
     ["personalizado", "2026-03-20", "2026-04-10"],
   ])("a etiqueta 'hoje' também aparece quando o período não é o mês corrente em andamento (%s %s a %s)", async (presetId, customStart, customEnd) => {
-    localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { "org-alerts": { presetId, customStart, customEnd } } }));
+    localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { [FIXTURE_ORG_ID]: { presetId, customStart, customEnd } } }));
     serve();
     await renderDash();
     expect(screen.getByTestId("alerts-today-label")).toHaveTextContent("hoje, 15/04");
@@ -197,7 +192,7 @@ describe("card de avisos", () => {
   it("com período encerrado a linha do ritmo não aparece; o resto do bloco e a etiqueta ficam", async () => {
     localStorage.setItem(
       "fincla.dashboard.period.v1",
-      JSON.stringify({ version: 1, orgs: { "org-alerts": { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
+      JSON.stringify({ version: 1, orgs: { [FIXTURE_ORG_ID]: { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
     );
     serve();
     await renderDash();
@@ -278,7 +273,9 @@ describe("gaveta A", () => {
   });
 
   it("tocar num aviso de orçamento abre o detalhe na mesma gaveta, com os números e os maiores lançamentos", async () => {
-    serve();
+    // O histórico dos meses do orçamento não veio (`history: null` no servidor): o detalhe oferece "Tentar de novo";
+    // com o limite conhecido, oferece também "Ajustar orçamento".
+    serve({ over: { budgets: { items: [{ budget_id: "bud-lazer", tag_id: LAZER_TAG, name: "Lazer", color: null, currency: "BRL", limit: money(600), base_amount: money(600), month_limit: null, spent: money(516), usage_percent: 86, history: null }], budgeted_tag_ids: [LAZER_TAG] } } });
     await renderDash();
     openCard();
     fireEvent.click(await screen.findByText("Lazer em", { exact: false, selector: "[data-testid=alerts-row] *" }));
@@ -292,10 +289,19 @@ describe("gaveta A", () => {
       "Bar · 9 novR$ 126,00",
       "Cinema · 3 novR$ 64,00",
     ]);
-    expect(within(detail).getAllByRole("button").map(norm)).toEqual(["Avisos", "Tentar de novo", "Ver lançamentos de Lazer"]);
-    // (o "Tentar de novo" é do histórico dos meses: a API de orçamentos está fora do ar neste teste.)
+    expect(within(detail).getAllByRole("button").map(norm)).toEqual(["Avisos", "Tentar de novo", "Ajustar orçamento", "Ver lançamentos de Lazer"]);
     // A mesma gaveta: continua um só diálogo.
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("orçamentos fora do ar: o detalhe oferece 'Tentar de novo' e não oferece 'Ajustar orçamento'", async () => {
+    serve();
+    api.state.sectionErrors = { budgets: "piece_failed" };
+    await renderDash();
+    openCard();
+    fireEvent.click(await screen.findByText("Lazer em", { exact: false, selector: "[data-testid=alerts-row] *" }));
+    const detail = await screen.findByTestId("alert-detail");
+    expect(within(detail).getAllByRole("button").map(norm)).toEqual(["Avisos", "Tentar de novo", "Ver lançamentos de Lazer"]);
   });
 
   it("orçamento estourado mostra quanto passou em vez de 'Ainda cabe'", async () => {
@@ -383,7 +389,7 @@ describe("gaveta A", () => {
   });
 
   it("com UMA linha só no card, tocar no card ou em 'Ver detalhes' abre direto o detalhe; '‹ Avisos' leva à lista", async () => {
-    serve({ alerts: [LAZER] });
+    serve({ alerts: [LAZER], ...NO_INCOME });
     await renderDash({ declaredMonthlyIncome: null });
     expect(lines()).toEqual(["AtençãoLazer em 86% do orçamento"]);
     fireEvent.click(screen.getByText("Ver detalhes"));
@@ -398,18 +404,16 @@ describe("gaveta A", () => {
   });
 
   it("uma linha só e é o positivo: o detalhe lista cada orçamento com o % usado (maior primeiro)", async () => {
-    serve({ alerts: [], highestBudgetUsage: 55 });
     const row = (id, tag, name, spent, limit, pct) => ({
-      id, organization_id: "org-alerts", tag_id: tag, tag_name: name, tag_color: null,
-      amount: { amount: String(limit), currency: "BRL" }, base_amount: { amount: String(limit), currency: "BRL" }, month_limit: null,
-      period_type: "monthly", is_active: true, spent_amount: { amount: String(spent), currency: "BRL" },
-      remaining_amount: { amount: String(limit - spent), currency: "BRL" }, usage_percent: pct, status: "ok",
-      created_at: "2026-01-01T00:00:00", updated_at: "2026-01-01T00:00:00", start_date: null, end_date: null,
+      budget_id: id, tag_id: tag, name, color: null, currency: "BRL",
+      limit: money(limit), base_amount: money(limit), month_limit: null, spent: money(spent), usage_percent: pct, history: [],
     });
-    server.use(http.get("*/v1/budgets", () => HttpResponse.json({
-      budgets: [row("b1", "t-a", "Mercado", 100, 500, 20), row("b2", "t-b", "Lazer", 330, 600, 55), row("b3", "t-c", "Transporte", 90, 300, 30)],
-      summary: { total_budgeted: 0, total_spent: 0, total_remaining: 0, budgets_exceeded: 0, budgets_warning: 0, budgets_ok: 3 },
-    })));
+    serve({
+      alerts: [],
+      highestBudgetUsage: 55,
+      ...NO_INCOME,
+      over: { budgets: { items: [row("b1", "t-a", "Mercado", 100, 500, 20), row("b2", "t-b", "Lazer", 330, 600, 55), row("b3", "t-c", "Transporte", 90, 300, 30)], budgeted_tag_ids: ["t-a", "t-b", "t-c"] } },
+    });
     await renderDash({ declaredMonthlyIncome: null });
     expect(lines()).toEqual(["BomTodos os orçamentos abaixo de 70%"]);
     fireEvent.click(screen.getByText("Ver detalhes"));
@@ -496,7 +500,7 @@ describe("gaveta A", () => {
   });
 
   it("decisão 18, caso do cético: sem renda, 1 Atenção + resultado do mês são 2 linhas ('1 ponto em dia' conta), então abre a LISTA", async () => {
-    serve({ alerts: [LAZER, RESULTADO] });
+    serve({ alerts: [LAZER, RESULTADO], ...NO_INCOME });
     await renderDash({ declaredMonthlyIncome: null });
     expect(lines()).toEqual(["AtençãoLazer em 86% do orçamento", "Bom1 ponto em dia: resultado"]);
     expect(screen.getByRole("button", { name: /Ver todos os avisos/ })).toBeInTheDocument();
@@ -574,12 +578,32 @@ describe("avisos de renda", () => {
 });
 
 describe("aviso de fatura e fonte única das faturas (#374)", () => {
-  const PRINCIPAL = { id: 7, public_id: "00000000-0000-4000-8000-000000000007", description: "Principal", brand: "Visa", last4: "4821", currency: "BRL", credit_limit: { amount: "4000.00", currency: "BRL" }, available_limit: { amount: "2000.00", currency: "BRL" }, limit_usage_percent: 50 };
-  const closedApril = (due) => ({ month: "2026-04", due_date: due, closing_date: "2026-04-10", status: "closed", is_overdue: false, paid_date: null, total_amount: { amount: "1638.25", currency: "BRL" } });
-  const withInvoice = (due, extra = {}) => ({ cards: [PRINCIPAL], closedInvoices: { 7: { "2026-04": closedApril(due) } }, ...extra });
+  // O aviso de fatura vem em `alerts.items` (o servidor decide a posição: depois do Urgente, no início do Atenção) e a
+  // fatura em `invoices_due.items`; a frase do topo é `assessment.situation` (`invoice_due_today`).
+  const invoice = (due, over = {}) => dueItem({ card_id: 7, public_id: "00000000-0000-4000-8000-000000000007", card_description: "Principal", brand: "Visa", last4: "4821", invoice_month: "2026-04", status: "closed", due_date: due, closing_date: "2026-04-10", amount: money("1638.25"), days_until_due: due === "2026-04-15" ? 0 : 5, can_mark_paid: true, ...over });
+  const invoiceAlert = (item) => ({
+    id: "invoice-due-7", level: item.days_until_due === 0 ? "urgent" : "attention", type: "invoice_due",
+    category: null, budget: null, trend: null, income: null, result: null, on_track_categories: [], on_track_baseline_months: [], largest_transactions: [],
+    invoice: { card_id: 7, public_id: item.public_id, card_description: "Principal", brand: "Visa", last4: "4821", short_name_needs_last4: false, invoice_month: item.invoice_month, status: item.status, due_date: item.due_date, days_until_due: item.days_until_due, amount: item.amount },
+    average_per_transaction: null, average_per_transaction_whole: null, consolidation: null, expense_consolidation: null,
+  });
+  const dueSituation = (item) => ({ code: "invoice_due_today", level: "urgent", figures: { card_id: 7, public_id: item.public_id, card_description: "Principal", brand: "Visa", last4: "4821", short_name_needs_last4: false, invoice_month: item.invoice_month, amount: item.amount, invoice_status: item.status, can_mark_paid: true } });
+  /** A cena com a fatura (aviso + card) e, se vence hoje, a frase do topo. */
+  const withInvoice = (due, extra = {}) => {
+    const item = invoice(due);
+    const alerts = extra.alerts ?? [DELIVERY, invoiceAlert(item), LAZER, ALIMENTACAO, RESULTADO, EM_DIA];
+    return { alerts, invoices: [item], ...(due === "2026-04-15" ? { situation: dueSituation(item), verdict: "urgent", status: "needs_attention" } : {}), ...extra };
+  };
   const stmt = () => screen.getByTestId("overview-statement").textContent.replace(/\s+/g, " ").trim();
   const faturasCard = () => screen.getByTestId("invoices-card");
   const invoiceLine = () => lines().filter((l) => l.includes("Fatura do Principal"));
+  /** Pagar tira a fatura, o aviso e a frase do servidor; desfazer a traz de volta (o servidor nunca devolve fatura paga). */
+  const serveWithPaying = (due, extra = {}) => {
+    const full = withInvoice(due, extra);
+    serve({}, (q, o) => (api.calls.markPaid.length - api.calls.unmarkPaid.length > 0
+      ? scene({ ...o, ...full, start: q.date_start, end: q.date_end, alerts: full.alerts.filter((a) => a.type !== "invoice_due"), invoices: [], situation: null, verdict: "good", status: "good" })
+      : scene({ ...o, ...full, start: q.date_start, end: q.date_end })));
+  };
 
   it("mês corrente: o aviso entra no início do Atenção, depois do Urgente, sem etiqueta 'hoje'", async () => {
     serve(withInvoice("2026-04-20"));
@@ -597,7 +621,7 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
   });
 
   it("mês passado: o aviso continua, na mesma posição, com a etiqueta 'hoje, 15/04'", async () => {
-    localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { "org-alerts": { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }));
+    localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { [FIXTURE_ORG_ID]: { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }));
     serve(withInvoice("2026-04-20"));
     await renderDash();
     await waitFor(() => expect(invoiceLine()).toHaveLength(1));
@@ -610,16 +634,17 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
     ]);
   });
 
-  it("fatura aberta não vira aviso", async () => {
-    serve({ cards: [PRINCIPAL], invoices: { 7: { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "open", is_overdue: false, total_amount: { amount: "90.00", currency: "BRL" } } } });
+  it("fatura aberta não vira aviso (o servidor não manda `invoice_due` para ela)", async () => {
+    serve({ invoices: [invoice("2026-04-20", { status: "open", amount: money("90.00"), can_mark_paid: false })] });
     await renderDash();
     await screen.findByTestId("invoices-card");
     expect(invoiceLine()).toEqual([]);
   });
 
-  it("o bloco de avisos espera as faturas: nunca mostra 'Nada pede atenção hoje' antes delas chegarem", async () => {
-    serve({ ...withInvoice("2026-04-20"), alerts: [], highestBudgetUsage: null });
-    server.use(http.get("*/v1/credit-cards", async () => { await delay(500); return HttpResponse.json([PRINCIPAL]); }));
+  it("o bloco de avisos espera a resposta: nunca mostra 'Nada pede atenção hoje' antes dela chegar, e o aviso de fatura vem junto", async () => {
+    serve({ ...withInvoice("2026-04-20"), alerts: [invoiceAlert(invoice("2026-04-20"))] });
+    let release;
+    api.state.gate = new Promise((r) => { release = r; });
     render(
       <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
         <DashboardPage {...baseProps} />
@@ -629,8 +654,9 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(screen.queryByText("Nada pede atenção hoje")).toBeNull();
     expect(screen.queryByTestId("alerts-card")).toBeNull();
-    // o esqueleto padrão de carregamento (pacote 1) ocupa o lugar enquanto as faturas não chegam
+    // o esqueleto padrão de carregamento (pacote 1) ocupa o lugar enquanto a resposta não chega
     expect(screen.getByTestId("alerts-skeleton")).toHaveAttribute("aria-busy", "true");
+    release();
     await screen.findByTestId("alerts-card");
     expect(screen.queryByText("Nada pede atenção hoje")).toBeNull();
     expect(invoiceLine()).toEqual(["AtençãoFatura do Principal vence em 5 dias"]);
@@ -638,20 +664,20 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
   });
 
   it("se as faturas falham, o bloco aparece mesmo assim (só sem o aviso de fatura)", async () => {
-    serve({ cards: [PRINCIPAL] });
-    server.use(http.get("*/v1/credit-cards", () => HttpResponse.json({ detail: "x" }, { status: 500 })));
+    serve({ alerts: ALL });
+    api.state.sectionErrors = { invoices_due: "all_cards_failed" };
     await renderDash();
     expect(lines()[0]).toBe("UrgenteDelivery passou R$ 140 do limite");
     expect(invoiceLine()).toEqual([]);
   });
 
   it("pagar pelo TOPO atualiza o card e o aviso; desfazer pelo card devolve os três; pagar pelo card tira o topo", async () => {
-    serve(withInvoice("2026-04-15", { alerts: [] }));
+    serveWithPaying("2026-04-15", { alerts: [invoiceAlert(invoice("2026-04-15"))] });
     await renderDash();
     await waitFor(() => expect(stmt()).toContain("A fatura do Principal (R$ 1.638,25) vence hoje."));
     expect(invoiceLine()).toEqual(["UrgenteFatura do Principal vence hoje"]);
     fireEvent.click(screen.getByTestId("overview-statement-action"));
-    await waitFor(() => expect(stmt()).not.toContain("vence hoje"));
+    await waitFor(() => expect(screen.queryByTestId("overview-statement")).toBeNull());
     expect(api.calls.markPaid).toEqual([{ cardId: "7", year: "2026", month: "4" }]);
     expect(api.calls.paidDates).toEqual(["2026-04-15"]);
     expect(within(faturasCard()).getByText("Paga")).toBeInTheDocument();
@@ -662,34 +688,29 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
     expect(invoiceLine()).toEqual(["UrgenteFatura do Principal vence hoje"]);
     expect(within(faturasCard()).queryByText("Paga")).toBeNull();
     fireEvent.click(within(faturasCard()).getByRole("button", { name: "Marcar como paga" }));
-    await waitFor(() => expect(stmt()).not.toContain("vence hoje"));
+    await waitFor(() => expect(screen.queryByTestId("overview-statement")).toBeNull());
     expect(invoiceLine()).toEqual([]);
     expect(api.calls.markPaid).toHaveLength(2);
   });
 
   it("o detalhe do aviso na gaveta paga e desfaz, e o topo acompanha", async () => {
-    serve(withInvoice("2026-04-15", { alerts: [] }));
+    serveWithPaying("2026-04-15", { alerts: [invoiceAlert(invoice("2026-04-15"))] });
     await renderDash();
     await waitFor(() => expect(invoiceLine()).toHaveLength(1));
     openCard();
     const drawer = await screen.findByTestId("alerts-drawer");
     fireEvent.click(within(drawer).getAllByTestId("alerts-row").find((r) => r.textContent.includes("Fatura do Principal")));
     fireEvent.click(await within(await screen.findByTestId("alert-detail")).findByRole("button", { name: "Marcar como paga" }));
-    await waitFor(() => expect(stmt()).not.toContain("vence hoje"));
+    await waitFor(() => expect(screen.queryByTestId("overview-statement")).toBeNull());
     fireEvent.click(await within(screen.getByTestId("alert-detail")).findByRole("button", { name: "Desfazer pagamento" }));
     await waitFor(() => expect(stmt()).toContain("vence hoje"));
   });
 
   it("a frase do topo acha a fatura que vence HOJE mesmo quando o cartão mostra outra, vencida e mais antiga", async () => {
-    serve({
-      cards: [PRINCIPAL],
-      invoices: { 7: { month: "2026-05", due_date: "2026-05-05", closing_date: "2026-05-10", status: "open", is_overdue: false, total_amount: { amount: "50.00", currency: "BRL" } } },
-      closedInvoices: { 7: {
-        "2026-03": { month: "2026-03", due_date: "2026-04-05", closing_date: "2026-03-10", status: "closed", is_overdue: true, paid_date: null, total_amount: { amount: "700.00", currency: "BRL" } },
-        "2026-04": { month: "2026-04", due_date: "2026-04-15", closing_date: "2026-04-10", status: "closed", is_overdue: false, paid_date: null, total_amount: { amount: "20.00", currency: "BRL" } },
-      } },
-      alerts: [],
-    });
+    // O servidor escolhe, entre TODAS as faturas não pagas, a que vence hoje (abril, R$ 20): o card mostra a vencida (março).
+    const overdue = invoice("2026-04-05", { invoice_month: "2026-03", is_overdue: true, overdue: true, amount: money("700.00"), days_until_due: -10 });
+    const today = invoice("2026-04-15", { amount: money("20.00") });
+    serve({ invoices: [overdue], situation: dueSituation(today), verdict: "urgent", status: "needs_attention", alerts: [] });
     await renderDash();
     await waitFor(() => expect(stmt()).toContain("A fatura do Principal (R$ 20,00) vence hoje."));
     fireEvent.click(screen.getByTestId("overview-statement-action"));
@@ -697,7 +718,7 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
   });
 
   it("se pagar pelo topo falha, o erro aparece num lugar só (no topo), não também no card de faturas", async () => {
-    serve(withInvoice("2026-04-15", { alerts: [] }));
+    serve(withInvoice("2026-04-15", { alerts: [invoiceAlert(invoice("2026-04-15"))] }));
     server.use(http.patch("*/v1/credit-cards/:id/invoices/:y/:m/mark-paid", () => HttpResponse.json({ detail: "x" }, { status: 500 })));
     await renderDash();
     await waitFor(() => expect(stmt()).toContain("vence hoje"));
@@ -709,22 +730,24 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
 });
 
 describe("célula de faturas na página (#374)", () => {
+  const noInvoices = (state, count) => ({ invoices_due: { state, card_count: count, failed_card_count: 0, items: [], failed_cards: [], total_due_by_currency: [] } });
+
   it("com a API devolvendo nenhum cartão, a célula existe e o card diz que não há cartão", async () => {
-    serve({ cards: [] });
+    serve({ over: noInvoices("no_card", 0) });
     await renderDash();
     const slot = await screen.findByTestId("invoices-slot");
     expect(within(slot).getByTestId("invoices-no-card")).toHaveTextContent("Você ainda não cadastrou cartão de crédito");
   });
 
   it("cartões só com fatura vazia no ciclo: a célula existe e o card diz que não há fatura a pagar", async () => {
-    serve({ cards: [{ id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" }] });
+    serve({ over: noInvoices("none_due", 1) });
     await renderDash();
     const slot = await screen.findByTestId("invoices-slot");
     expect(within(slot).getByTestId("invoices-none-due")).toHaveTextContent("Nenhuma fatura a pagar agora");
   });
 
   it("com fatura a mostrar a célula existe e traz o card", async () => {
-    serve({ cards: [{ id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" }], closedInvoices: { 7: { "2026-04": { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } } } });
+    serve({ invoices: [dueItem({ invoice_month: "2026-04", due_date: "2026-04-20", amount: money("10.00") })] });
     await renderDash();
     const slot = await screen.findByTestId("invoices-slot");
     expect(within(slot).getByTestId("invoices-card")).toBeInTheDocument();
