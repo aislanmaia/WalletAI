@@ -43,7 +43,7 @@ describe("R-CR4 / R-CR5 sobra da divisão (única conta do FE)", () => {
     expect(splitRest({ ...base, fixedText: "10.000,00", equityText: "" })).toEqual({ rest: "2098.40", over: false, known: true });
   });
   it("sobra 0 → sem linha; passou → over, nunca negativo", () => {
-    expect(splitRest({ ...base, fixedText: "12.098,40", equityText: "" }).rest).toBeNull();
+    expect(splitRest({ ...base, fixedText: "12.098,40", equityText: "" })).toEqual({ rest: null, over: false, known: true });
     const over = splitRest({ ...base, fixedText: "10.000,00", equityText: "3.000,00" });
     expect(over).toMatchObject({ rest: null, over: true });
   });
@@ -172,6 +172,7 @@ describe("R-CC7 recompensa do vencimento", () => {
   it("menos de 30 dias: o aviso é agora", () => {
     expect(maturityReward("2027-01-09", "2026-12-20")).toBe("Você recebe o aviso agora: vence em 20 dias.");
     expect(maturityReward("2026-12-16", "2026-12-15")).toBe("Você recebe o aviso agora: vence em 1 dia.");
+    expect(maturityReward("2027-01-09", "2026-12-10")).toBe("Você recebe um aviso em 10/12/2026, 30 dias antes de vencer.");
   });
   it("sem vencimento ou vencido: nada", () => {
     expect(maturityReward("", "2026-12-15")).toBeNull();
