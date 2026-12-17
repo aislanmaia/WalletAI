@@ -207,10 +207,18 @@ const quantityText = (quantity, unit) => {
  */
 export function institutionSubtitle(inst) {
   const hint = inst?.subtitle_hint ?? {};
-  const names = hint.only_quick_split ? "só o valor total" : (inst?.position_names ?? []).slice(0, 4).join(", ");
-  const kind = KIND_LABEL[inst?.kind] ?? "";
   const crypto = hint.crypto_quantity ? quantityText(hint.crypto_quantity.quantity, hint.crypto_quantity.unit) : "";
-  const parts = [kind, names, crypto].filter(Boolean);
+  const listed = (inst?.position_names ?? []).slice(0, 4).filter((name) => !(crypto && crypto.includes(name)));
+  const names = hint.only_quick_split ? "só o valor total" : listed.join(", ");
+  const kind = KIND_LABEL[inst?.kind] ?? "";
+  // F33: um trecho igual (sem caixa nem acento) a outro já mostrado sai; o ticker sai quando a quantidade já o traz.
+  const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const seen = new Set();
+  const parts = [kind, names, crypto].filter((part) => {
+    if (!part || seen.has(plain(part))) return false;
+    seen.add(plain(part));
+    return true;
+  });
   return parts.join(" · ");
 }
 
@@ -254,6 +262,23 @@ export function checkedColumn(inst, today) {
   const age = fmtDaysAgo(check.checked_on, today);
   const date = fmtDate(check.checked_on, today);
   return { kind: "checked", text: age ? `${date} · ${age}` : date, extra, extraOn };
+}
+
+/**
+ * I-M17/I-M18 (celular): a 2ª linha da instituição. Tipo de lugar (previdência, cripto) quando informa; os selos que pedem ação
+ * (sem detalhe, mês sem resposta, falta conferir) em linha; a idade da conferência (“há 15 dias”, com “conferido” só quando
+ * não há nada antes dela; sem a idade quando falta resposta de um mês); e o “+ R$ …” do dinheiro novo. O selo do parado
+ * (`idle`) vai numa linha própria. Os nomes dos investimentos ficam só no computador (a SPEC não os põe aqui).
+ */
+export function mobileRowMeta(inst, today) {
+  const seals = institutionSeals(inst);
+  const lead = seals.filter((seal) => seal.kind !== "idle");
+  const kindWord = KIND_LABEL[inst?.kind] ?? "";
+  const checked = checkedColumn(inst, today);
+  const ago = checked.kind === "checked" ? checked.text.split(" · ").slice(1).join(" · ") : "";
+  const missing = lead.some((seal) => seal.kind === "missing_answer");
+  const age = !ago || missing ? "" : kindWord || lead.length ? ago : `conferido ${ago}`;
+  return { kindWord, seals: lead, idleSeals: seals.filter((seal) => seal.kind === "idle"), age, never: checked.kind === "never" ? checked.text : null, extra: checked.extra };
 }
 
 /**

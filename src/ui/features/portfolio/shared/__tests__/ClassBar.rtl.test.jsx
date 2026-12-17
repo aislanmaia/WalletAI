@@ -55,7 +55,7 @@ describe("ClassBar", () => {
     expect(bar.querySelector('[data-segment="fixed_income"]').style.background).toBe(rgb(INVESTMENT_CLASS_COLOR.fixed_income));
     expect(container.querySelector('[data-segment="idle_cash"]')).toBeNull();
     expect(screen.getByText("Em reais · R$ 98.100,95 na barra, por classe")).toBeInTheDocument();
-    expect(text(container)).toContain("Renda fixa · 2 investimentos R$ 56.348,00");
+    expect(text(container)).toContain("Renda fixa · 2 R$ 56.348,00");
   });
 
   it("legenda clicável: devolve a classe (R-I16); item é botão, sem sublinhado", () => {
@@ -104,7 +104,7 @@ describe("ClassBar", () => {
   it("uma moeda por barra: dólar tem a própria barra, em US$, sem somar com reais", () => {
     const { container } = render(<ClassBar breakdown={USD} title="Em dólar · US$ 1.741,20" />);
     expect(container.querySelector("[data-bar]").dataset.barCurrency).toBe("USD");
-    expect(text(container)).toContain("Renda variável · 1 investimento US$ 1.741,20");
+    expect(text(container)).toContain("Renda variável · 1 US$ 1.741,20");
     expect(container.textContent).not.toContain("R$");
   });
 
@@ -122,5 +122,25 @@ describe("ClassBar", () => {
     const { container } = render(<ClassBar breakdown={BRL} isMobile onClassPress={() => {}} />);
     expect(screen.getByRole("button", { name: /Fundos/ }).style.minHeight).toBe("44px");
     expect(container.querySelector("[data-bar]").getAttribute("aria-label")).toBe("Divisão por classe, em reais");
+  });
+
+  it("legenda do computador: contagem curta (“· 2”) e inteira com o mouse em cima; celular sempre inteira (I16, I-M7)", () => {
+    const { container, unmount } = render(<ClassBar breakdown={BRL} onClassPress={() => {}} />);
+    const item = within(container.querySelector("ul")).getByRole("button", { name: /Renda fixa/ });
+    expect(item.textContent).toContain("Renda fixa · 2");
+    expect(item.textContent).not.toContain("investimentos");
+    fireEvent.mouseEnter(item);
+    expect(item.textContent).toContain("Renda fixa · 2 investimentos");
+    unmount();
+    const mobile = render(<ClassBar breakdown={BRL} isMobile onClassPress={() => {}} />);
+    expect(within(mobile.container.querySelector("ul")).getByRole("button", { name: /Renda fixa/ }).textContent).toContain("2 investimentos");
+  });
+
+  it("legenda do computador em duas colunas e a do celular em uma (I16, I-M7)", () => {
+    const desktop = render(<ClassBar breakdown={BRL} />);
+    expect(desktop.container.querySelector("ul").style.gridTemplateColumns).toContain("repeat(2");
+    desktop.unmount();
+    const mobile = render(<ClassBar breakdown={BRL} isMobile />);
+    expect(mobile.container.querySelector("ul").style.gridTemplateColumns).not.toContain("repeat(2");
   });
 });

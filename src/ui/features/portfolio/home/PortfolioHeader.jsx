@@ -37,7 +37,7 @@ export function PortfolioHeader({ isMobile = false, actions = true, onCheck, onC
   }
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
-      <span data-spec="I2"><PageTitle sans="Meus" serif="Investimentos" /></span>
+      <span data-spec="I2" style={{ position: "relative", top: 6 /* tokens-ok: a prancha põe o título 6 abaixo do centro dos botões */ }}><PageTitle sans="Meus" serif="Investimentos" /></span>
       {actions ? (
         <div style={{ display: "flex", alignItems: "center", gap: SPACE[8] }}>
           <Btn variant="secondary" size="lg" data-spec="I3" onClick={onCheck}>Conferir valores do mês</Btn>

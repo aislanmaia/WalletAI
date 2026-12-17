@@ -150,6 +150,17 @@ describe("B1 sucesso: Camila de 15/12 (duas moedas, com cotação)", () => {
     expect([...document.querySelector("[data-spec='I35']").children].map((c) => c.textContent)).toEqual(["Instituição", "Conferido", "Rendeu em novembro", "Valor hoje", ""]);
     const rows = [...document.querySelectorAll("[data-institution-row]")];
     expect(rows.map((r) => within(r).getAllByRole("button")[0].textContent)).toEqual(["XP Investimentos", "Brasilprev", "Nubank", "Mercado Bitcoin", "Avenue"]);
+    // Prancha 16/12: “parado” e “sem detalhe” ficam sob o nome; “mês sem resposta” e “falta conferir”, sob o Conferido.
+    const col = (row) => ({ name: row.children[0].textContent, checked: row.children[1].textContent });
+    expect(col(rows[0]).name).toMatch(/sem detalhe · o que tem aqui\?/);
+    expect(col(rows[0]).checked).not.toMatch(/sem detalhe/);
+    expect(col(rows[1]).checked).toMatch(/outubro sem resposta/);
+    expect(col(rows[1]).name).not.toMatch(/sem resposta/);
+    expect(col(rows[2]).name).toMatch(/sem detalhe/);
+    expect(col(rows[4]).checked).toMatch(/falta conferir/);
+    expect(col(rows[4]).name).not.toMatch(/falta conferir/);
+    expect(col(rows[1]).name).toBe("Brasilprevprevidência");
+    expect(col(rows[3]).name).toBe("Mercado Bitcoincripto · 0,0052 BTC");
     const xp = rows[0];
     expect(xp.textContent).toMatch(/CDB, Tesouro Direto, ITUB4, HGLG11/);
     expect(xp.textContent).toMatch(/R\$ 5\.000,00 sem detalhe · o que tem aqui\?/);

@@ -10,7 +10,7 @@ import { MONEY_SIZES, TYPE } from "../../../typography";
 import { NO_DATA_TEXT, fmtMoney, fmtPercent, monthName } from "../model/portfolioFormat.js";
 import { GainText } from "../shared/GainText.jsx";
 import { ValueOriginTag } from "../shared/ValueOriginTag.jsx";
-import { SORT_OPTIONS, checkedColumn, institutionSeals, institutionSubtitle, monthAbbr, rowGain, sortLabel } from "./homeModel.js";
+import { SORT_OPTIONS, checkedColumn, institutionSeals, institutionSubtitle, mobileRowMeta, monthAbbr, rowGain, sortLabel } from "./homeModel.js";
 
 const GRID = "2.6fr 1.5fr 1.1fr 1.1fr 20px";
 
@@ -54,6 +54,9 @@ function DesktopRow({ inst, today, inProgress, onOpen, onIdle }) {
   const checked = checkedColumn(inst, today);
   const gain = rowGain(inst, { inProgress });
   const subtitle = institutionSubtitle(inst);
+  // A prancha põe “parado sem detalhe” e “sem detalhe” sob o nome e “mês sem resposta” e “falta conferir” sob o Conferido.
+  const nameSeals = seals.filter((seal) => seal.kind === "idle" || seal.kind === "unspecified");
+  const checkedSeals = seals.filter((seal) => seal.kind === "missing_answer" || seal.kind === "stale");
   return (
     <div
       data-institution-row={inst.account_id}
@@ -65,11 +68,12 @@ function DesktopRow({ inst, today, inProgress, onOpen, onIdle }) {
       <div style={{ minWidth: 0 }}>
         <button type="button" aria-label={ariaName(inst)} onClick={(event) => { event.stopPropagation(); onOpen(inst.account_id); }} style={{ ...TYPE.rowName, display: "block", border: 0, background: "transparent", padding: 0, color: T.ink, textAlign: "left", cursor: "pointer" }}>{inst.name}</button>
         {subtitle ? <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{subtitle}</div> : null}
-        <Seals seals={seals} institution={inst} onIdle={onIdle} interactive />
+        <Seals seals={nameSeals} institution={inst} onIdle={onIdle} interactive />
       </div>
       <div style={{ ...TYPE.rowText, color: T.ink, minWidth: 0 }}>
         {checked.kind === "never" ? <ValueOriginTag kind="stale" label={checked.text} /> : checked.text}
         {checked.extra ? <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}><span style={strong}>{checked.extra}</span>{` em ${checked.extraOn}`}</div> : null}
+        <Seals seals={checkedSeals} institution={inst} onIdle={onIdle} interactive={false} />
       </div>
       <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
         {gain.known ? (
@@ -89,35 +93,39 @@ function DesktopRow({ inst, today, inProgress, onOpen, onIdle }) {
 }
 
 function MobileRow({ inst, today, inProgress, monthLabel, onOpen }) {
-  const seals = institutionSeals(inst);
-  const checked = checkedColumn(inst, today);
+  const meta = mobileRowMeta(inst, today);
   const gain = rowGain(inst, { inProgress });
-  const subtitle = institutionSubtitle(inst);
-  const age = checked.kind === "never" ? checked.text : checked.text.split(" · ").slice(1).join(" · ") || checked.text;
-  const meta = [subtitle, checked.kind === "never" ? null : `conferido ${age}`, checked.extra].filter(Boolean).join(" · ");
   const month = gain.month ?? monthLabel;
+  const estimated = inst.value_status === "estimated";
+  const gainNode = gain.known ? <span><GainText amount={gain.gain} size="inline" />{` ${month ? `em ${month}` : ""}`}</span> : <span>{NO_DATA_TEXT}</span>;
+  const cell = (column, row, extra = null) => ({ gridColumn: column, gridRow: row, minWidth: 0, ...extra });
   return (
     <button
       type="button"
       data-institution-row={inst.account_id}
       aria-label={ariaName(inst)}
       onClick={() => onOpen(inst.account_id)}
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto 14px", gap: `${SPACE[2]}px ${SPACE[10]}px`, alignItems: "start", width: "100%", padding: `${SPACE[12]}px ${SPACE[14]}px`, borderTop: `1px solid ${T.grayLight}`, borderLeft: 0, borderRight: 0, borderBottom: 0, background: "transparent", textAlign: "left", cursor: "pointer", font: "inherit", color: T.ink, minHeight: TOUCH_TARGET }}
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto 14px", gap: `${SPACE[2]}px ${SPACE[10]}px`, alignItems: "center", width: "100%", boxSizing: "border-box", padding: `${SPACE[12]}px ${SPACE[14]}px`, borderTop: `1px solid ${T.grayLight}`, borderLeft: 0, borderRight: 0, borderBottom: 0, background: "transparent", textAlign: "left", cursor: "pointer", font: "inherit", color: T.ink, minHeight: TOUCH_TARGET }}
     >
-      <span style={{ gridColumn: 1, gridRow: 1, ...TYPE.cardTitleMobile, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{inst.name}</span>
-      <span style={{ gridColumn: 2, gridRow: 1, ...MONEY_SIZES.row, color: T.ink, textAlign: "right", whiteSpace: "nowrap" }}>{fmtMoney(inst.value)}</span>
-      <span style={{ gridColumn: 3, gridRow: "1 / span 2", alignSelf: "center" }}><Chevron /></span>
-      <span style={{ gridColumn: 1, gridRow: 2, minWidth: 0, ...TYPE.rowMeta, color: T.inkGhost, display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE[4]}px ${SPACE[6]}px` }}>
-        {checked.kind === "never" ? <ValueOriginTag kind="stale" label={checked.text} /> : null}
-        {meta ? <span>{meta}</span> : null}
-        {seals.map((seal) => <ValueOriginTag key={seal.label} kind={seal.kind} label={seal.kind === "idle" ? seal.label.replace(" · o que tem aqui?", "") : seal.label} />)}
+      <span style={cell(1, 1, { ...TYPE.cardTitleMobile, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })}>{inst.name}</span>
+      <span style={cell(2, 1, { ...MONEY_SIZES.row, color: T.ink, textAlign: "right", whiteSpace: "nowrap" })}>{fmtMoney(inst.value)}</span>
+      <span style={cell(3, "1 / -1", { alignSelf: "center" })}><Chevron /></span>
+      <span style={cell(1, 2, { ...TYPE.rowMeta, color: T.inkGhost, display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE[4]}px ${SPACE[6]}px` })}>
+        {meta.never ? <ValueOriginTag kind="stale" label={meta.never} /> : null}
+        {meta.kindWord ? <span>{meta.kindWord}</span> : null}
+        {meta.seals.map((seal) => <ValueOriginTag key={seal.label} kind={seal.kind} label={seal.label} />)}
+        {meta.age ? <span>{meta.age}</span> : null}
+        {meta.extra ? <span><span style={strong}>{meta.extra}</span></span> : null}
       </span>
-      <span style={{ gridColumn: 2, gridRow: 2, ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right", whiteSpace: "nowrap", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE[4] }}>
-        {inst.value_status === "estimated" ? <ValueOriginTag kind="estimated" /> : null}
-        {gain.known ? (
-          <span><GainText amount={gain.gain} size="inline" />{` ${month ? `em ${month}` : ""}`}</span>
-        ) : <span>{NO_DATA_TEXT}</span>}
+      <span style={cell(2, 2, { ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right", whiteSpace: "nowrap", display: "flex", flexDirection: "column", alignItems: "flex-end" })}>
+        {estimated ? <ValueOriginTag kind="estimated" /> : gainNode}
       </span>
+      {meta.idleSeals.length ? (
+        <span style={cell(1, 3, { display: "flex", flexWrap: "wrap", gap: SPACE[6], marginTop: SPACE[4] })}>
+          {meta.idleSeals.map((seal) => <ValueOriginTag key={seal.label} kind="idle" label={seal.label.replace(" · o que tem aqui?", "")} />)}
+        </span>
+      ) : null}
+      {estimated ? <span style={cell(2, 3, { ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right", whiteSpace: "nowrap" })}>{gainNode}</span> : null}
     </button>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import base from "../../../../../api/__fixtures__/investments/investments_portfolio_base.json";
 import {
-  alertTarget, idleWithShortNames, barTitle, checkedColumn, currencyWord, filterView, homeState, institutionSeals, institutionSubtitle, inviteCopy,
+  alertTarget, idleWithShortNames, barTitle, checkedColumn, currencyWord, filterView, homeState, institutionSeals, institutionSubtitle, inviteCopy, mobileRowMeta,
   monthAbbr, monthBlock, newMoneyBlock, orderBreakdowns, rowGain, sortLabel, yearBlock,
 } from "../homeModel.js";
 
@@ -165,14 +165,30 @@ describe("Você colocou no ano (R-I8, I30–I32)", () => {
 describe("linha da instituição (R-I13, R-I18, R-I21, Q-B1-16)", () => {
   it("subtítulo: tipo de lugar + nomes + quantidade de cripto; só cadastro rápido vira “só o valor total”", () => {
     expect(institutionSubtitle(inst("XP"))).toBe("CDB, Tesouro Direto, ITUB4, HGLG11");
-    expect(institutionSubtitle(inst("Brasilprev"))).toBe("previdência · Previdência");
+    expect(institutionSubtitle(inst("Brasilprev"))).toBe("previdência");
     expect(institutionSubtitle(inst("Nubank"))).toBe("só o valor total");
-    expect(institutionSubtitle(inst("Mercado Bitcoin"))).toBe("cripto · BTC · 0,0052 BTC");
+    expect(institutionSubtitle(inst("Mercado Bitcoin"))).toBe("cripto · 0,0052 BTC");
     expect(institutionSubtitle(inst("Avenue"))).toBe("IVV");
     const bare = { ...inst("Avenue"), position_names: [], subtitle_hint: { crypto_quantity: null, only_quick_split: false } };
     expect(institutionSubtitle(bare)).toBe("");
     const many = { ...inst("XP"), position_names: ["a", "b", "c", "d", "e"] };
     expect(institutionSubtitle(many)).toBe("a, b, c, d");
+    // F33: segmento igual a outro já mostrado (sem caixa nem acento) sai; um nome diferente do tipo fica.
+    expect(institutionSubtitle({ ...inst("Brasilprev"), position_names: ["PGBL"] })).toBe("previdência · PGBL");
+    expect(institutionSubtitle({ ...inst("Brasilprev"), position_names: ["PREVIDENCIA"] })).toBe("previdência");
+  });
+  it("celular (I-M17/I-M18): tipo, selos, idade e dinheiro novo; “conferido” só sem nada antes; sem idade quando falta resposta", () => {
+    const meta = (name) => mobileRowMeta(inst(name), base.today);
+    expect(meta("XP")).toMatchObject({ kindWord: "", age: "conferido há 15 dias", extra: "+ R$ 1.000,00" });
+    expect(meta("XP").idleSeals).toHaveLength(1);
+    expect(meta("Brasilprev")).toMatchObject({ kindWord: "previdência", age: "" });
+    expect(meta("Brasilprev").seals.map((s) => s.label)).toEqual(["outubro sem resposta"]);
+    expect(meta("Nubank")).toMatchObject({ age: "há 15 dias" });
+    expect(meta("Nubank").seals.map((s) => s.label)).toEqual(["sem detalhe"]);
+    expect(meta("Mercado Bitcoin")).toMatchObject({ kindWord: "cripto", age: "há 15 dias" });
+    expect(meta("Avenue").seals.map((s) => s.label)).toEqual(["falta conferir"]);
+    expect(meta("Avenue").age).toBe("há 45 dias");
+    expect(mobileRowMeta({ ...inst("XP"), last_check: null }, base.today).never).toBe("ainda não conferida");
   });
   it("selos na ordem: parado, sem resposta, sem detalhe, falta conferir; âmbar pede ação", () => {
     expect(institutionSeals(inst("XP"), base.today)).toEqual([{ kind: "idle", label: "R$ 5.000,00 sem detalhe · o que tem aqui?", action: "idle" }]);
