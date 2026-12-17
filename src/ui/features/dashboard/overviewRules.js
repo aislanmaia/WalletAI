@@ -4,10 +4,9 @@
  * Nada aqui lê rede, relógio ou React: tudo entra por parâmetro, então cada regra tem
  * teste unitário e a tela só desenha o que estas funções decidem.
  *
- * Três regras compartilhadas moram aqui, cada uma uma vez só:
+ * Duas regras compartilhadas moram aqui, cada uma uma vez só:
  *  - o VEREDITO (Bom / Atenção / Urgente), derivado da frase escolhida e do saldo;
  *  - o TOM DO SALDO (cor do card): vermelho com saldo negativo, âmbar com Atenção/Urgente, verde com Bom, neutro sem saldo conhecido;
- *  - o TOM DO RITMO (cor da barra "da sua renda"): `rhythmTone` e seus limites em `overviewThresholds.js`.
  */
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
 import { daysLeftText } from "./overviewDetailFigures.js";

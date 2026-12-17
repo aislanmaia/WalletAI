@@ -63,7 +63,7 @@ function UpcomingSkeleton({ vm, phase, rows, minHeight, frame, titleBox }) {
 
 /**
  * Card "Próximos 14 dias": as despesas recorrentes que vencem de amanhã a hoje + 14 dias.
- * Autocontido: quem o monta lê `useUpcomingRecurrences` (`hasContent`) para decidir se
+ * Autocontido: quem o monta lê a seção `upcoming` do `/v1/overview` (`hasContent`) para decidir se
  * reserva a coluna dele. Sem nada a vencer o card não existe; erro NÃO é "nada a vencer",
  * por isso tem o próprio estado, com "Tentar de novo".
  * Carregando: se na última visita havia itens (formato guardado), desenha o esqueleto com as medidas do card

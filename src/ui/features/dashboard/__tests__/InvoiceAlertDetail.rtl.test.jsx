@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { AlertsDrawer } from "../AlertsDrawer.jsx";
-import { useInvoicesOverview } from "../useInvoicesOverview.js";
+import { useInvoicesOverview } from "../../../../test/useInvoicesOverviewHarness.js";
 import { withInvoiceAlerts } from "../overviewAlertsView.js";
 
 /** Detalhe do aviso "Fatura do X vence em N dias" na gaveta (#374), aberto a partir da lista. Relógio: 27/11/2026. */

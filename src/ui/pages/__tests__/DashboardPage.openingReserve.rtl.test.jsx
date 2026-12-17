@@ -52,7 +52,7 @@ const serve = (options = {}) => {
 function renderDash() {
   return render(
     <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} onNewTx={vi.fn()} />
     </FinclaPageContext.Provider>,
   );
 }

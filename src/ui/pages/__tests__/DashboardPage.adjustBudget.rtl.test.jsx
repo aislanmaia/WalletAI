@@ -134,7 +134,7 @@ function serve({ budgets = "ok", putStatus = 200, patchStatus = 200, deleteStatu
 async function renderDash(extra = {}) {
   render(
     <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} declaredMonthlyIncome={4800} onNewTx={vi.fn()} {...extra} />
+      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} onNewTx={vi.fn()} {...extra} />
     </FinclaPageContext.Provider>,
   );
   await screen.findByTestId("alerts-card");

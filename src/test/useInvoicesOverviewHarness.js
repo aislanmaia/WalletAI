@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
-import { onCreditCardCreated } from "../../../api/creditCardEvents";
-import { buildEntries, buildRows, toFailed } from "./invoicesView.js";
-import { invalidateCachedInvoices, readCachedInvoices, writeCachedInvoices } from "./dashboardCache.js";
+import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../api/creditCards";
+import { onCreditCardCreated } from "../api/creditCardEvents";
+import { buildEntries, buildRows, toFailed } from "../ui/features/dashboard/invoicesView.js";
 
 const NO_ENTRIES = [];
 const LOADING = { status: "loading", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0, failed: NO_ENTRIES, cardCount: null };
 const IDLE = { status: "idle", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0, failed: NO_ENTRIES, cardCount: null };
 
 /**
+ * SÓ PARA TESTES (a tela usa `invoices_due` de `GET /v1/overview`): leitura por cartão das faturas, usada como harness
+ * dos testes do card e da gaveta contra a API dublada por MSW, sem o cache da tela.
  * Faturas a pagar de cada cartão (Visão Geral, #374). Independente do período do seletor.
  * Por cartão lê a fatura atual (aberta) e as do mês de hoje e do anterior (a FECHADA a pagar é
  * uma delas); fica a não paga com o menor vencimento. Fatura vazia = `null` = cartão fora.
@@ -21,11 +22,7 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
   const key = live ? `${organizationId}|${today}` : null;
   // O dado carrega a chave de quem o leu e a chave é conferida NO RENDER: com outra organização (ou outro
   // dia) o que estava em tela não aparece nem por um quadro (padrão do `useCardHubData`).
-  const [stored, setStored] = useState(() => {
-    // Ao voltar à tela valem as faturas da última leitura (mesmo dia, mesma versão) até a nova chegar.
-    const cached = live ? readCachedInvoices(organizationId, today, refreshKey) : null;
-    return cached ? { key, ...cached } : { key: null, ...LOADING };
-  });
+  const [stored, setStored] = useState({ key: null, ...LOADING });
   const state = !live ? IDLE : stored.key === key ? stored : LOADING;
   // "Ocupado" e erro da ação também são DESTA chave org|dia: ao trocar, somem (e uma resposta atrasada da
   // anterior não os escreve).
@@ -47,7 +44,6 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
     if (!organizationId) return undefined;
     return onCreditCardCreated((createdOrgId) => {
       if (createdOrgId !== organizationId) return;
-      invalidateCachedInvoices(organizationId);
       setStored({ key: null, ...LOADING });
       setVersion((v) => v + 1);
     });
@@ -61,7 +57,6 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
     const done = (next) => {
       if (cancelled) return;
       setStored({ key, ...next });
-      if (next.status === "ready") writeCachedInvoices(organizationId, today, { status: "ready", entries: next.entries, rows: next.rows, failedCards: next.failedCards, failed: next.failed, cardCount: next.cardCount }, refreshKey, organizationId);
     };
 
     (async () => {

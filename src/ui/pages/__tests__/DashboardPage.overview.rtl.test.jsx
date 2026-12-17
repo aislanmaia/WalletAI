@@ -49,7 +49,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const RENDA = 4800;
 const PREVISTO_HOJE = 2400;
 const ALERTS = contract.overview_alerts.alerts;
 const NO_INCOME = contract.income_alerts.alerts.find((a) => a.type === "no_income");
@@ -88,7 +87,6 @@ const baseProps = {
   stateCtrl: { mounted: true, isMobile: false },
   dataMode: "live",
   organizationId: FIXTURE_ORG_ID,
-  declaredMonthlyIncome: RENDA,
   onNewTx,
 };
 
@@ -479,7 +477,7 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
 
   it("sem renda no perfil, não há barra nem convite 'Informe sua renda'", async () => {
     serve({ declaredIncome: null });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     expect(screen.queryByTestId("overview-income-bar")).toBeNull();
     expect(screen.queryByTestId("overview-income-invite")).toBeNull();
     expect(screen.queryByText(/Informe sua renda/)).toBeNull();
@@ -516,7 +514,7 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
 
   it("#383: sem renda no perfil, o mês sem lançamentos não mostra convite, barra nem ritmo", async () => {
     serve({ income: 0, expenses: 0, declaredIncome: null, situation: SIT.noActivity, ...VERDICT.good });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     expect(screen.getByTestId("overview-no-activity")).toBeInTheDocument();
     expect(screen.queryByTestId("overview-income-invite")).toBeNull();
     expect(screen.queryByTestId("overview-income-bar")).toBeNull();

@@ -39,8 +39,6 @@ export function DashboardPage({
   dataMode = "live",
   onNewTx,
   organizationId = null,
-  /** Renda mensal DECLARADA da organização (`null` = não declarou). */
-  declaredMonthlyIncome = null,
   /** Sobe a cada transação salva (App): recarrega os cards da Visão Geral. */
   transactionsRefreshToken = 0,
   /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React); só os testes de layout o passam (o app usa os cards). `null` = sem conteúdo (o bloco sai da grade). Sem slot valem o card de faturas e o de próximos 14 dias. */

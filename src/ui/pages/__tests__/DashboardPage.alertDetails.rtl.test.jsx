@@ -79,7 +79,7 @@ const NO_INCOME = { declaredIncome: null };
 async function renderDash(props = {}) {
   render(
     <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-      <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} declaredMonthlyIncome={4800} onNewTx={vi.fn()} {...props} />
+      <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={FIXTURE_ORG_ID} onNewTx={vi.fn()} {...props} />
     </FinclaPageContext.Provider>,
   );
   await screen.findByTestId("alerts-card");
@@ -128,7 +128,7 @@ describe("A · categoria em alta", () => {
     const semDetalhe = clone(ALIMENTACAO);
     semDetalhe.trend.top_details = [];
     serve({ alerts: [semDetalhe], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     const detail = await openLine("Alimentação subiu 38%");
     expect(within(detail).queryByText("Onde subiu")).toBeNull();
     expect(within(detail).queryByTestId("alert-top-detail")).toBeNull();
@@ -176,7 +176,7 @@ describe("A · ordem e limite", () => {
     t[0].total.amount = "330.00"; t[1].total.amount = "270.00"; t[2].total.amount = "300.00"; // ago 330, set 270, out 300
     baguncado.trend.baseline_totals = [t[2], t[0], t[1]]; // vem fora de ordem: out, ago, set
     serve({ alerts: [baguncado], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     const detail = await openLine("Alimentação subiu 38%");
     expect(within(detail).getAllByTestId("alert-month-bar").map(norm)).toEqual(["R$ 330ago", "R$ 270set", "R$ 300out", "R$ 414abr"]);
   });
@@ -186,7 +186,7 @@ describe("A · ordem e limite", () => {
     const d = quatro.trend.top_details[0];
     quatro.trend.top_details = [1, 2, 3, 4].map((i) => ({ ...d, tag_id: `d${i}`, name: `Sub ${i}`, increase: { amount: String(100 - i), currency: "BRL" } }));
     serve({ alerts: [quatro], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     const detail = await openLine("Alimentação subiu 38%");
     expect(within(detail).getAllByTestId("alert-top-detail").map(norm)).toEqual(["Sub 1+R$ 99", "Sub 2+R$ 98", "Sub 3+R$ 97"]);
   });
@@ -208,7 +208,7 @@ describe("B · orçamento apertado", () => {
     ultimo.budget.days_remaining = 0;
     ultimo.budget.per_day = null;
     serve({ alerts: [ultimo], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     const detail = await openLine("Lazer em 86%");
     expect(within(detail).getByTestId("alert-days")).toHaveTextContent("86% usado · último dia do mês");
     expect(within(detail).getByTestId("alert-days")).not.toHaveTextContent("por dia");
@@ -262,7 +262,7 @@ describe("B · 'por dia' vem da API e divide pelos dias SEM hoje", () => {
     noventa.budget.per_day = { amount: "9.00", currency: "BRL" };
     noventa.budget.days_remaining = 10;
     serve({ alerts: [noventa], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     const detail = await openLine("Lazer em 86%");
     expect(within(detail).getByTestId("alert-days")).toHaveTextContent("faltam 10 dias · cerca de R$ 9 por dia");
   });
@@ -324,7 +324,7 @@ describe("C · orçamento estourado", () => {
     const outraMoeda = clone(DELIVERY);
     outraMoeda.budget.result_without_overage = null;
     serve({ alerts: [outraMoeda], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     const detail = await openLine("Delivery passou");
     expect(within(detail).queryByText("Efeito no mês")).toBeNull();
     expect(within(detail).queryByTestId("alert-note")).toBeNull();
@@ -561,7 +561,7 @@ describe("renda e previsão na moeda base (USD)", () => {
   it("base USD com renda 4.800: o detalhe do ritmo mostra US$ 4.800 e a previsão em US$ (nada de conversão de BRL)", async () => {
     serve({ alerts: [], expenses: 3600 }, (q, o) => inCurrency(scene({ ...o, start: q.date_start, end: q.date_end }), "USD"));
     api.state.baseCurrency = "USD";
-    await renderDash({ declaredMonthlyIncome: 4800 });
+    await renderDash();
     expect(norm(screen.getByTestId("overview-income-bar"))).toContain("de US$ 4.800,00 da sua renda");
     const detail = await openLine("Gastou");
     expect(norm(within(detail).getByTestId("alert-income"))).toBe("US$ 4.800");
@@ -587,7 +587,7 @@ describe("'Todos os orçamentos abaixo de 70%' e a leitura dos orçamentos", () 
   it("se a seção de orçamentos falhar o detalhe NÃO fica vazio: mostra o erro e 'Tentar de novo', que pede SÓ os orçamentos", async () => {
     serve({ alerts: [], highestBudgetUsage: 55, ...NO_INCOME });
     api.state.sectionErrors = { budgets: "piece_failed" };
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     fireEvent.click(screen.getByText("Ver detalhes"));
     const detail = await screen.findByTestId("alert-detail");
     expect(await within(detail).findByText("Não foi possível carregar os orçamentos.")).toBeInTheDocument();

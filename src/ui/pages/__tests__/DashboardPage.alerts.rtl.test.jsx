@@ -58,7 +58,6 @@ const baseProps = {
   stateCtrl: { mounted: true, isMobile: false },
   dataMode: "live",
   organizationId: FIXTURE_ORG_ID,
-  declaredMonthlyIncome: 4800,
   onNewTx: vi.fn(),
 };
 
@@ -152,7 +151,7 @@ describe("card de avisos", () => {
 
   it("sem renda a linha do ritmo não aparece", async () => {
     serve(NO_INCOME);
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     expect(lines()[0]).toBe("UrgenteDelivery passou R$ 140 do limite");
     expect(screen.queryByText(/que o previsto/)).toBeNull();
   });
@@ -390,7 +389,7 @@ describe("gaveta A", () => {
 
   it("com UMA linha só no card, tocar no card ou em 'Ver detalhes' abre direto o detalhe; '‹ Avisos' leva à lista", async () => {
     serve({ alerts: [LAZER], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     expect(lines()).toEqual(["AtençãoLazer em 86% do orçamento"]);
     fireEvent.click(screen.getByText("Ver detalhes"));
     const detail = await screen.findByTestId("alert-detail");
@@ -414,7 +413,7 @@ describe("gaveta A", () => {
       ...NO_INCOME,
       over: { budgets: { items: [row("b1", "t-a", "Mercado", 100, 500, 20), row("b2", "t-b", "Lazer", 330, 600, 55), row("b3", "t-c", "Transporte", 90, 300, 30)], budgeted_tag_ids: ["t-a", "t-b", "t-c"] } },
     });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     expect(lines()).toEqual(["BomTodos os orçamentos abaixo de 70%"]);
     fireEvent.click(screen.getByText("Ver detalhes"));
     const detail = await screen.findByTestId("alert-detail");
@@ -501,7 +500,7 @@ describe("gaveta A", () => {
 
   it("decisão 18, caso do cético: sem renda, 1 Atenção + resultado do mês são 2 linhas ('1 ponto em dia' conta), então abre a LISTA", async () => {
     serve({ alerts: [LAZER, RESULTADO], ...NO_INCOME });
-    await renderDash({ declaredMonthlyIncome: null });
+    await renderDash();
     expect(lines()).toEqual(["AtençãoLazer em 86% do orçamento", "Bom1 ponto em dia: resultado"]);
     expect(screen.getByRole("button", { name: /Ver todos os avisos/ })).toBeInTheDocument();
     expect(screen.queryByText("Ver detalhes")).toBeNull();

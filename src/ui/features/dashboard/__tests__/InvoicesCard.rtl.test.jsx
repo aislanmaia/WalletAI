@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { InvoicesCard } from "../InvoicesCard.jsx";
-import { useInvoicesOverview } from "../useInvoicesOverview.js";
+import { useInvoicesOverview } from "../../../../test/useInvoicesOverviewHarness.js";
 
 /**
  * Card "Faturas dos cartões" (#374) com a API dublada por MSW e o hook de verdade.
