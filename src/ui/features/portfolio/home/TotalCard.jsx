@@ -1,10 +1,10 @@
 import React from "react";
 
-import { Card } from "../../../components/primitives.jsx";
+import { Card, InfoTip } from "../../../components/primitives.jsx";
 import { CARD_PAD, RADIUS, SPACE } from "../../../tokens";
 import { CurrencyTotals } from "../shared/CurrencyTotals.jsx";
 import { ClassBar } from "../shared/ClassBar.jsx";
-import { barTitle, idleWithShortNames, orderBreakdowns } from "./homeModel.js";
+import { barTitle, classTip, idleWithShortNames, orderBreakdowns } from "./homeModel.js";
 
 const card = (isMobile) => ({ padding: isMobile ? CARD_PAD.mobile : CARD_PAD.desktop, borderRadius: RADIUS.card, boxShadow: "none", display: "flex", flexDirection: "column", gap: isMobile ? SPACE[8] : SPACE[12], minWidth: 0 });
 
@@ -17,12 +17,12 @@ const card = (isMobile) => ({ padding: isMobile ? CARD_PAD.mobile : CARD_PAD.des
 export function TotalCard({ data, isMobile = false, onClassPress, onIdlePress }) {
   const base = data.totals?.consolidation?.target_currency ?? data.totals?.by_currency?.[0]?.currency ?? null;
   const breakdowns = orderBreakdowns(data.classes_by_currency, base);
-  const bar = (breakdown, withTitle) => (
+  const bar = (breakdown, withTitle, withTip = false) => (
     <ClassBar
       key={breakdown.currency}
       breakdown={breakdown}
       idleCash={idleWithShortNames(breakdown, data.institutions)}
-      title={withTitle ? barTitle(breakdown) : null}
+      title={withTitle ? (withTip ? <>{barTitle(breakdown)}<InfoTip text={classTip(breakdown)} width={320} /></> : barTitle(breakdown)) : null}
       today={data.today}
       isMobile={isMobile}
       onClassPress={(assetClass) => onClassPress?.({ currency: breakdown.currency, assetClass })}
@@ -36,7 +36,7 @@ export function TotalCard({ data, isMobile = false, onClassPress, onIdlePress })
     return (
       <Card data-spec="I10" style={{ ...card(false), gap: SPACE[16] }}>
         {totals}
-        {breakdowns.map((breakdown, i) => (i === 0 ? bar(breakdown, true) : <div key={breakdown.currency} style={{ marginTop: -SPACE[8] }}>{bar(breakdown, true)}</div>))}
+        {breakdowns.map((breakdown, i) => (i === 0 ? bar(breakdown, true, true) : <div key={breakdown.currency} style={{ marginTop: -SPACE[8] }}>{bar(breakdown, true)}</div>))}
       </Card>
     );
   }

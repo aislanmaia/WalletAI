@@ -49,9 +49,7 @@ function LegendRow({ part, isMobile, onClassPress, first }) {
   const [hover, setHover] = React.useState(false);
   const cut = part.label.indexOf(" · ");
   const name = cut < 0 ? part.label : part.label.slice(0, cut);
-  // Computador: “· 2” e, com o mouse em cima, “· 2 investimentos” (I16); celular: a contagem inteira (I-M7).
-  const full = cut < 0 ? null : part.label.slice(cut);
-  const count = full && !isMobile && !hover ? full.replace(/ investimentos?$/, "") : full;
+  const count = cut < 0 ? null : part.label.slice(cut);
   const row = {
     display: "grid",
     gridTemplateColumns: `${SIZE.swatchMd}px minmax(0, 1fr) auto ${SPACE[12]}px`,

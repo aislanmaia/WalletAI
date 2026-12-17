@@ -449,6 +449,19 @@ describe("B1 responder o mês e “Colocou ou tirou dinheiro?”", () => {
   });
 });
 
+describe("B1 ⓘ da legenda (I16)", () => {
+  it("computador: o ⓘ do título “Em reais · …” abre a explicação de cada classe; o dólar não leva ⓘ", async () => {
+    install(base);
+    mount();
+    await screen.findByText("R$ 112.540,00");
+    const reais = screen.getByText("Em reais · R$ 98.100,95 na barra, por classe");
+    const tip = within(reais).getByText("ⓘ");
+    fireEvent.mouseEnter(tip);
+    expect(screen.getByText(/Renda fixa: CDB, LCI, LCA/)).toBeTruthy();
+    expect(within(screen.getByText("Em dólar · US$ 1.741,20")).queryByText("ⓘ")).toBeNull();
+  });
+});
+
 describe("B1 celular", () => {
   it("o mesmo conteúdo na ordem: avisos, total, dólar em cartão próprio, números, convite, lista, botão final", async () => {
     install(base);

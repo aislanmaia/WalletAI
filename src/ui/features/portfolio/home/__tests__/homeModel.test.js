@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import base from "../../../../../api/__fixtures__/investments/investments_portfolio_base.json";
 import {
-  alertTarget, idleWithShortNames, barTitle, checkedColumn, currencyWord, filterView, homeState, institutionSeals, institutionSubtitle, inviteCopy, mobileRowMeta,
+  alertTarget, idleWithShortNames, barTitle, checkedColumn, currencyWord, filterView, homeState, institutionSeals, classTip, institutionSubtitle, inviteCopy, mobileRowMeta,
   monthAbbr, monthBlock, newMoneyBlock, orderBreakdowns, rowGain, sortLabel, yearBlock,
 } from "../homeModel.js";
 
@@ -176,6 +176,18 @@ describe("linha da instituição (R-I13, R-I18, R-I21, Q-B1-16)", () => {
     // F33: segmento igual a outro já mostrado (sem caixa nem acento) sai; um nome diferente do tipo fica.
     expect(institutionSubtitle({ ...inst("Brasilprev"), position_names: ["PGBL"] })).toBe("previdência · PGBL");
     expect(institutionSubtitle({ ...inst("Brasilprev"), position_names: ["PREVIDENCIA"] })).toBe("previdência");
+  });
+  it("ⓘ da legenda (I16): uma linha por classe presente, na ordem da barra", () => {
+    const tip = classTip(base.classes_by_currency.find((c) => c.currency === "BRL"));
+    expect(tip.split("\n")).toEqual([
+      "Renda fixa: CDB, LCI, LCA, Tesouro Direto e debêntures; rende a taxa combinada na aplicação.",
+      "Fundos: fundos de investimento e previdência; quem decide onde aplicar é o gestor do fundo.",
+      "Renda variável: ações, fundos imobiliários e ETFs; o valor sobe e desce com o mercado.",
+      "Cripto: bitcoin e outras moedas digitais; o valor sobe e desce muito.",
+      "Sem detalhe: valor que você ainda não contou o que é.",
+    ]);
+    expect(classTip({ segments: [{ asset_class: "crypto" }] })).toBe("Cripto: bitcoin e outras moedas digitais; o valor sobe e desce muito.");
+    expect(classTip(null)).toBe("");
   });
   it("celular (I-M17/I-M18): tipo, selos, idade e dinheiro novo; “conferido” só sem nada antes; sem idade quando falta resposta", () => {
     const meta = (name) => mobileRowMeta(inst(name), base.today);

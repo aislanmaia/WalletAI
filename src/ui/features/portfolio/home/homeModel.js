@@ -60,6 +60,20 @@ export function barTitle(breakdown) {
   return hasIdle ? `${head} na barra, por classe` : head;
 }
 
+/** I16 [final 16/12 L11]: o que entra em cada classe, uma linha por classe presente na barra (o ⓘ ao lado de “Em reais · …”). */
+const CLASS_TIPS = Object.freeze({
+  fixed_income: "Renda fixa: CDB, LCI, LCA, Tesouro Direto e debêntures; rende a taxa combinada na aplicação.",
+  equity: "Renda variável: ações, fundos imobiliários e ETFs; o valor sobe e desce com o mercado.",
+  fund: "Fundos: fundos de investimento e previdência; quem decide onde aplicar é o gestor do fundo.",
+  crypto: "Cripto: bitcoin e outras moedas digitais; o valor sobe e desce muito.",
+  other: "Outros: o que não cabe nas outras classes, como COE e ouro.",
+  unspecified: "Sem detalhe: valor que você ainda não contou o que é.",
+});
+
+export function classTip(breakdown) {
+  return (breakdown?.segments ?? []).map((segment) => CLASS_TIPS[segment.asset_class]).filter(Boolean).join("\n");
+}
+
 const baseCurrencyOf = (data) => data?.totals?.consolidation?.target_currency ?? data?.totals?.by_currency?.[0]?.currency ?? null;
 const baseEntry = (entries, base) => entries?.find((e) => e.currency === base) ?? entries?.[0] ?? null;
 
