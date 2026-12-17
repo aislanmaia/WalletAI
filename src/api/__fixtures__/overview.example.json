@@ -1,0 +1,3314 @@
+{
+  "overview_current_month": {
+    "organization_id": "5b0f7c3e-2f61-4c5e-9b7e-1d8f2a6c9e01",
+    "period": {
+      "start": "2026-12-01",
+      "end": "2026-12-31",
+      "today": "2026-12-15",
+      "state": "current",
+      "contains_today": true,
+      "up_to": "2026-12-15",
+      "is_whole_month": true,
+      "within_one_month": true,
+      "days": 31,
+      "elapsed_days": 15
+    },
+    "assessment": {
+      "statement_month": "2026-12",
+      "income_today": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "situation": {
+        "code": "budget_near_limit",
+        "level": "attention",
+        "figures": {
+          "alert_id": "budget_near_limit:0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22:BRL",
+          "category": {
+            "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+            "name": "Lazer e entretenimento",
+            "color": "#4C9F70"
+          },
+          "usage_percent": 86.0,
+          "days_remaining": 16
+        }
+      },
+      "verdict": "attention",
+      "status": "needs_attention"
+    },
+    "totals": {
+      "from": "2026-12-01",
+      "up_to": "2026-12-15",
+      "known": true,
+      "has_activity": true,
+      "transaction_count": 17,
+      "income": {
+        "amount": "4800.00",
+        "currency": "BRL"
+      },
+      "gross_expenses": {
+        "amount": "2210.40",
+        "currency": "BRL"
+      },
+      "refunds": {
+        "amount": "60.00",
+        "currency": "BRL"
+      },
+      "expenses": {
+        "amount": "2150.40",
+        "currency": "BRL"
+      },
+      "result": {
+        "amount": "2649.60",
+        "currency": "BRL"
+      },
+      "income_reference": {
+        "monthly_income": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "period_income": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "prorated": true
+      },
+      "by_currency": null,
+      "consolidation": null,
+      "expense_consolidation": null
+    },
+    "pace": {
+      "applies_to_today": true,
+      "monthly_income": {
+        "amount": "4800.00",
+        "currency": "BRL"
+      },
+      "period_income": {
+        "amount": "4800.00",
+        "currency": "BRL"
+      },
+      "expected_to_date": {
+        "amount": "2322.58",
+        "currency": "BRL"
+      },
+      "spent_to_date": {
+        "amount": "2150.40",
+        "currency": "BRL"
+      },
+      "diff": {
+        "amount": "-172.00",
+        "currency": "BRL"
+      },
+      "points": -3.58,
+      "level": "on_track",
+      "elapsed_days": 15,
+      "period_days": 31,
+      "days_in_month": 31,
+      "full_month": true,
+      "forecast": {
+        "projected": {
+          "amount": "4444.16",
+          "currency": "BRL"
+        },
+        "projected_whole": {
+          "amount": "4444.00",
+          "currency": "BRL"
+        },
+        "income_whole": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "diff_whole": {
+          "amount": "-356.00",
+          "currency": "BRL"
+        },
+        "surplus_whole": {
+          "amount": "356.00",
+          "currency": "BRL"
+        },
+        "spent_per_day": {
+          "amount": "143.36",
+          "currency": "BRL"
+        },
+        "spent_per_day_whole": {
+          "amount": "143.00",
+          "currency": "BRL"
+        },
+        "over_income": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "over_income_whole": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "remaining_days": 16,
+        "target_per_day": {
+          "amount": "165.60",
+          "currency": "BRL"
+        },
+        "target_per_day_whole": {
+          "amount": "166.00",
+          "currency": "BRL"
+        }
+      },
+      "growth": []
+    },
+    "balance": {
+      "basis": "today",
+      "at_date": "2026-12-15",
+      "known": true,
+      "negative": false,
+      "by_currency": [
+        {
+          "amount": "4620.55",
+          "currency": "BRL"
+        }
+      ],
+      "converted_total": {
+        "amount": "4620.55",
+        "currency": "BRL"
+      },
+      "consolidation": null,
+      "account_count": 2,
+      "accounts": [
+        {
+          "account_id": "9f8cc61b-607e-4ddf-88ba-70aa6acaa4b5",
+          "name": "Conta corrente",
+          "institution": "Itaú",
+          "balance": {
+            "amount": "3120.55",
+            "currency": "BRL"
+          }
+        },
+        {
+          "account_id": "2c1d0b7a-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+          "name": "Poupança",
+          "institution": "Itaú",
+          "balance": {
+            "amount": "1500.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "after_unpaid_invoices": {
+        "amount": {
+          "amount": "2970.00",
+          "currency": "BRL"
+        },
+        "invoices_total": {
+          "amount": "1650.55",
+          "currency": "BRL"
+        }
+      },
+      "opening_date": "2026-11-30",
+      "opening": {
+        "amount": "2950.00",
+        "currency": "BRL"
+      },
+      "reserve_as_of": "2026-12-15",
+      "total_available": {
+        "amount": "4620.55",
+        "currency": "BRL"
+      },
+      "reserved": {
+        "amount": "1000.00",
+        "currency": "BRL"
+      },
+      "available": {
+        "amount": "3620.55",
+        "currency": "BRL"
+      },
+      "reserve_state": "within_available",
+      "using_goal_money": null,
+      "overdraft": null,
+      "reserve_consolidation": null,
+      "reserved_goals": [
+        {
+          "goal_id": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d",
+          "name": "Reserva de Emergência",
+          "amount": {
+            "amount": "1000.00",
+            "currency": "BRL"
+          }
+        }
+      ]
+    },
+    "alerts": {
+      "as_of_date": "2026-12-15",
+      "period_start": "2026-12-01",
+      "period_end": "2026-12-31",
+      "days_remaining": 16,
+      "items": [
+        {
+          "id": "invoice-due-7",
+          "level": "attention",
+          "type": "invoice_due",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [],
+          "invoice": {
+            "card_id": 7,
+            "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+            "card_description": "Principal",
+            "brand": "Visa",
+            "last4": "4821",
+            "short_name_needs_last4": false,
+            "invoice_month": "2026-12",
+            "status": "closed",
+            "due_date": "2026-12-20",
+            "days_until_due": 5,
+            "amount": {
+              "amount": "1238.25",
+              "currency": "BRL"
+            }
+          },
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "budget_near_limit:0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22:BRL",
+          "level": "attention",
+          "type": "budget_near_limit",
+          "category": {
+            "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+            "name": "Lazer e entretenimento",
+            "color": "#4C9F70"
+          },
+          "budget": {
+            "limit": {
+              "amount": "600.00",
+              "currency": "BRL"
+            },
+            "spent": {
+              "amount": "516.00",
+              "currency": "BRL"
+            },
+            "remaining": {
+              "amount": "84.00",
+              "currency": "BRL"
+            },
+            "over_by": null,
+            "usage_percent": 86.0,
+            "days_remaining": 16,
+            "per_day": {
+              "amount": "5.25",
+              "currency": "BRL"
+            },
+            "average": {
+              "amount": "540.00",
+              "currency": "BRL"
+            },
+            "transaction_count": 5,
+            "result_without_overage": null
+          },
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [
+            {
+              "id": 4802,
+              "description": "Show",
+              "date": "2026-12-11T21:00:00",
+              "amount": {
+                "amount": "180.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4795,
+              "description": "Bar",
+              "date": "2026-12-09T22:15:00",
+              "amount": {
+                "amount": "126.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4788,
+              "description": "Cinema",
+              "date": "2026-12-03T19:40:00",
+              "amount": {
+                "amount": "64.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "invoice": null,
+          "average_per_transaction": {
+            "amount": "103.20",
+            "currency": "BRL"
+          },
+          "average_per_transaction_whole": {
+            "amount": "103.00",
+            "currency": "BRL"
+          },
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "result_on_track",
+          "level": "on_track",
+          "type": "result_on_track",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": {
+            "income": {
+              "amount": "4800.00",
+              "currency": "BRL"
+            },
+            "expenses": {
+              "amount": "2150.40",
+              "currency": "BRL"
+            },
+            "result": {
+              "amount": "2649.60",
+              "currency": "BRL"
+            }
+          },
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [],
+          "invoice": null,
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        }
+      ],
+      "counts": {
+        "urgent": 0,
+        "attention": 2,
+        "on_track": 1
+      },
+      "all_clear": false,
+      "highest_budget_usage_percent": 86.0,
+      "budgets_comfortable": false,
+      "month_result": {
+        "income": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "expenses": {
+          "amount": "2150.40",
+          "currency": "BRL"
+        },
+        "result": {
+          "amount": "2649.60",
+          "currency": "BRL"
+        }
+      },
+      "month_result_by_currency": [],
+      "consolidation": null,
+      "rhythm_row": {
+        "level": "on_track"
+      },
+      "on_track_summary": {
+        "count": 1,
+        "includes_result": true,
+        "categories_count": null
+      }
+    },
+    "invoices_due": {
+      "state": "has_due",
+      "card_count": 1,
+      "failed_card_count": 0,
+      "items": [
+        {
+          "card_id": 7,
+          "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+          "card_description": "Principal",
+          "brand": "Visa",
+          "last4": "4821",
+          "short_name_needs_last4": false,
+          "color": "#2563EB",
+          "currency": "BRL",
+          "has_limit": true,
+          "limit_usage_percent": 20.63,
+          "available_limit": {
+            "amount": "6349.45",
+            "currency": "BRL"
+          },
+          "invoice_month": "2026-12",
+          "status": "closed",
+          "is_overdue": false,
+          "overdue": false,
+          "due_date": "2026-12-20",
+          "closing_date": "2026-12-13",
+          "paid_date": null,
+          "amount": {
+            "amount": "1238.25",
+            "currency": "BRL"
+          },
+          "days_until_due": 5,
+          "days_until_closing": -2,
+          "due_soon": true,
+          "can_mark_paid": true
+        }
+      ],
+      "total_due_by_currency": [
+        {
+          "amount": "1238.25",
+          "currency": "BRL"
+        }
+      ],
+      "failed_cards": []
+    },
+    "upcoming_recurring": {
+      "from": "2026-12-16",
+      "to": "2026-12-29",
+      "items": [
+        {
+          "series_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          "date": "2026-12-17",
+          "description": "Feira da semana",
+          "amount": {
+            "amount": "120.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "series_id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+          "date": "2026-12-19",
+          "description": "Faxina quinzenal",
+          "amount": {
+            "amount": "150.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "series_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          "date": "2026-12-24",
+          "description": "Feira da semana",
+          "amount": {
+            "amount": "120.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "total_by_currency": [
+        {
+          "amount": "390.00",
+          "currency": "BRL"
+        }
+      ]
+    },
+    "spending_by_category": {
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "budgets_apply": true,
+      "rows": [
+        {
+          "kind": "tag",
+          "tag_id": "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a",
+          "name": "Moradia",
+          "color": "#6366F1",
+          "icon_key": "home",
+          "system_key": "housing",
+          "amount": {
+            "amount": "1200.00",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": 49.78,
+          "budget": null
+        },
+        {
+          "kind": "tag",
+          "tag_id": "3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33",
+          "name": "Alimentação",
+          "color": "#F59E0B",
+          "icon_key": "shopping-cart",
+          "system_key": "food_groceries",
+          "amount": {
+            "amount": "640.40",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": 26.57,
+          "budget": null
+        },
+        {
+          "kind": "tag",
+          "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+          "name": "Lazer e entretenimento",
+          "color": "#4C9F70",
+          "icon_key": "party-popper",
+          "system_key": "leisure_entertainment",
+          "amount": {
+            "amount": "516.00",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": 21.41,
+          "budget": {
+            "budget_id": "8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a2b",
+            "limit": {
+              "amount": "600.00",
+              "currency": "BRL"
+            }
+          }
+        },
+        {
+          "kind": "uncategorized",
+          "tag_id": null,
+          "name": null,
+          "color": null,
+          "icon_key": null,
+          "system_key": null,
+          "amount": {
+            "amount": "54.00",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": 2.24,
+          "budget": null
+        }
+      ],
+      "total": {
+        "amount": "2410.40",
+        "currency": "BRL"
+      },
+      "total_by_currency": null,
+      "consolidation": null
+    },
+    "spending_curve": {
+      "currency": "BRL",
+      "from": "2026-12-01",
+      "up_to": "2026-12-15",
+      "last_point_date": "2026-12-15",
+      "spent": [
+        {
+          "date": "2026-12-01",
+          "cumulative": "1200.00"
+        },
+        {
+          "date": "2026-12-02",
+          "cumulative": "1200.00"
+        },
+        {
+          "date": "2026-12-03",
+          "cumulative": "1264.00"
+        },
+        {
+          "date": "2026-12-04",
+          "cumulative": "1310.50"
+        },
+        {
+          "date": "2026-12-05",
+          "cumulative": "1388.90"
+        },
+        {
+          "date": "2026-12-06",
+          "cumulative": "1388.90"
+        },
+        {
+          "date": "2026-12-07",
+          "cumulative": "1452.30"
+        },
+        {
+          "date": "2026-12-08",
+          "cumulative": "1530.80"
+        },
+        {
+          "date": "2026-12-09",
+          "cumulative": "1596.80"
+        },
+        {
+          "date": "2026-12-10",
+          "cumulative": "1689.10"
+        },
+        {
+          "date": "2026-12-11",
+          "cumulative": "1869.10"
+        },
+        {
+          "date": "2026-12-12",
+          "cumulative": "1923.10"
+        },
+        {
+          "date": "2026-12-13",
+          "cumulative": "2012.00"
+        },
+        {
+          "date": "2026-12-14",
+          "cumulative": "2083.40"
+        },
+        {
+          "date": "2026-12-15",
+          "cumulative": "2150.40"
+        }
+      ],
+      "expected": [
+        {
+          "date": "2026-12-01",
+          "value": "155.00"
+        },
+        {
+          "date": "2026-12-02",
+          "value": "310.00"
+        },
+        {
+          "date": "2026-12-03",
+          "value": "465.00"
+        },
+        {
+          "date": "2026-12-04",
+          "value": "619.00"
+        },
+        {
+          "date": "2026-12-05",
+          "value": "774.00"
+        },
+        {
+          "date": "2026-12-06",
+          "value": "929.00"
+        },
+        {
+          "date": "2026-12-07",
+          "value": "1084.00"
+        },
+        {
+          "date": "2026-12-08",
+          "value": "1239.00"
+        },
+        {
+          "date": "2026-12-09",
+          "value": "1394.00"
+        },
+        {
+          "date": "2026-12-10",
+          "value": "1548.00"
+        },
+        {
+          "date": "2026-12-11",
+          "value": "1703.00"
+        },
+        {
+          "date": "2026-12-12",
+          "value": "1858.00"
+        },
+        {
+          "date": "2026-12-13",
+          "value": "2013.00"
+        },
+        {
+          "date": "2026-12-14",
+          "value": "2168.00"
+        },
+        {
+          "date": "2026-12-15",
+          "value": "2323.00"
+        },
+        {
+          "date": "2026-12-16",
+          "value": "2477.00"
+        },
+        {
+          "date": "2026-12-17",
+          "value": "2632.00"
+        },
+        {
+          "date": "2026-12-18",
+          "value": "2787.00"
+        },
+        {
+          "date": "2026-12-19",
+          "value": "2942.00"
+        },
+        {
+          "date": "2026-12-20",
+          "value": "3097.00"
+        },
+        {
+          "date": "2026-12-21",
+          "value": "3252.00"
+        },
+        {
+          "date": "2026-12-22",
+          "value": "3406.00"
+        },
+        {
+          "date": "2026-12-23",
+          "value": "3561.00"
+        },
+        {
+          "date": "2026-12-24",
+          "value": "3716.00"
+        },
+        {
+          "date": "2026-12-25",
+          "value": "3871.00"
+        },
+        {
+          "date": "2026-12-26",
+          "value": "4026.00"
+        },
+        {
+          "date": "2026-12-27",
+          "value": "4181.00"
+        },
+        {
+          "date": "2026-12-28",
+          "value": "4335.00"
+        },
+        {
+          "date": "2026-12-29",
+          "value": "4490.00"
+        },
+        {
+          "date": "2026-12-30",
+          "value": "4645.00"
+        },
+        {
+          "date": "2026-12-31",
+          "value": "4800.00"
+        }
+      ]
+    },
+    "recent_transactions": {
+      "limit": 4,
+      "items": [
+        {
+          "id": 5120,
+          "organization_id": "5b0f7c3e-2f61-4c5e-9b7e-1d8f2a6c9e01",
+          "type": "expense",
+          "description": "Mercado (parcela 2/3)",
+          "tags": {
+            "categoria": [
+              {
+                "id": "3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33",
+                "name": "Food & Groceries",
+                "label": "Alimentação",
+                "tag_type": {
+                  "id": "10000000-0000-0000-0000-000000000001",
+                  "name": "categoria",
+                  "description": "Categoria principal obrigatória da transação",
+                  "is_required": true,
+                  "max_per_transaction": 1
+                },
+                "color": "#F59E0B",
+                "is_default": true,
+                "is_active": true,
+                "organization_id": "5b0f7c3e-2f61-4c5e-9b7e-1d8f2a6c9e01",
+                "sort_order": 20,
+                "is_onboarding_highlight": false,
+                "icon_key": "shopping-cart",
+                "parent_category_tag_id": null,
+                "system_key": "food_groceries",
+                "custom_name": null,
+                "custom_icon_key": null,
+                "allowed_transaction_types": [
+                  "expense"
+                ],
+                "is_fallback": false
+              }
+            ]
+          },
+          "value": {
+            "amount": "200.00",
+            "currency": "BRL"
+          },
+          "payment_method": "credit_card",
+          "date": "2026-12-28T12:00:00",
+          "recurring": false,
+          "created_at": "2026-11-28T18:02:11.120044",
+          "updated_at": "2026-11-28T18:02:11.120044",
+          "credit_card_id": 7,
+          "series_id": null,
+          "account_id": "9f8cc61b-607e-4ddf-88ba-70aa6acaa4b5",
+          "status": "pending",
+          "paid_at": null,
+          "paid_on": null,
+          "installment_info": null,
+          "category": "Food & Groceries",
+          "refund_of_transaction_id": null,
+          "refunds_summary": null,
+          "refunds": null,
+          "invoice": null,
+          "debt_link": null
+        }
+      ]
+    },
+    "budgets": {
+      "month": "2026-12",
+      "history_months": [
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "items": [
+        {
+          "budget_id": "8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a2b",
+          "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+          "name": "Lazer e entretenimento",
+          "color": "#4C9F70",
+          "currency": "BRL",
+          "limit": {
+            "amount": "600.00",
+            "currency": "BRL"
+          },
+          "base_amount": {
+            "amount": "600.00",
+            "currency": "BRL"
+          },
+          "month_limit": null,
+          "spent": {
+            "amount": "516.00",
+            "currency": "BRL"
+          },
+          "usage_percent": 86.0,
+          "history": [
+            {
+              "month": "2026-10",
+              "spent": {
+                "amount": "492.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "month": "2026-11",
+              "spent": {
+                "amount": "588.00",
+                "currency": "BRL"
+              }
+            }
+          ]
+        }
+      ],
+      "budgeted_tag_ids": [
+        "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22"
+      ]
+    },
+    "section_errors": []
+  },
+  "overview_closed_month": {
+    "organization_id": "5b0f7c3e-2f61-4c5e-9b7e-1d8f2a6c9e01",
+    "period": {
+      "start": "2026-11-01",
+      "end": "2026-11-30",
+      "today": "2026-12-15",
+      "state": "closed",
+      "contains_today": false,
+      "up_to": "2026-11-30",
+      "is_whole_month": true,
+      "within_one_month": true,
+      "days": 30,
+      "elapsed_days": 30
+    },
+    "assessment": {
+      "statement_month": "2026-11",
+      "income_today": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "situation": {
+        "code": "closed_vs_expected",
+        "level": "good",
+        "figures": {
+          "diff": {
+            "amount": "-613.00",
+            "currency": "BRL"
+          }
+        }
+      },
+      "verdict": "good",
+      "status": "good"
+    },
+    "totals": {
+      "from": "2026-11-01",
+      "up_to": "2026-11-30",
+      "known": true,
+      "has_activity": true,
+      "transaction_count": 31,
+      "income": {
+        "amount": "4800.00",
+        "currency": "BRL"
+      },
+      "gross_expenses": {
+        "amount": "4247.00",
+        "currency": "BRL"
+      },
+      "refunds": {
+        "amount": "60.00",
+        "currency": "BRL"
+      },
+      "expenses": {
+        "amount": "4187.00",
+        "currency": "BRL"
+      },
+      "result": {
+        "amount": "613.00",
+        "currency": "BRL"
+      },
+      "income_reference": {
+        "monthly_income": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "period_income": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "prorated": true
+      },
+      "by_currency": null,
+      "consolidation": null,
+      "expense_consolidation": null
+    },
+    "pace": {
+      "applies_to_today": false,
+      "monthly_income": {
+        "amount": "4800.00",
+        "currency": "BRL"
+      },
+      "period_income": {
+        "amount": "4800.00",
+        "currency": "BRL"
+      },
+      "expected_to_date": {
+        "amount": "4800.00",
+        "currency": "BRL"
+      },
+      "spent_to_date": {
+        "amount": "4187.00",
+        "currency": "BRL"
+      },
+      "diff": {
+        "amount": "-613.00",
+        "currency": "BRL"
+      },
+      "points": -12.77,
+      "level": "on_track",
+      "elapsed_days": 30,
+      "period_days": 30,
+      "days_in_month": 30,
+      "full_month": true,
+      "forecast": {
+        "projected": {
+          "amount": "4187.00",
+          "currency": "BRL"
+        },
+        "projected_whole": {
+          "amount": "4187.00",
+          "currency": "BRL"
+        },
+        "income_whole": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "diff_whole": {
+          "amount": "-613.00",
+          "currency": "BRL"
+        },
+        "surplus_whole": {
+          "amount": "613.00",
+          "currency": "BRL"
+        },
+        "spent_per_day": {
+          "amount": "139.57",
+          "currency": "BRL"
+        },
+        "spent_per_day_whole": {
+          "amount": "140.00",
+          "currency": "BRL"
+        },
+        "over_income": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "over_income_whole": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "remaining_days": 0,
+        "target_per_day": null,
+        "target_per_day_whole": null
+      },
+      "growth": [
+        {
+          "tag_id": "7d0c1d52-6a0e-4b6f-8f55-0a1d3c9b2e11",
+          "name": "Delivery",
+          "color": "#E4572E",
+          "increase": {
+            "amount": "320.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "tag_id": "3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33",
+          "name": "Alimentação",
+          "color": null,
+          "increase": {
+            "amount": "114.00",
+            "currency": "BRL"
+          }
+        }
+      ]
+    },
+    "balance": {
+      "basis": "end_of_period",
+      "at_date": "2026-11-30",
+      "known": true,
+      "by_currency": [
+        {
+          "amount": "3310.00",
+          "currency": "BRL"
+        }
+      ],
+      "negative": false,
+      "converted_total": {
+        "amount": "3310.00",
+        "currency": "BRL"
+      },
+      "consolidation": null,
+      "account_count": 1,
+      "accounts": [
+        {
+          "account_id": "9f8cc61b-607e-4ddf-88ba-70aa6acaa4b5",
+          "name": "Conta corrente",
+          "institution": "Itaú",
+          "balance": {
+            "amount": "3310.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "after_unpaid_invoices": null,
+      "opening_date": "2026-10-31",
+      "opening": null,
+      "reserve_as_of": "2026-12-15",
+      "total_available": null,
+      "reserved": null,
+      "available": null,
+      "reserve_state": null,
+      "using_goal_money": null,
+      "overdraft": null,
+      "reserve_consolidation": null,
+      "reserved_goals": null
+    },
+    "alerts": {
+      "as_of_date": "2026-12-15",
+      "period_start": "2026-12-01",
+      "period_end": "2026-12-31",
+      "days_remaining": 16,
+      "items": [
+        {
+          "id": "budget_exceeded:7d0c1d52-6a0e-4b6f-8f55-0a1d3c9b2e11:BRL",
+          "level": "urgent",
+          "type": "budget_exceeded",
+          "category": {
+            "tag_id": "7d0c1d52-6a0e-4b6f-8f55-0a1d3c9b2e11",
+            "name": "Delivery",
+            "color": "#E4572E"
+          },
+          "budget": {
+            "limit": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "spent": {
+              "amount": "640.00",
+              "currency": "BRL"
+            },
+            "remaining": {
+              "amount": "-140.00",
+              "currency": "BRL"
+            },
+            "over_by": {
+              "amount": "140.00",
+              "currency": "BRL"
+            },
+            "usage_percent": 128.0,
+            "days_remaining": 16,
+            "per_day": null,
+            "average": {
+              "amount": "320.00",
+              "currency": "BRL"
+            },
+            "transaction_count": 3,
+            "result_without_overage": {
+              "amount": "2220.00",
+              "currency": "BRL"
+            }
+          },
+          "trend": {
+            "spent": {
+              "amount": "640.00",
+              "currency": "BRL"
+            },
+            "average": {
+              "amount": "320.00",
+              "currency": "BRL"
+            },
+            "increase_percent": 100.0,
+            "baseline_months": [
+              "2026-08",
+              "2026-09",
+              "2026-10"
+            ],
+            "baseline_totals": [
+              {
+                "month": "2026-08",
+                "total": {
+                  "amount": "300.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-09",
+                "total": {
+                  "amount": "320.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-10",
+                "total": {
+                  "amount": "340.00",
+                  "currency": "BRL"
+                }
+              }
+            ],
+            "top_details": []
+          },
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [
+            {
+              "id": 4821,
+              "description": "Pizzaria",
+              "date": "2026-11-05T12:00:00",
+              "amount": {
+                "amount": "310.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4790,
+              "description": "Sushi",
+              "date": "2026-11-02T20:30:00",
+              "amount": {
+                "amount": "190.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4833,
+              "description": "Lanche",
+              "date": "2026-11-12T13:10:00",
+              "amount": {
+                "amount": "140.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "invoice": null,
+          "average_per_transaction": {
+            "amount": "213.33",
+            "currency": "BRL"
+          },
+          "average_per_transaction_whole": {
+            "amount": "213.00",
+            "currency": "BRL"
+          },
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "budget_near_limit:0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22:BRL",
+          "level": "attention",
+          "type": "budget_near_limit",
+          "category": {
+            "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+            "name": "Lazer",
+            "color": "#4C9F70"
+          },
+          "budget": {
+            "limit": {
+              "amount": "600.00",
+              "currency": "BRL"
+            },
+            "spent": {
+              "amount": "516.00",
+              "currency": "BRL"
+            },
+            "remaining": {
+              "amount": "84.00",
+              "currency": "BRL"
+            },
+            "over_by": null,
+            "usage_percent": 86.0,
+            "days_remaining": 16,
+            "per_day": {
+              "amount": "5.25",
+              "currency": "BRL"
+            },
+            "average": {
+              "amount": "577.00",
+              "currency": "BRL"
+            },
+            "transaction_count": 5,
+            "result_without_overage": null
+          },
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [
+            {
+              "id": 4802,
+              "description": "Show",
+              "date": "2026-11-14T21:00:00",
+              "amount": {
+                "amount": "180.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4795,
+              "description": "Bar",
+              "date": "2026-11-09T22:15:00",
+              "amount": {
+                "amount": "126.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4788,
+              "description": "Cinema",
+              "date": "2026-11-03T19:40:00",
+              "amount": {
+                "amount": "64.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "invoice": null,
+          "average_per_transaction": {
+            "amount": "103.20",
+            "currency": "BRL"
+          },
+          "average_per_transaction_whole": {
+            "amount": "103.00",
+            "currency": "BRL"
+          },
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "category_above_average:3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33:BRL",
+          "level": "attention",
+          "type": "category_above_average",
+          "category": {
+            "tag_id": "3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33",
+            "name": "Alimentação",
+            "color": null
+          },
+          "budget": null,
+          "trend": {
+            "spent": {
+              "amount": "414.00",
+              "currency": "BRL"
+            },
+            "average": {
+              "amount": "300.00",
+              "currency": "BRL"
+            },
+            "increase_percent": 38.0,
+            "baseline_months": [
+              "2026-08",
+              "2026-09",
+              "2026-10"
+            ],
+            "baseline_totals": [
+              {
+                "month": "2026-08",
+                "total": {
+                  "amount": "270.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-09",
+                "total": {
+                  "amount": "300.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-10",
+                "total": {
+                  "amount": "330.00",
+                  "currency": "BRL"
+                }
+              }
+            ],
+            "top_details": [
+              {
+                "tag_id": "a4c6e8f0-2b4d-4f6a-8c0e-2a4c6e8f0b66",
+                "name": "Mercado",
+                "spent": {
+                  "amount": "262.00",
+                  "currency": "BRL"
+                },
+                "average": {
+                  "amount": "180.00",
+                  "currency": "BRL"
+                },
+                "increase": {
+                  "amount": "82.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "tag_id": "b5d7f9a1-3c5e-4a7b-9d1f-3b5d7f9a1c77",
+                "name": "Delivery",
+                "spent": {
+                  "amount": "90.00",
+                  "currency": "BRL"
+                },
+                "average": {
+                  "amount": "40.00",
+                  "currency": "BRL"
+                },
+                "increase": {
+                  "amount": "50.00",
+                  "currency": "BRL"
+                }
+              }
+            ]
+          },
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [
+            {
+              "id": 4811,
+              "description": "Mercado grande",
+              "date": "2026-11-08T11:00:00",
+              "amount": {
+                "amount": "262.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "invoice": null,
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "result_on_track",
+          "level": "on_track",
+          "type": "result_on_track",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": {
+            "income": {
+              "amount": "6500.00",
+              "currency": "BRL"
+            },
+            "expenses": {
+              "amount": "4420.00",
+              "currency": "BRL"
+            },
+            "result": {
+              "amount": "2080.00",
+              "currency": "BRL"
+            }
+          },
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [],
+          "invoice": null,
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "categories_on_track",
+          "level": "on_track",
+          "type": "categories_on_track",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [
+            {
+              "category": {
+                "tag_id": "9a1c3e5b-7d2f-4b6a-8c0e-1f3a5c7e9b44",
+                "name": "Moradia",
+                "color": "#2E86AB"
+              },
+              "spent": {
+                "amount": "1800.00",
+                "currency": "BRL"
+              },
+              "average": {
+                "amount": "1800.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "category": {
+                "tag_id": "6b8d0f2a-4c6e-4a8b-9d1f-3a5c7e9b1c55",
+                "name": "Saúde",
+                "color": null
+              },
+              "spent": {
+                "amount": "210.00",
+                "currency": "BRL"
+              },
+              "average": {
+                "amount": "230.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "on_track_baseline_months": [
+            "2026-08",
+            "2026-09",
+            "2026-10"
+          ],
+          "largest_transactions": [],
+          "invoice": null,
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        }
+      ],
+      "counts": {
+        "urgent": 1,
+        "attention": 2,
+        "on_track": 2
+      },
+      "all_clear": false,
+      "highest_budget_usage_percent": 128.0,
+      "budgets_comfortable": false,
+      "month_result": {
+        "income": {
+          "amount": "6500.00",
+          "currency": "BRL"
+        },
+        "expenses": {
+          "amount": "4420.00",
+          "currency": "BRL"
+        },
+        "result": {
+          "amount": "2080.00",
+          "currency": "BRL"
+        }
+      },
+      "month_result_by_currency": [],
+      "consolidation": null,
+      "rhythm_row": null,
+      "on_track_summary": {
+        "count": 2,
+        "includes_result": true,
+        "categories_count": 2
+      }
+    },
+    "invoices_due": {
+      "state": "no_card",
+      "card_count": 0,
+      "failed_card_count": 0,
+      "items": [],
+      "total_due_by_currency": [],
+      "failed_cards": []
+    },
+    "upcoming_recurring": {
+      "from": "2026-12-16",
+      "to": "2026-12-29",
+      "items": [],
+      "total_by_currency": []
+    },
+    "spending_by_category": {
+      "from": "2026-11-01",
+      "to": "2026-11-30",
+      "budgets_apply": false,
+      "rows": [
+        {
+          "kind": "tag",
+          "tag_id": "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a",
+          "name": "Moradia",
+          "color": "#6366F1",
+          "icon_key": "home",
+          "system_key": "housing",
+          "amount": {
+            "amount": "2525.00",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": 60.31,
+          "budget": null
+        },
+        {
+          "kind": "legacy_name",
+          "tag_id": null,
+          "name": "Alimentação",
+          "color": null,
+          "icon_key": null,
+          "system_key": null,
+          "amount": {
+            "amount": "1515.00",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": 36.18,
+          "budget": null
+        },
+        {
+          "kind": "uncategorized",
+          "tag_id": null,
+          "name": null,
+          "color": null,
+          "icon_key": null,
+          "system_key": null,
+          "amount": {
+            "amount": "147.00",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": 3.51,
+          "budget": null
+        }
+      ],
+      "total": {
+        "amount": "4187.00",
+        "currency": "BRL"
+      },
+      "total_by_currency": null,
+      "consolidation": null
+    },
+    "spending_curve": {
+      "currency": "BRL",
+      "from": "2026-11-01",
+      "up_to": "2026-11-30",
+      "last_point_date": "2026-11-30",
+      "spent": [
+        {
+          "date": "2026-11-01",
+          "cumulative": "123.79"
+        },
+        {
+          "date": "2026-11-02",
+          "cumulative": "248.81"
+        },
+        {
+          "date": "2026-11-03",
+          "cumulative": "375.06"
+        },
+        {
+          "date": "2026-11-04",
+          "cumulative": "502.53"
+        },
+        {
+          "date": "2026-11-05",
+          "cumulative": "631.23"
+        },
+        {
+          "date": "2026-11-06",
+          "cumulative": "761.15"
+        },
+        {
+          "date": "2026-11-07",
+          "cumulative": "892.30"
+        },
+        {
+          "date": "2026-11-08",
+          "cumulative": "1024.67"
+        },
+        {
+          "date": "2026-11-09",
+          "cumulative": "1098.27"
+        },
+        {
+          "date": "2026-11-10",
+          "cumulative": "1233.10"
+        },
+        {
+          "date": "2026-11-11",
+          "cumulative": "1369.15"
+        },
+        {
+          "date": "2026-11-12",
+          "cumulative": "1506.43"
+        },
+        {
+          "date": "2026-11-13",
+          "cumulative": "1644.93"
+        },
+        {
+          "date": "2026-11-14",
+          "cumulative": "1784.66"
+        },
+        {
+          "date": "2026-11-15",
+          "cumulative": "1925.61"
+        },
+        {
+          "date": "2026-11-16",
+          "cumulative": "2067.79"
+        },
+        {
+          "date": "2026-11-17",
+          "cumulative": "2211.20"
+        },
+        {
+          "date": "2026-11-18",
+          "cumulative": "2355.83"
+        },
+        {
+          "date": "2026-11-19",
+          "cumulative": "2501.68"
+        },
+        {
+          "date": "2026-11-20",
+          "cumulative": "2648.76"
+        },
+        {
+          "date": "2026-11-21",
+          "cumulative": "2797.07"
+        },
+        {
+          "date": "2026-11-22",
+          "cumulative": "2946.61"
+        },
+        {
+          "date": "2026-11-23",
+          "cumulative": "3097.37"
+        },
+        {
+          "date": "2026-11-24",
+          "cumulative": "3249.35"
+        },
+        {
+          "date": "2026-11-25",
+          "cumulative": "3402.56"
+        },
+        {
+          "date": "2026-11-26",
+          "cumulative": "3557.00"
+        },
+        {
+          "date": "2026-11-27",
+          "cumulative": "3712.66"
+        },
+        {
+          "date": "2026-11-28",
+          "cumulative": "3869.55"
+        },
+        {
+          "date": "2026-11-29",
+          "cumulative": "4027.66"
+        },
+        {
+          "date": "2026-11-30",
+          "cumulative": "4187.00"
+        }
+      ],
+      "expected": [
+        {
+          "date": "2026-11-01",
+          "value": "160.00"
+        },
+        {
+          "date": "2026-11-02",
+          "value": "320.00"
+        },
+        {
+          "date": "2026-11-03",
+          "value": "480.00"
+        },
+        {
+          "date": "2026-11-04",
+          "value": "640.00"
+        },
+        {
+          "date": "2026-11-05",
+          "value": "800.00"
+        },
+        {
+          "date": "2026-11-06",
+          "value": "960.00"
+        },
+        {
+          "date": "2026-11-07",
+          "value": "1120.00"
+        },
+        {
+          "date": "2026-11-08",
+          "value": "1280.00"
+        },
+        {
+          "date": "2026-11-09",
+          "value": "1440.00"
+        },
+        {
+          "date": "2026-11-10",
+          "value": "1600.00"
+        },
+        {
+          "date": "2026-11-11",
+          "value": "1760.00"
+        },
+        {
+          "date": "2026-11-12",
+          "value": "1920.00"
+        },
+        {
+          "date": "2026-11-13",
+          "value": "2080.00"
+        },
+        {
+          "date": "2026-11-14",
+          "value": "2240.00"
+        },
+        {
+          "date": "2026-11-15",
+          "value": "2400.00"
+        },
+        {
+          "date": "2026-11-16",
+          "value": "2560.00"
+        },
+        {
+          "date": "2026-11-17",
+          "value": "2720.00"
+        },
+        {
+          "date": "2026-11-18",
+          "value": "2880.00"
+        },
+        {
+          "date": "2026-11-19",
+          "value": "3040.00"
+        },
+        {
+          "date": "2026-11-20",
+          "value": "3200.00"
+        },
+        {
+          "date": "2026-11-21",
+          "value": "3360.00"
+        },
+        {
+          "date": "2026-11-22",
+          "value": "3520.00"
+        },
+        {
+          "date": "2026-11-23",
+          "value": "3680.00"
+        },
+        {
+          "date": "2026-11-24",
+          "value": "3840.00"
+        },
+        {
+          "date": "2026-11-25",
+          "value": "4000.00"
+        },
+        {
+          "date": "2026-11-26",
+          "value": "4160.00"
+        },
+        {
+          "date": "2026-11-27",
+          "value": "4320.00"
+        },
+        {
+          "date": "2026-11-28",
+          "value": "4480.00"
+        },
+        {
+          "date": "2026-11-29",
+          "value": "4640.00"
+        },
+        {
+          "date": "2026-11-30",
+          "value": "4800.00"
+        }
+      ]
+    },
+    "recent_transactions": {
+      "limit": 4,
+      "items": []
+    },
+    "budgets": {
+      "month": "2026-12",
+      "history_months": [
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "items": [
+        {
+          "budget_id": "8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a2b",
+          "tag_id": "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a",
+          "name": "Moradia",
+          "color": "#6366F1",
+          "currency": "BRL",
+          "limit": {
+            "amount": "2400.00",
+            "currency": "BRL"
+          },
+          "base_amount": {
+            "amount": "2000.00",
+            "currency": "BRL"
+          },
+          "month_limit": {
+            "month": "2026-12",
+            "amount": {
+              "amount": "2400.00",
+              "currency": "BRL"
+            }
+          },
+          "spent": {
+            "amount": "2100.00",
+            "currency": "BRL"
+          },
+          "usage_percent": 87.5,
+          "history": []
+        }
+      ],
+      "budgeted_tag_ids": [
+        "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a"
+      ]
+    },
+    "section_errors": [
+      {
+        "section": "balance",
+        "code": "field_unavailable",
+        "field": "balance.opening",
+        "inputs": [
+          "opening_summary"
+        ]
+      }
+    ]
+  },
+  "overview_two_currencies_unquoted": {
+    "organization_id": "5b0f7c3e-2f61-4c5e-9b7e-1d8f2a6c9e01",
+    "period": {
+      "start": "2026-12-01",
+      "end": "2026-12-31",
+      "today": "2026-12-15",
+      "state": "current",
+      "contains_today": true,
+      "up_to": "2026-12-15",
+      "is_whole_month": true,
+      "within_one_month": true,
+      "days": 31,
+      "elapsed_days": 15
+    },
+    "assessment": {
+      "statement_month": "2026-12",
+      "income_today": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "situation": {
+        "code": "invoice_due_today",
+        "level": "urgent",
+        "figures": {
+          "card_id": 7,
+          "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+          "card_description": "Principal",
+          "brand": "Visa",
+          "last4": "4821",
+          "short_name_needs_last4": true,
+          "invoice_month": "2026-12",
+          "amount": {
+            "amount": "300.00",
+            "currency": "BRL"
+          },
+          "invoice_status": "closed",
+          "can_mark_paid": true
+        }
+      },
+      "verdict": "urgent",
+      "status": "needs_attention"
+    },
+    "totals": {
+      "from": "2026-12-01",
+      "up_to": "2026-12-15",
+      "known": false,
+      "has_activity": true,
+      "transaction_count": 16,
+      "income": null,
+      "gross_expenses": null,
+      "refunds": null,
+      "expenses": null,
+      "result": null,
+      "income_reference": {
+        "monthly_income": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "period_income": {
+          "amount": "4800.00",
+          "currency": "BRL"
+        },
+        "prorated": false
+      },
+      "by_currency": [
+        {
+          "currency": "BRL",
+          "income": {
+            "amount": "1000.00",
+            "currency": "BRL"
+          },
+          "expenses": {
+            "amount": "4000.00",
+            "currency": "BRL"
+          },
+          "result": {
+            "amount": "-3000.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "currency": "USD",
+          "income": {
+            "amount": "200.00",
+            "currency": "USD"
+          },
+          "expenses": {
+            "amount": "500.00",
+            "currency": "USD"
+          },
+          "result": {
+            "amount": "-300.00",
+            "currency": "USD"
+          }
+        }
+      ],
+      "consolidation": null,
+      "expense_consolidation": null
+    },
+    "pace": null,
+    "balance": {
+      "basis": "today",
+      "at_date": "2026-12-15",
+      "known": true,
+      "by_currency": [
+        {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        {
+          "amount": "200.00",
+          "currency": "USD"
+        }
+      ],
+      "negative": false,
+      "converted_total": null,
+      "consolidation": {
+        "target_currency": "BRL",
+        "rates": [],
+        "unavailable": "USD/BRL: no quotation available"
+      },
+      "account_count": 2,
+      "accounts": [
+        {
+          "account_id": "9f8cc61b-607e-4ddf-88ba-70aa6acaa4b5",
+          "name": "Conta corrente",
+          "institution": "Itaú",
+          "balance": {
+            "amount": "1000.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "account_id": "2c1d0b7a-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+          "name": "Dollar account",
+          "institution": null,
+          "balance": {
+            "amount": "200.00",
+            "currency": "USD"
+          }
+        }
+      ],
+      "after_unpaid_invoices": null,
+      "opening_date": "2026-11-30",
+      "opening": null,
+      "reserve_as_of": "2026-12-15",
+      "total_available": null,
+      "reserved": null,
+      "available": null,
+      "reserve_state": null,
+      "using_goal_money": null,
+      "overdraft": null,
+      "reserve_consolidation": null,
+      "reserved_goals": null
+    },
+    "alerts": {
+      "as_of_date": "2026-12-15",
+      "period_start": "2026-12-01",
+      "period_end": "2026-12-31",
+      "days_remaining": 16,
+      "items": [
+        {
+          "id": "invoice-due-7",
+          "level": "urgent",
+          "type": "invoice_due",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [],
+          "invoice": {
+            "card_id": 7,
+            "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+            "card_description": "Principal",
+            "brand": "Visa",
+            "last4": "4821",
+            "short_name_needs_last4": true,
+            "invoice_month": "2026-12",
+            "status": "closed",
+            "due_date": "2026-12-15",
+            "days_until_due": 0,
+            "amount": {
+              "amount": "300.00",
+              "currency": "BRL"
+            }
+          },
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        }
+      ],
+      "counts": {
+        "urgent": 1,
+        "attention": 0,
+        "on_track": 0
+      },
+      "all_clear": false,
+      "highest_budget_usage_percent": null,
+      "budgets_comfortable": false,
+      "month_result": null,
+      "month_result_by_currency": [
+        {
+          "income": {
+            "amount": "1000.00",
+            "currency": "BRL"
+          },
+          "expenses": {
+            "amount": "4000.00",
+            "currency": "BRL"
+          },
+          "result": {
+            "amount": "-3000.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "income": {
+            "amount": "200.00",
+            "currency": "USD"
+          },
+          "expenses": {
+            "amount": "500.00",
+            "currency": "USD"
+          },
+          "result": {
+            "amount": "-300.00",
+            "currency": "USD"
+          }
+        }
+      ],
+      "consolidation": {
+        "target_currency": "BRL",
+        "rates": [],
+        "unavailable": "USD/BRL: no quotation available"
+      },
+      "rhythm_row": null,
+      "on_track_summary": null
+    },
+    "invoices_due": {
+      "state": "partial",
+      "card_count": 2,
+      "failed_card_count": 1,
+      "items": [
+        {
+          "card_id": 7,
+          "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+          "card_description": "Principal",
+          "brand": "Visa",
+          "last4": "4821",
+          "short_name_needs_last4": true,
+          "color": "#2563EB",
+          "currency": "BRL",
+          "has_limit": true,
+          "limit_usage_percent": 20.63,
+          "available_limit": {
+            "amount": "6349.45",
+            "currency": "BRL"
+          },
+          "invoice_month": "2026-12",
+          "status": "closed",
+          "is_overdue": false,
+          "overdue": false,
+          "due_date": "2026-12-15",
+          "closing_date": "2026-12-08",
+          "paid_date": null,
+          "amount": {
+            "amount": "300.00",
+            "currency": "BRL"
+          },
+          "days_until_due": 0,
+          "days_until_closing": -7,
+          "due_soon": true,
+          "can_mark_paid": true
+        }
+      ],
+      "total_due_by_currency": [
+        {
+          "amount": "300.00",
+          "currency": "BRL"
+        }
+      ],
+      "failed_cards": [
+        {
+          "card_id": 8,
+          "card_description": "Principal",
+          "brand": "Visa",
+          "last4": "4821",
+          "color": "#2563EB"
+        }
+      ]
+    },
+    "upcoming_recurring": {
+      "from": "2026-12-16",
+      "to": "2026-12-29",
+      "items": [],
+      "total_by_currency": []
+    },
+    "spending_by_category": {
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "budgets_apply": true,
+      "rows": [
+        {
+          "kind": "tag",
+          "tag_id": "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a",
+          "name": "Moradia",
+          "color": "#6366F1",
+          "icon_key": "home",
+          "system_key": "housing",
+          "amount": {
+            "amount": "1200.00",
+            "currency": "BRL"
+          },
+          "by_currency": null,
+          "converted": false,
+          "share_percent": null,
+          "budget": null
+        },
+        {
+          "kind": "tag",
+          "tag_id": "3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33",
+          "name": "Viagem",
+          "color": "#F59E0B",
+          "icon_key": "plane",
+          "system_key": "travel",
+          "amount": null,
+          "by_currency": [
+            {
+              "amount": "300.00",
+              "currency": "BRL"
+            },
+            {
+              "amount": "500.00",
+              "currency": "USD"
+            }
+          ],
+          "converted": false,
+          "share_percent": null,
+          "budget": null
+        }
+      ],
+      "total": null,
+      "total_by_currency": [
+        {
+          "amount": "1500.00",
+          "currency": "BRL"
+        },
+        {
+          "amount": "500.00",
+          "currency": "USD"
+        }
+      ],
+      "consolidation": null
+    },
+    "spending_curve": {
+      "currency": "BRL",
+      "from": "2026-12-01",
+      "up_to": "2026-12-15",
+      "last_point_date": "2026-12-15",
+      "spent": null,
+      "expected": [
+        {
+          "date": "2026-12-01",
+          "value": "155.00"
+        },
+        {
+          "date": "2026-12-02",
+          "value": "310.00"
+        },
+        {
+          "date": "2026-12-03",
+          "value": "465.00"
+        },
+        {
+          "date": "2026-12-04",
+          "value": "619.00"
+        },
+        {
+          "date": "2026-12-05",
+          "value": "774.00"
+        },
+        {
+          "date": "2026-12-06",
+          "value": "929.00"
+        },
+        {
+          "date": "2026-12-07",
+          "value": "1084.00"
+        },
+        {
+          "date": "2026-12-08",
+          "value": "1239.00"
+        },
+        {
+          "date": "2026-12-09",
+          "value": "1394.00"
+        },
+        {
+          "date": "2026-12-10",
+          "value": "1548.00"
+        },
+        {
+          "date": "2026-12-11",
+          "value": "1703.00"
+        },
+        {
+          "date": "2026-12-12",
+          "value": "1858.00"
+        },
+        {
+          "date": "2026-12-13",
+          "value": "2013.00"
+        },
+        {
+          "date": "2026-12-14",
+          "value": "2168.00"
+        },
+        {
+          "date": "2026-12-15",
+          "value": "2323.00"
+        },
+        {
+          "date": "2026-12-16",
+          "value": "2477.00"
+        },
+        {
+          "date": "2026-12-17",
+          "value": "2632.00"
+        },
+        {
+          "date": "2026-12-18",
+          "value": "2787.00"
+        },
+        {
+          "date": "2026-12-19",
+          "value": "2942.00"
+        },
+        {
+          "date": "2026-12-20",
+          "value": "3097.00"
+        },
+        {
+          "date": "2026-12-21",
+          "value": "3252.00"
+        },
+        {
+          "date": "2026-12-22",
+          "value": "3406.00"
+        },
+        {
+          "date": "2026-12-23",
+          "value": "3561.00"
+        },
+        {
+          "date": "2026-12-24",
+          "value": "3716.00"
+        },
+        {
+          "date": "2026-12-25",
+          "value": "3871.00"
+        },
+        {
+          "date": "2026-12-26",
+          "value": "4026.00"
+        },
+        {
+          "date": "2026-12-27",
+          "value": "4181.00"
+        },
+        {
+          "date": "2026-12-28",
+          "value": "4335.00"
+        },
+        {
+          "date": "2026-12-29",
+          "value": "4490.00"
+        },
+        {
+          "date": "2026-12-30",
+          "value": "4645.00"
+        },
+        {
+          "date": "2026-12-31",
+          "value": "4800.00"
+        }
+      ]
+    },
+    "recent_transactions": {
+      "limit": 4,
+      "items": []
+    },
+    "budgets": {
+      "month": "2026-12",
+      "history_months": [
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "items": [],
+      "budgeted_tag_ids": []
+    },
+    "section_errors": []
+  },
+  "overview_sections_subset": {
+    "organization_id": "5b0f7c3e-2f61-4c5e-9b7e-1d8f2a6c9e01",
+    "period": {
+      "start": "2026-12-01",
+      "end": "2026-12-31",
+      "today": "2026-12-15",
+      "state": "current",
+      "contains_today": true,
+      "up_to": "2026-12-15",
+      "is_whole_month": true,
+      "within_one_month": true,
+      "days": 31,
+      "elapsed_days": 15
+    },
+    "assessment": {
+      "statement_month": "2026-12",
+      "income_today": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "situation": {
+        "code": "budget_near_limit",
+        "level": "attention",
+        "figures": {
+          "alert_id": "budget_near_limit:0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22:BRL",
+          "category": {
+            "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+            "name": "Lazer",
+            "color": "#4C9F70"
+          },
+          "usage_percent": 86.0,
+          "days_remaining": 16
+        }
+      },
+      "verdict": "attention",
+      "status": "needs_attention"
+    },
+    "balance": {
+      "basis": "today",
+      "at_date": "2026-12-15",
+      "known": true,
+      "by_currency": [
+        {
+          "amount": "4620.55",
+          "currency": "BRL"
+        }
+      ],
+      "negative": false,
+      "converted_total": {
+        "amount": "4620.55",
+        "currency": "BRL"
+      },
+      "consolidation": null,
+      "account_count": 2,
+      "accounts": [
+        {
+          "account_id": "9f8cc61b-607e-4ddf-88ba-70aa6acaa4b5",
+          "name": "Conta corrente",
+          "institution": "Itaú",
+          "balance": {
+            "amount": "3120.55",
+            "currency": "BRL"
+          }
+        },
+        {
+          "account_id": "2c1d0b7a-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+          "name": "Poupança",
+          "institution": null,
+          "balance": {
+            "amount": "1500.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "after_unpaid_invoices": {
+        "amount": {
+          "amount": "3382.30",
+          "currency": "BRL"
+        },
+        "invoices_total": {
+          "amount": "1238.25",
+          "currency": "BRL"
+        }
+      },
+      "opening_date": "2026-11-30",
+      "opening": null,
+      "reserve_as_of": "2026-12-15",
+      "total_available": null,
+      "reserved": null,
+      "available": null,
+      "reserve_state": null,
+      "using_goal_money": null,
+      "overdraft": null,
+      "reserve_consolidation": null,
+      "reserved_goals": null
+    },
+    "invoices_due": {
+      "state": "has_due",
+      "card_count": 1,
+      "failed_card_count": 0,
+      "items": [
+        {
+          "card_id": 7,
+          "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+          "card_description": "Principal",
+          "brand": "Visa",
+          "last4": "4821",
+          "short_name_needs_last4": false,
+          "color": "#2563EB",
+          "currency": "BRL",
+          "has_limit": true,
+          "limit_usage_percent": 20.63,
+          "available_limit": {
+            "amount": "6349.45",
+            "currency": "BRL"
+          },
+          "invoice_month": "2026-12",
+          "status": "closed",
+          "is_overdue": false,
+          "overdue": false,
+          "due_date": "2026-12-20",
+          "closing_date": "2026-12-13",
+          "paid_date": null,
+          "amount": {
+            "amount": "1238.25",
+            "currency": "BRL"
+          },
+          "days_until_due": 5,
+          "days_until_closing": -2,
+          "due_soon": true,
+          "can_mark_paid": true
+        }
+      ],
+      "total_due_by_currency": [
+        {
+          "amount": "1238.25",
+          "currency": "BRL"
+        }
+      ],
+      "failed_cards": []
+    },
+    "section_errors": [
+      {
+        "section": "balance",
+        "code": "field_unavailable",
+        "field": "balance.opening",
+        "inputs": [
+          "opening_summary"
+        ]
+      },
+      {
+        "section": "assessment",
+        "code": "input_unavailable",
+        "field": null,
+        "inputs": [
+          "period_summary",
+          "up_to_summary"
+        ]
+      }
+    ]
+  },
+  "overview_future_period": {
+    "organization_id": "5b0f7c3e-2f61-4c5e-9b7e-1d8f2a6c9e01",
+    "period": {
+      "start": "2027-01-01",
+      "end": "2027-01-31",
+      "today": "2026-12-15",
+      "state": "future",
+      "contains_today": false,
+      "up_to": "2027-01-31",
+      "is_whole_month": true,
+      "within_one_month": true,
+      "days": 31,
+      "elapsed_days": 0
+    },
+    "assessment": {
+      "statement_month": "2026-12",
+      "income_today": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "situation": {
+        "code": "budget_near_limit",
+        "level": "attention",
+        "figures": {
+          "alert_id": "budget_near_limit:0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22:BRL",
+          "category": {
+            "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+            "name": "Lazer",
+            "color": "#4C9F70"
+          },
+          "usage_percent": 86.0,
+          "days_remaining": 16
+        }
+      },
+      "verdict": "attention",
+      "status": "needs_attention"
+    },
+    "totals": {
+      "from": "2027-01-01",
+      "up_to": "2027-01-31",
+      "known": true,
+      "has_activity": false,
+      "transaction_count": 0,
+      "income": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "gross_expenses": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "refunds": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "expenses": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "result": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "income_reference": null,
+      "by_currency": null,
+      "consolidation": null,
+      "expense_consolidation": null
+    },
+    "pace": null,
+    "balance": {
+      "basis": "today",
+      "at_date": "2026-12-15",
+      "known": true,
+      "by_currency": [
+        {
+          "amount": "4620.55",
+          "currency": "BRL"
+        }
+      ],
+      "negative": false,
+      "converted_total": {
+        "amount": "4620.55",
+        "currency": "BRL"
+      },
+      "consolidation": null,
+      "account_count": 2,
+      "accounts": [
+        {
+          "account_id": "9f8cc61b-607e-4ddf-88ba-70aa6acaa4b5",
+          "name": "Conta corrente",
+          "institution": "Itaú",
+          "balance": {
+            "amount": "3120.55",
+            "currency": "BRL"
+          }
+        },
+        {
+          "account_id": "2c1d0b7a-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+          "name": "Poupança",
+          "institution": null,
+          "balance": {
+            "amount": "1500.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "after_unpaid_invoices": {
+        "amount": {
+          "amount": "3382.30",
+          "currency": "BRL"
+        },
+        "invoices_total": {
+          "amount": "1238.25",
+          "currency": "BRL"
+        }
+      },
+      "opening_date": "2026-12-31",
+      "opening": null,
+      "reserve_as_of": "2026-12-15",
+      "total_available": null,
+      "reserved": null,
+      "available": null,
+      "reserve_state": null,
+      "using_goal_money": null,
+      "overdraft": null,
+      "reserve_consolidation": null,
+      "reserved_goals": null
+    },
+    "alerts": {
+      "as_of_date": "2026-12-15",
+      "period_start": "2026-12-01",
+      "period_end": "2026-12-31",
+      "days_remaining": 16,
+      "items": [
+        {
+          "id": "budget_exceeded:7d0c1d52-6a0e-4b6f-8f55-0a1d3c9b2e11:BRL",
+          "level": "urgent",
+          "type": "budget_exceeded",
+          "category": {
+            "tag_id": "7d0c1d52-6a0e-4b6f-8f55-0a1d3c9b2e11",
+            "name": "Delivery",
+            "color": "#E4572E"
+          },
+          "budget": {
+            "limit": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "spent": {
+              "amount": "640.00",
+              "currency": "BRL"
+            },
+            "remaining": {
+              "amount": "-140.00",
+              "currency": "BRL"
+            },
+            "over_by": {
+              "amount": "140.00",
+              "currency": "BRL"
+            },
+            "usage_percent": 128.0,
+            "days_remaining": 16,
+            "per_day": null,
+            "average": {
+              "amount": "320.00",
+              "currency": "BRL"
+            },
+            "transaction_count": 3,
+            "result_without_overage": {
+              "amount": "2220.00",
+              "currency": "BRL"
+            }
+          },
+          "trend": {
+            "spent": {
+              "amount": "640.00",
+              "currency": "BRL"
+            },
+            "average": {
+              "amount": "320.00",
+              "currency": "BRL"
+            },
+            "increase_percent": 100.0,
+            "baseline_months": [
+              "2026-08",
+              "2026-09",
+              "2026-10"
+            ],
+            "baseline_totals": [
+              {
+                "month": "2026-08",
+                "total": {
+                  "amount": "300.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-09",
+                "total": {
+                  "amount": "320.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-10",
+                "total": {
+                  "amount": "340.00",
+                  "currency": "BRL"
+                }
+              }
+            ],
+            "top_details": []
+          },
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [
+            {
+              "id": 4821,
+              "description": "Pizzaria",
+              "date": "2026-11-05T12:00:00",
+              "amount": {
+                "amount": "310.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4790,
+              "description": "Sushi",
+              "date": "2026-11-02T20:30:00",
+              "amount": {
+                "amount": "190.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4833,
+              "description": "Lanche",
+              "date": "2026-11-12T13:10:00",
+              "amount": {
+                "amount": "140.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "invoice": null,
+          "average_per_transaction": {
+            "amount": "213.33",
+            "currency": "BRL"
+          },
+          "average_per_transaction_whole": {
+            "amount": "213.00",
+            "currency": "BRL"
+          },
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "invoice-due-7",
+          "level": "attention",
+          "type": "invoice_due",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [],
+          "invoice": {
+            "card_id": 7,
+            "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+            "card_description": "Principal",
+            "brand": "Visa",
+            "last4": "4821",
+            "short_name_needs_last4": false,
+            "invoice_month": "2026-12",
+            "status": "closed",
+            "due_date": "2026-12-20",
+            "days_until_due": 5,
+            "amount": {
+              "amount": "1238.25",
+              "currency": "BRL"
+            }
+          },
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "budget_near_limit:0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22:BRL",
+          "level": "attention",
+          "type": "budget_near_limit",
+          "category": {
+            "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+            "name": "Lazer",
+            "color": "#4C9F70"
+          },
+          "budget": {
+            "limit": {
+              "amount": "600.00",
+              "currency": "BRL"
+            },
+            "spent": {
+              "amount": "516.00",
+              "currency": "BRL"
+            },
+            "remaining": {
+              "amount": "84.00",
+              "currency": "BRL"
+            },
+            "over_by": null,
+            "usage_percent": 86.0,
+            "days_remaining": 16,
+            "per_day": {
+              "amount": "5.25",
+              "currency": "BRL"
+            },
+            "average": {
+              "amount": "577.00",
+              "currency": "BRL"
+            },
+            "transaction_count": 5,
+            "result_without_overage": null
+          },
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [
+            {
+              "id": 4802,
+              "description": "Show",
+              "date": "2026-11-14T21:00:00",
+              "amount": {
+                "amount": "180.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4795,
+              "description": "Bar",
+              "date": "2026-11-09T22:15:00",
+              "amount": {
+                "amount": "126.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "id": 4788,
+              "description": "Cinema",
+              "date": "2026-11-03T19:40:00",
+              "amount": {
+                "amount": "64.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "invoice": null,
+          "average_per_transaction": {
+            "amount": "103.20",
+            "currency": "BRL"
+          },
+          "average_per_transaction_whole": {
+            "amount": "103.00",
+            "currency": "BRL"
+          },
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "category_above_average:3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33:BRL",
+          "level": "attention",
+          "type": "category_above_average",
+          "category": {
+            "tag_id": "3e5a7c9b-0d2f-4a6c-8e1b-5f7a9c0d2e33",
+            "name": "Alimentação",
+            "color": null
+          },
+          "budget": null,
+          "trend": {
+            "spent": {
+              "amount": "414.00",
+              "currency": "BRL"
+            },
+            "average": {
+              "amount": "300.00",
+              "currency": "BRL"
+            },
+            "increase_percent": 38.0,
+            "baseline_months": [
+              "2026-08",
+              "2026-09",
+              "2026-10"
+            ],
+            "baseline_totals": [
+              {
+                "month": "2026-08",
+                "total": {
+                  "amount": "270.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-09",
+                "total": {
+                  "amount": "300.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "month": "2026-10",
+                "total": {
+                  "amount": "330.00",
+                  "currency": "BRL"
+                }
+              }
+            ],
+            "top_details": [
+              {
+                "tag_id": "a4c6e8f0-2b4d-4f6a-8c0e-2a4c6e8f0b66",
+                "name": "Mercado",
+                "spent": {
+                  "amount": "262.00",
+                  "currency": "BRL"
+                },
+                "average": {
+                  "amount": "180.00",
+                  "currency": "BRL"
+                },
+                "increase": {
+                  "amount": "82.00",
+                  "currency": "BRL"
+                }
+              },
+              {
+                "tag_id": "b5d7f9a1-3c5e-4a7b-9d1f-3b5d7f9a1c77",
+                "name": "Delivery",
+                "spent": {
+                  "amount": "90.00",
+                  "currency": "BRL"
+                },
+                "average": {
+                  "amount": "40.00",
+                  "currency": "BRL"
+                },
+                "increase": {
+                  "amount": "50.00",
+                  "currency": "BRL"
+                }
+              }
+            ]
+          },
+          "income": null,
+          "result": null,
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [
+            {
+              "id": 4811,
+              "description": "Mercado grande",
+              "date": "2026-11-08T11:00:00",
+              "amount": {
+                "amount": "262.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "invoice": null,
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "result_on_track",
+          "level": "on_track",
+          "type": "result_on_track",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": {
+            "income": {
+              "amount": "6500.00",
+              "currency": "BRL"
+            },
+            "expenses": {
+              "amount": "4420.00",
+              "currency": "BRL"
+            },
+            "result": {
+              "amount": "2080.00",
+              "currency": "BRL"
+            }
+          },
+          "on_track_categories": [],
+          "on_track_baseline_months": [],
+          "largest_transactions": [],
+          "invoice": null,
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        },
+        {
+          "id": "categories_on_track",
+          "level": "on_track",
+          "type": "categories_on_track",
+          "category": null,
+          "budget": null,
+          "trend": null,
+          "income": null,
+          "result": null,
+          "on_track_categories": [
+            {
+              "category": {
+                "tag_id": "9a1c3e5b-7d2f-4b6a-8c0e-1f3a5c7e9b44",
+                "name": "Moradia",
+                "color": "#2E86AB"
+              },
+              "spent": {
+                "amount": "1800.00",
+                "currency": "BRL"
+              },
+              "average": {
+                "amount": "1800.00",
+                "currency": "BRL"
+              }
+            },
+            {
+              "category": {
+                "tag_id": "6b8d0f2a-4c6e-4a8b-9d1f-3a5c7e9b1c55",
+                "name": "Saúde",
+                "color": null
+              },
+              "spent": {
+                "amount": "210.00",
+                "currency": "BRL"
+              },
+              "average": {
+                "amount": "230.00",
+                "currency": "BRL"
+              }
+            }
+          ],
+          "on_track_baseline_months": [
+            "2026-08",
+            "2026-09",
+            "2026-10"
+          ],
+          "largest_transactions": [],
+          "invoice": null,
+          "average_per_transaction": null,
+          "average_per_transaction_whole": null,
+          "consolidation": null,
+          "expense_consolidation": null
+        }
+      ],
+      "counts": {
+        "urgent": 1,
+        "attention": 3,
+        "on_track": 2
+      },
+      "all_clear": false,
+      "highest_budget_usage_percent": 128.0,
+      "budgets_comfortable": false,
+      "month_result": {
+        "income": {
+          "amount": "6500.00",
+          "currency": "BRL"
+        },
+        "expenses": {
+          "amount": "4420.00",
+          "currency": "BRL"
+        },
+        "result": {
+          "amount": "2080.00",
+          "currency": "BRL"
+        }
+      },
+      "month_result_by_currency": [],
+      "consolidation": null,
+      "rhythm_row": null,
+      "on_track_summary": {
+        "count": 2,
+        "includes_result": true,
+        "categories_count": 2
+      }
+    },
+    "invoices_due": {
+      "state": "has_due",
+      "card_count": 1,
+      "failed_card_count": 0,
+      "items": [
+        {
+          "card_id": 7,
+          "public_id": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b",
+          "card_description": "Principal",
+          "brand": "Visa",
+          "last4": "4821",
+          "short_name_needs_last4": false,
+          "color": "#2563EB",
+          "currency": "BRL",
+          "has_limit": true,
+          "limit_usage_percent": 20.63,
+          "available_limit": {
+            "amount": "6349.45",
+            "currency": "BRL"
+          },
+          "invoice_month": "2026-12",
+          "status": "closed",
+          "is_overdue": false,
+          "overdue": false,
+          "due_date": "2026-12-20",
+          "closing_date": "2026-12-13",
+          "paid_date": null,
+          "amount": {
+            "amount": "1238.25",
+            "currency": "BRL"
+          },
+          "days_until_due": 5,
+          "days_until_closing": -2,
+          "due_soon": true,
+          "can_mark_paid": true
+        }
+      ],
+      "total_due_by_currency": [
+        {
+          "amount": "1238.25",
+          "currency": "BRL"
+        }
+      ],
+      "failed_cards": []
+    },
+    "upcoming_recurring": {
+      "from": "2026-12-16",
+      "to": "2026-12-29",
+      "items": [],
+      "total_by_currency": []
+    },
+    "spending_by_category": {
+      "from": "2027-01-01",
+      "to": "2027-01-31",
+      "budgets_apply": false,
+      "rows": [],
+      "total": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "total_by_currency": null,
+      "consolidation": null
+    },
+    "spending_curve": {
+      "currency": "BRL",
+      "from": "2027-01-01",
+      "up_to": "2027-01-31",
+      "last_point_date": null,
+      "spent": [],
+      "expected": []
+    },
+    "recent_transactions": {
+      "limit": 4,
+      "items": []
+    },
+    "budgets": {
+      "month": "2026-12",
+      "history_months": [
+        "2026-09",
+        "2026-10",
+        "2026-11"
+      ],
+      "items": [
+        {
+          "budget_id": "8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a01",
+          "tag_id": "7d0c1d52-6a0e-4b6f-8f55-0a1d3c9b2e11",
+          "name": "Delivery",
+          "color": "#E4572E",
+          "currency": "BRL",
+          "limit": {
+            "amount": "500.00",
+            "currency": "BRL"
+          },
+          "base_amount": {
+            "amount": "500.00",
+            "currency": "BRL"
+          },
+          "month_limit": null,
+          "spent": {
+            "amount": "640.00",
+            "currency": "BRL"
+          },
+          "usage_percent": 128.0,
+          "history": []
+        },
+        {
+          "budget_id": "8e9f0a1b-2c3d-4e5f-8a6b-7c8d9e0f1a02",
+          "tag_id": "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+          "name": "Lazer",
+          "color": "#4C9F70",
+          "currency": "BRL",
+          "limit": {
+            "amount": "600.00",
+            "currency": "BRL"
+          },
+          "base_amount": {
+            "amount": "600.00",
+            "currency": "BRL"
+          },
+          "month_limit": null,
+          "spent": {
+            "amount": "516.00",
+            "currency": "BRL"
+          },
+          "usage_percent": 86.0,
+          "history": []
+        }
+      ],
+      "budgeted_tag_ids": [
+        "0c2f4a8e-1b3d-4e5f-9a6b-7c8d9e0f1a22",
+        "7d0c1d52-6a0e-4b6f-8f55-0a1d3c9b2e11"
+      ]
+    },
+    "section_errors": []
+  }
+}

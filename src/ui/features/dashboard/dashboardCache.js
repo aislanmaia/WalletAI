@@ -1,5 +1,6 @@
 import { onCreditCardCreated } from "../../../api/creditCardEvents";
 import { clearShapeStorage } from "./dashboardShape.js";
+import { clearOverviewCache } from "./overviewCache.js";
 
 /**
  * Cache em memória (stale-while-revalidate) da Visão Geral: ao voltar à tela os últimos dados
@@ -112,6 +113,7 @@ export function clearDashboardMemory() {
   signals.clear();
   for (const k of Object.keys(slots)) slots[k] = null;
   cachedOrg = null;
+  clearOverviewCache();
 }
 
 export function clearDashboardCache() {
