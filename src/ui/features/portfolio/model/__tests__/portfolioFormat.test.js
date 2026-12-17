@@ -71,6 +71,9 @@ describe("R-G3: “estimado” só quando value_status = estimated", () => {
     expect(estimatedLabel(null)).toBeNull();
     expect(estimatedLabel({})).toBeNull();
   });
+  it("dinheiro novo pendente sozinho não faz “estimado”: quem diz é o value_status do servidor", () => {
+    expect(estimatedLabel({ value_status: "checked", pending_new_money: { amount: { amount: "1000.00", currency: "BRL" } } })).toBeNull();
+  });
 });
 
 describe("R-G8: cor e seta do rendimento", () => {
