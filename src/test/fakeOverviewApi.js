@@ -44,6 +44,38 @@ export function withSectionFailed(response, section, code = "piece_failed") {
   };
 }
 
+/**
+ * O que o servidor real faz quando um insumo de uma seção falha e a resposta pede também as que dependem dela
+ * (`get_overview.py`): as seções que a leem POR DENTRO e foram pedidas (`pace`, `spending_curve`) vêm `null` com a mesma
+ * entrada (`input_unavailable` com os insumos, ou `piece_failed` com o nome da seção); `assessment` e `alerts` NUNCA vêm
+ * `null` por isso: vêm calculados com o que sobrou (sem entrada própria quando a seção de que dependem foi pedida junto).
+ * Só roda com `state.propagate`. `failed` = `{ seção: { code, inputs } }`.
+ */
+export const DEFAULT_INPUTS = { totals: ["period_summary"], balance: ["balance_summary_today"], invoices_due: ["cards"] };
+
+function propagateFailures(body, asked, failed) {
+  const wants = (name) => !asked || asked.includes(name);
+  const entry = (section, code, inputs) => ({ section, code, field: null, inputs });
+  const errors = [...(body.section_errors ?? [])];
+  const has = (name) => name in failed;
+  if (has("totals")) {
+    for (const dep of ["pace", "spending_curve"]) {
+      if (!wants(dep) || has(dep)) continue;
+      body[dep] = null;
+      errors.push(failed.totals.code === "piece_failed" ? entry(dep, "piece_failed", ["totals"]) : entry(dep, "input_unavailable", failed.totals.inputs));
+    }
+  }
+  if (wants("assessment") && ["totals", "balance", "invoices_due"].some(has)) {
+    body.assessment = { ...body.assessment, situation: null, verdict: "neutral", status: "unknown" };
+  }
+  if (wants("alerts") && body.alerts) {
+    let items = body.alerts.items;
+    if (has("invoices_due")) items = items.filter((a) => a.type !== "invoice_due");
+    body.alerts = { ...body.alerts, items, ...(has("totals") ? { rhythm_row: null } : {}) };
+  }
+  return { ...body, section_errors: errors };
+}
+
 /** Linhas prontas do contrato, para os testes não repetirem os corpos grandes. */
 export function categoryRow({ tagId, name, amount, color = "#EF4444", share = null, budget = null, currency = "BRL" }) {
   return {
@@ -114,10 +146,18 @@ export function overviewApi(options = {}) {
         const keep = new Set([...asked, "organization_id", "period", "section_errors"]);
         for (const k of Object.keys(body)) if (!keep.has(k)) delete body[k];
       }
-      for (const [name, code] of Object.entries(state.sectionErrors)) {
+      // `{ nome: código }` ou `{ nome: { code, inputs } }` (os insumos que o servidor nomeia).
+      // `failed`: o que falha de verdade (insumo quebrado), pedido ou não; só as pedidas viram `null` + entrada.
+      const failed = {};
+      for (const [name, spec] of Object.entries(state.sectionErrors)) {
+        const code = spec === true ? "piece_failed" : typeof spec === "string" ? spec : spec.code;
+        const inputs = typeof spec === "object" && spec ? spec.inputs : code === "input_unavailable" ? DEFAULT_INPUTS[name] ?? [] : [];
+        failed[name] = { code, inputs };
         if (asked && !asked.includes(name)) continue;
-        body = withSectionFailed(body, name, code === true ? "piece_failed" : code);
+        body = withSectionFailed(body, name, code);
+        body.section_errors[body.section_errors.length - 1].inputs = inputs;
       }
+      if (state.propagate) body = propagateFailures(body, asked, failed);
       return HttpResponse.json(body);
     }),
     http.patch("*/v1/credit-cards/:id/invoices/:year/:month/mark-paid", async ({ params, request }) => {

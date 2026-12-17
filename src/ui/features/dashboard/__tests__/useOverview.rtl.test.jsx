@@ -140,7 +140,8 @@ describe("useOverview — retrySection", () => {
     });
     await act(async () => result.current.retrySection("totals"));
 
-    expect(getOverview.mock.calls[1][0]).toMatchObject({ organizationId: ORG_A, ...DEC, sections: ["totals"] });
+    // `totals` leva junto o que o servidor deriva dela por dentro (`pace`, `assessment`, `alerts`).
+    expect(getOverview.mock.calls[1][0]).toMatchObject({ organizationId: ORG_A, ...DEC, sections: ["totals", "pace", "assessment", "alerts"] });
     const data = result.current.data;
     expect(data.totals).toEqual({ tag: "refeito" });
     expect(data.balance).toEqual({ tag: "full" });
@@ -177,7 +178,11 @@ describe("useOverview — retrySection", () => {
       organization_id: ORG_A,
       period: {},
       totals: null,
-      section_errors: [{ section: "totals", code: "input_unavailable", field: null, inputs: ["period_summary"] }],
+      pace: null,
+      section_errors: [
+        { section: "totals", code: "input_unavailable", field: null, inputs: ["period_summary"] },
+        { section: "pace", code: "piece_failed", field: null, inputs: ["totals"] },
+      ],
     });
     await act(async () => result.current.retrySection("totals"));
     expect(result.current.data.section_errors.map((e) => `${e.section}:${e.code}`).sort()).toEqual([

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getOverview } from "../../../api/overview";
 import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
 import { onCreditCardCreated } from "../../../api/creditCardEvents";
+import { sectionsToRetry } from "./overviewRetry.js";
 import {
   overviewCacheGeneration,
   overviewKey,
@@ -128,8 +129,10 @@ export function useOverview(params) {
   /** Pede só `name` (ou a lista) e junta SÓ essas chaves ao valor atual; uma resposta parcial nunca substitui o todo. */
   const retrySection = useCallback(async (name) => {
     const cur = live.current;
-    const names = [].concat(name ?? []);
-    if (!cur.active || names.length === 0) return;
+    const asked = [].concat(name ?? []);
+    if (!cur.active || asked.length === 0) return;
+    // Junto vão as seções que leem a retentada por dentro (humor, frase, avisos, ritmo): ver `overviewRetry`.
+    const names = sectionsToRetry(asked, stateRef.current.data?.section_errors);
     const { organizationId: org, dateStart: ds, dateEnd: de, recentLimit: rl, upcomingDays: ud } = cur.params;
     const myKey = cur.key;
     const myStamp = cur.stamp;

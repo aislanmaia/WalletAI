@@ -128,7 +128,7 @@ describe("Card Faturas dos cartões sempre presente", () => {
     fireEvent.click(inCard().getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(inCard().getByRole("tab", { name: /Principal/ })).toHaveTextContent("R$ 1.638,25"));
     expect(api.calls.overview.length).toBeGreaterThan(before);
-    expect(api.calls.overview.at(-1).sections).toBe("invoices_due,balance");
+    expect(api.calls.overview.at(-1).sections).toBe("invoices_due,balance,assessment,alerts");
     expect(screen.queryByTestId("invoices-error")).toBeNull();
   });
 
@@ -156,7 +156,7 @@ describe("Card Faturas dos cartões sempre presente", () => {
     api.state.overview = { invoices_due: hasDue(due(7, "Principal", "1638.25"), due(8, "Reserva", "90.10")) };
     fireEvent.click(within(partialBand).getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(inCard().getByRole("tab", { name: /Reserva/ })).toHaveTextContent("R$ 90,10"));
-    expect(api.calls.overview.at(-1).sections).toBe("invoices_due,balance");
+    expect(api.calls.overview.at(-1).sections).toBe("invoices_due,balance,assessment,alerts");
     expect(screen.queryByTestId("invoices-partial")).toBeNull();
   });
 

@@ -90,3 +90,37 @@ describe("achado 2: pagar a fatura que vence hoje não apaga a fatura vencida ma
     expect(within(drawer).getAllByTestId("alerts-row").filter((r) => r.textContent.includes("Fatura do Principal"))).toHaveLength(1);
   });
 });
+
+describe("achado 3: 'Tentar de novo' relê também as seções que dependem da que falhou", () => {
+  const sentence = () => screen.queryByTestId("overview-statement")?.textContent ?? "";
+  const retryOf = (text) => fireEvent.click(within(screen.getByText(text).closest('[data-testid="section-error"]')).getByRole("button", { name: "Tentar de novo" }));
+
+  it("saldo falha: o humor e a frase (que leem o saldo por dentro) voltam junto com ele", async () => {
+    serve({ propagate: true, sectionErrors: { balance: "input_unavailable" } });
+    await renderDash();
+    await screen.findByText("Não foi possível carregar o saldo.");
+    expect(sentence()).not.toContain("Lazer e entretenimento");
+    delete api.state.sectionErrors.balance;
+    retryOf("Não foi possível carregar o saldo.");
+    await waitFor(() => expect(sentence()).toContain("Lazer e entretenimento"));
+    const asked = api.calls.overview.at(-1).sections.split(",");
+    expect(asked).toEqual(expect.arrayContaining(["balance", "assessment"]));
+  });
+
+  it("faturas falham: o aviso da fatura e a frase 'vence hoje' voltam", async () => {
+    const due = { amount: money(900), due_date: "2026-12-15", days_until_due: 0, invoice_month: "2026-12" };
+    serve({ propagate: true, sectionErrors: { invoices_due: "input_unavailable" } });
+    api.state.overview = {
+      assessment: { situation: { code: "invoice_due_today", level: "urgent", figures: { card_id: 7, public_id: invoiceItem().public_id, card_description: "Principal", brand: "Visa", last4: "4821", short_name_needs_last4: false, invoice_month: "2026-12", amount: money(900), invoice_status: "closed", can_mark_paid: true } }, status: "needs_attention", verdict: "attention" },
+      invoices_due: { items: [invoiceItem(due)] },
+    };
+    await renderDash();
+    await screen.findByText("Não deu para carregar as faturas");
+    expect(screen.queryByTestId("overview-statement-action")).toBeNull();
+    delete api.state.sectionErrors.invoices_due;
+    fireEvent.click(within(screen.getByTestId("invoices-error")).getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.getByTestId("overview-statement-action")).toHaveTextContent("Marcar como paga"));
+    const asked = api.calls.overview.at(-1).sections.split(",");
+    expect(asked).toEqual(expect.arrayContaining(["invoices_due", "balance", "assessment", "alerts"]));
+  });
+});
