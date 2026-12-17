@@ -10,7 +10,7 @@ import {
 import { DateWithTag, OptionGrid } from "./InstitutionStep.jsx";
 
 export const VALUE_HELP = "O valor total que o app mostra, antes do imposto (às vezes aparece como “valor bruto”).";
-const grid = (isMobile, columns = "1fr 1fr") => ({ display: "grid", gridTemplateColumns: columns, gap: SPACE[10] });
+const grid = (isMobile, columns = "minmax(0, 1fr) minmax(0, 1fr)") => ({ display: "grid", gridTemplateColumns: columns, gap: SPACE[10] });
 const col = { display: "flex", flexDirection: "column", gap: SPACE[14] };
 
 /** CC3/CC5: “O que é?” com os tipos agrupados pela classe (L11). A tela manda só o tipo; a classe é do servidor. */
@@ -47,7 +47,7 @@ function YieldField({ form, patch, errors, isMobile }) {
   return (
     <Field label="Quanto rende" htmlFor="invest-yield" error={errors.yield_value}
       help={isMobile ? null : "Como está escrito no app: “110% do CDI”, “IPCA + 6%”, “12% ao ano”."}>
-      <div style={grid(isMobile, isMobile ? "1.4fr 1fr" : "1.3fr 1fr")}>
+      <div style={grid(isMobile, isMobile ? "minmax(0, 1.4fr) minmax(0, 1fr)" : "minmax(0, 1.3fr) minmax(0, 1fr)")}>
         <Select aria-label="Como rende" value={form.yieldKind} onChange={(e) => patch({ yieldKind: e.target.value })}
           style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), height: isMobile ? CONTROL_H.xl : CONTROL_H.lg, boxSizing: "border-box" }}>
           {YIELD_KINDS.map((y) => <option key={y.key} value={y.key}>{y.label}</option>)}
@@ -105,7 +105,7 @@ export function TermsStep({ form, patch, errors, isMobile, currency, today, sugg
     );
     const liquidity = (
       <Field key="liquidity" label="Quando dá para tirar o dinheiro?">
-        <OptionGrid ariaLabel="Quando dá para tirar o dinheiro?" value={form.liquidity} onChange={(value) => patch({ liquidity: value })} options={LIQUIDITY_OPTIONS} />
+        <OptionGrid ariaLabel="Quando dá para tirar o dinheiro?" value={form.liquidity} onChange={(value) => patch({ liquidity: value })} options={LIQUIDITY_OPTIONS} compact={!isMobile} />
       </Field>
     );
     if (isMobile) {

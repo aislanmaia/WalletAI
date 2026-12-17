@@ -27,23 +27,24 @@ export function DateWithTag({ showTag, children }) {
 }
 
 /** Opções de escolha única em grade (tipo de lugar 2×2, liquidez, tipos): o mesmo desenho de `OptionList`, em colunas. */
-export function OptionGrid({ options, value, onChange, ariaLabel, columns = 2, disabled = false, dataSpec }) {
+export function OptionGrid({ options, value, onChange, ariaLabel, columns = 2, disabled = false, dataSpec, compact = false }) {
+  const dot = compact ? SPACE[16] : SPACE[20];
   return (
-    <div role="radiogroup" aria-label={ariaLabel} data-spec={dataSpec} style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: SPACE[8] }}>
+    <div role="radiogroup" aria-label={ariaLabel} data-spec={dataSpec} style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(${compact ? "min-content" : "0"}, 1fr))`, gap: SPACE[8] }}>
       {options.map((o) => {
         const selected = value === o.key;
         return (
           <button key={String(o.key)} type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={() => onChange(o.key)}
             style={{
-              display: "flex", alignItems: "center", gap: SPACE[10], boxSizing: "border-box", minHeight: TOUCH_TARGET, textAlign: "left", minWidth: 0,
-              padding: `${SPACE[10]}px ${SPACE[12]}px`, borderRadius: RADIUS.option, background: T.surface, color: T.ink, cursor: disabled ? "not-allowed" : "pointer",
+              display: "flex", alignItems: "center", gap: compact ? SPACE[6] : SPACE[10], boxSizing: "border-box", minHeight: TOUCH_TARGET, textAlign: "left", minWidth: 0,
+              padding: compact ? `${SPACE[10]}px ${SPACE[8]}px` : `${SPACE[10]}px ${SPACE[12]}px`, borderRadius: RADIUS.option, background: T.surface, color: T.ink, cursor: disabled ? "not-allowed" : "pointer",
               border: selected ? `2px solid ${T.ink}` : `1px solid ${T.border}`,
             }}>
             <span aria-hidden="true" data-radio-indicator={selected ? "checked" : "unchecked"}
-              style={{ flex: "none", width: SPACE[20], height: SPACE[20], boxSizing: "border-box", borderRadius: RADIUS.pill, background: T.surface, border: selected ? `${SPACE[6]}px solid ${T.ink}` : `${SPACE[2]}px solid ${T.inkGhost}` }} />
+              style={{ flex: "none", width: dot, height: dot, boxSizing: "border-box", borderRadius: RADIUS.pill, background: T.surface, border: selected ? `${compact ? SPACE[4] : SPACE[6]}px solid ${T.ink}` : `${SPACE[2]}px solid ${T.inkGhost}` }} />
             <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-              <span style={{ ...TYPE.rowName, color: T.ink }}>{o.label}</span>
-              {o.hint ? <span style={{ ...TYPE.support, color: T.inkGhost }}>{o.hint}</span> : null}
+              <span style={{ ...TYPE.rowName, color: T.ink, overflowWrap: "break-word" }}>{o.label}</span>
+              {o.hint ? <span style={{ ...TYPE.support, color: T.inkGhost, overflowWrap: "break-word" }}>{o.hint}</span> : null}
             </span>
           </button>
         );

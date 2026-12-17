@@ -110,6 +110,19 @@ describe("renda fixa · CDB em 3 passos (CC7–CC17)", () => {
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
   });
 
+  it("Vence em e liquidez dividem duas colunas iguais e o rótulo da liquidez quebra linha, nunca corta", async () => {
+    http = installCreateHttp({ over: [XP, { method: "POST", match: /\/positions\/preview$/, reply: () => ok(previewCdb()) }] });
+    mount();
+    await screen.findByText("XP Investimentos");
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o CDB" });
+    let row = screen.getByRole("radiogroup", { name: "Quando dá para tirar o dinheiro?" });
+    while (row && !row.style.gridTemplateColumns.startsWith("minmax(0, 1fr) minmax")) row = row.parentElement;
+    expect(row).not.toBeNull();
+    expect(row.style.gridTemplateColumns).toBe("minmax(0, 1fr) minmax(0, 1fr)");
+    expect(screen.getByText("Só no vencimento").style.overflowWrap).toBe("break-word");
+  });
+
   it("o nome vem sugerido pelo servidor (E7) e o digitado nunca é sobrescrito", async () => {
     http = installCreateHttp({ over: [XP, { method: "POST", match: /\/positions\/preview$/, reply: () => ok(previewCdb()) }] });
     mount();
