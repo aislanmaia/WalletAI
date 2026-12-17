@@ -175,6 +175,44 @@ describe("PastFlowAnswerDialog · modo declaração (R-I22, E16)", () => {
     expect(http.calls.find((c) => /flows$/.test(c.path))).toBeUndefined();
   });
 
+  it("sem a instituição na lista (conta pré-escolhida): usa o nome e a moeda das props e a opção da conta existe", async () => {
+    setup();
+    const onClose = vi.fn();
+    render(<PastFlowAnswerDialog organizationId="org-1" mode="declaration" institutions={[]} accountId="a-xp" institutionShortName="XP" currency="USD" today="2026-12-15" onClose={onClose} />);
+    expect(screen.getByLabelText("Onde?")).toHaveValue("a-xp");
+    fireEvent.click(screen.getByRole("button", { name: "Coloquei" }));
+    fireEvent.change(screen.getByLabelText("Quanto colocou"), { target: { value: "500.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByText(/Registrado: você colocou US\$\s500,00 em XP em 15\/12/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("undefined");
+  });
+
+  describe("422 do E16 cai debaixo do campo certo", () => {
+    const decl = (detail) => {
+      http = installHttp([{ method: "POST", match: /flows$/, reply: () => fail(422, detail) }]);
+      renderDecl();
+      fireEvent.click(screen.getByRole("button", { name: "Coloquei" }));
+      fireEvent.change(screen.getByLabelText("Quanto colocou"), { target: { value: "5,00" } });
+      fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    };
+    it("amount → o campo do quanto", async () => {
+      decl({ error: "INVESTMENT_FIELD_REQUIRED", params: { field: "amount" } });
+      const message = await screen.findByText("Informe quanto colocou.");
+      expect(message.closest("div").querySelector("#past-flow-amount")).not.toBeNull();
+    });
+    it("occurred_on → a data", async () => {
+      decl({ error: "INVESTMENT_DATE_IN_FUTURE", params: { field: "occurred_on" } });
+      const message = await screen.findByText("A data não pode ser depois de hoje.");
+      expect(message.closest("div").querySelector("label[for='flow-date']")).not.toBeNull();
+    });
+    it("direction → a pergunta", async () => {
+      decl({ error: "INVESTMENT_FIELD_REQUIRED", params: { field: "direction" } });
+      expect(await screen.findByText("Escolha uma resposta.")).toBeInTheDocument();
+      expect(screen.queryByText("Não foi possível salvar. Tente de novo.")).toBeNull();
+    });
+  });
+
   it("declarationNoticeText nas duas direções e na voz da consultora", () => {
     const base = { amount: money("500.00"), institutionShortName: "XP", on: "2026-12-15", today: "2026-12-15" };
     expect(declarationNoticeText({ ...base, direction: "withdrew" })).toBe("Registrado: você tirou R$ 500,00 de XP em 15/12. O valor fica estimado até você conferir.");

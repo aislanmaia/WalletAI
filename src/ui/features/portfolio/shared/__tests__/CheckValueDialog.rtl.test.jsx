@@ -150,6 +150,46 @@ describe("CheckValueDialog · rendeu na hora (prévia do servidor, sem conta no 
   });
 });
 
+describe("CheckValueDialog · prévia velha nunca fica na tela", () => {
+  it("ao trocar o valor, o “Rendeu” e o “Está correto?” do valor antigo somem na hora e só voltam com a prévia nova", async () => {
+    let n = 0;
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await open({}, { preview: undefined });
+    http.uninstall();
+    http = installHttp([
+      { method: "GET", match: /^\/investments\/checks\/draft/, reply: () => ok(draft()) },
+      { method: "POST", match: /^\/investments\/checks\/preview/, reply: () => (++n === 1 ? ok(previewRow({ warnings: [{ code: "VALUE_DROP_UNUSUAL", params: { previous: money("67000.00"), ratio: "0.10" } }] })) : gate.then(() => ok(previewRow({ gain: money("1.00"), percent: "0.01" })))) },
+    ]);
+    typeValue("6.700,00");
+    await screen.findByText(/384,20/);
+    expect(screen.getByText(/^Está correto\?/)).toBeInTheDocument();
+    typeValue("68.384,20");
+    expect(document.querySelector("[data-rendeu]").textContent).not.toContain("384,20");
+    expect(screen.queryByText(/^Está correto\?/)).toBeNull();
+    await act(async () => { await new Promise((r) => setTimeout(r, 320)); });
+    expect(document.querySelector("[data-rendeu]").textContent).not.toContain("384,20");
+    await act(async () => { release(); await gate; });
+    await screen.findByText(/\+R\$ 1,00/);
+  });
+
+  it("se a prévia nova falha, a velha não volta", async () => {
+    let n = 0;
+    await open();
+    http.uninstall();
+    http = installHttp([
+      { method: "GET", match: /^\/investments\/checks\/draft/, reply: () => ok(draft()) },
+      { method: "POST", match: /^\/investments\/checks\/preview/, reply: () => (++n === 1 ? ok(previewRow()) : fail(500)) },
+    ]);
+    typeValue("68.384,20");
+    await screen.findByText(/384,20/);
+    typeValue("68.000,00");
+    await waitFor(() => expect(n).toBe(2));
+    await flush();
+    expect(document.querySelector("[data-rendeu]").textContent).not.toContain("384,20");
+  });
+});
+
 describe("CheckValueDialog · gravar", () => {
   it("grava com Idempotency-Key, fecha, avisa “Conferência salva.” com Desfazer e o Desfazer chama o undo do servidor", async () => {
     const { onClose, onSaved } = await open();

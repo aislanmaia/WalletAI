@@ -18,6 +18,8 @@ import { investmentErrorView, showPortfolioNotice } from "./portfolioNotice.jsx"
 const GENERIC = "Não foi possível salvar. Tente de novo.";
 const NO_NAME = "Seu cliente";
 const FIELDS = ["flow_answer", "flow_amount", "as_of", "account"];
+/** Os campos do corpo do E16 (`direction`, `amount`, `occurred_on`) são, na janela, a pergunta, o quanto e a data. */
+const E16_FIELD = Object.freeze({ direction: "flow_answer", amount: "flow_amount", occurred_on: "as_of" });
 
 /** O aviso do modo “declaração” (R-I22, T22/L10): “Registrado: você colocou R$ 500,00 em XP em 15/12.” + efeito no valor. */
 export function declarationNoticeText({ direction, amount, institutionShortName, on, today, audience = "self", clientName = null }) {
@@ -58,8 +60,10 @@ export function PastFlowAnswerDialog({
   const [preview, setPreview] = useState(null);
   const keyRef = useRef(null);
 
-  const chosen = declaration ? institutions.find((i) => i.account_id === account) ?? null : null;
+  // Conta pré-escolhida que não está na lista: vale o nome e a moeda que vieram nas props (nunca “em undefined”).
+  const chosen = declaration ? institutions.find((i) => i.account_id === account) ?? (account ? { account_id: account, name: institutionName ?? institutionShortName, short_name: institutionShortName, currency } : null) : null;
   const cur = declaration ? chosen?.currency ?? currency : currency;
+  const accountOptions = declaration && accountId && !institutions.some((i) => i.account_id === accountId) ? [...institutions, chosen ?? { account_id: accountId, name: institutionName ?? institutionShortName ?? "Instituição", short_name: institutionShortName, currency }] : institutions;
   const needsAmount = answer === "added" || answer === "withdrew";
   const amountDecimal = needsAmount ? toDecimal(amount, cur) : null;
 
@@ -113,7 +117,8 @@ export function PastFlowAnswerDialog({
       onClose?.();
     } catch (error) {
       const view = investmentErrorView(error, { answer, today });
-      const field = FIELDS.includes(view.field) ? view.field : "general";
+      const mapped = declaration ? E16_FIELD[view.field] ?? view.field : view.field;
+      const field = FIELDS.includes(mapped) ? mapped : "general";
       setErrors({ [field]: view.text ?? GENERIC });
     } finally {
       setSaving(false);
@@ -134,10 +139,10 @@ export function PastFlowAnswerDialog({
     <DialogFrame title={title} subtitle={subtitle} ariaLabel={title} width={SIZE.dialog} isMobile={isMobile} mobile="sheet" busy={saving} onClose={onClose} footer={footer}>
       {declaration ? (
         <Field label="Onde?" htmlFor="flow-account" error={errors.account}>
-          <select id="flow-account" value={account} disabled={saving || institutions.length === 1} onChange={(e) => { setAccount(e.target.value); setErrors({}); }}
+          <select id="flow-account" value={account} disabled={saving || accountOptions.length === 1} onChange={(e) => { setAccount(e.target.value); setErrors({}); }}
             style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), height: isMobile ? 48 : 44 /* tokens-ok: CONTROL_H.xl / lg */, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.control, border: `1px solid ${T.border}`, background: T.surface, color: T.ink }}>
-            <option value="">{institutions.length === 1 ? "" : "Escolha"}</option>
-            {institutions.map((i) => <option key={i.account_id} value={i.account_id}>{i.name}</option>)}
+            <option value="">{accountOptions.length === 1 ? "" : "Escolha"}</option>
+            {accountOptions.map((i) => <option key={i.account_id} value={i.account_id}>{i.name}</option>)}
           </select>
         </Field>
       ) : null}

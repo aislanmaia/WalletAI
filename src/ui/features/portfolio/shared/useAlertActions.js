@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { actOnAlert, undoAlertAction } from "../../../../api/portfolio";
 import { notifyPortfolioChanged } from "../model/portfolioInvalidation.js";
@@ -10,13 +10,16 @@ const errorCode = (error) => error?.response?.data?.detail?.error ?? null;
 /**
  * Ações dos avisos (R-AV5..R-AV11): adiar, dispensar e trazer de volta, sempre pelas rotas do servidor (E18). O aviso some da
  * lista na hora (`hiddenKeys`) e volta se a gravação falhar. O Desfazer do aviso preto usa a rota de desfazer; “Trazer de
- * volta” desfeito adia de novo para a mesma data. `ALERT_NOT_ACTIVE`/`SNOOZE_DATE_INVALID` releem a carteira. Toque duplo
+ * volta” desfeito adia de novo para a mesma data. `data` = a última leitura da carteira: quando muda, `hiddenKeys` zera. `ALERT_NOT_ACTIVE`/`SNOOZE_DATE_INVALID` releem a carteira. Toque duplo
  * no mesmo aviso grava uma vez.
  */
-export function useAlertActions({ organizationId, today, isMobile = false, clientName = null, router = null, arrivePath = null }) {
+export function useAlertActions({ organizationId, today, isMobile = false, clientName = null, router = null, arrivePath = null, data = null }) {
   const [hiddenKeys, setHiddenKeys] = useState(() => new Set());
   const [busyKeys, setBusyKeys] = useState(() => new Set());
   const inFlight = useRef(new Set());
+
+  // Leitura nova da carteira (o servidor já disse quais avisos valem): o que escondemos por otimismo não vale mais.
+  useEffect(() => { if (data) setHiddenKeys((current) => (current.size ? new Set() : current)); }, [data]);
 
   const toggle = (setter, key, on) => setter((current) => {
     const next = new Set(current);
@@ -70,6 +73,7 @@ export function useAlertActions({ organizationId, today, isMobile = false, clien
     toggle(setBusyKeys, item.action_id, true);
     try {
       await undoAlertAction(organizationId, item.action_id);
+      toggle(setHiddenKeys, item.alert.alert_key, false);
       notifyPortfolioChanged(organizationId);
       showPortfolioNotice({
         id: `alert-restore-${item.action_id}`,

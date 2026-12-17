@@ -1,9 +1,11 @@
 import React from "react";
 
+import { BottomSheet } from "../../../components/BottomSheet.jsx";
+import { MenuItem } from "../../../components/MenuSection.jsx";
 import { SwipeRow } from "../../../components/SwipeRow.jsx";
 import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
-import { alertAriaName, alertBadge, alertPrimaryLabel, alertSentence } from "./alertModel.js";
+import { alertAriaName, alertBadge, alertName, alertPrimaryLabel, alertSentence } from "./alertModel.js";
 import { SnoozeMenu } from "./SnoozeMenu.jsx";
 
 const pill = { ...TYPE.stateTag, display: "inline-flex", alignItems: "center", gap: SPACE[6], padding: "3px 10px", borderRadius: RADIUS.pill, background: T.amberLight, color: T.amberInk, whiteSpace: "nowrap", alignSelf: "flex-start" }; // tokens-ok: PILL_PAD
@@ -22,6 +24,7 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
   const [hover, setHover] = React.useState(false);
   const [focusWithin, setFocusWithin] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [actionsOpen, setActionsOpen] = React.useState(false);
   const snoozeRef = React.useRef(null);
   const badge = alertBadge(alert, today);
   const sentence = alertSentence(alert, today);
@@ -62,6 +65,11 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
     </div>
   );
 
+  // Celular sem deslizar (inline): um “⋯” leva às mesmas ações, para todo aviso poder ser adiado ou dispensado.
+  const moreButton = isMobile && variant === "inline" && !readOnly ? (
+    <button type="button" aria-label="Mais ações" disabled={busy} onClick={() => setActionsOpen(true)} style={{ ...link, minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, fontSize: 18 }}>⋯</button> // tokens-ok: reticências de 18 do menu ⋯
+  ) : null;
+
   const card = (
     <div
       data-alert-card
@@ -76,6 +84,7 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
       <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap" }}>
         {secondary}
         {primary}
+        {moreButton}
       </div>
     </div>
   );
@@ -89,6 +98,15 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
       onClose={() => setMenuOpen(false)}
       onPick={(until) => { setMenuOpen(false); onSnooze?.(alert, until); }}
     />
+  ) : null;
+
+  const actionsSheet = actionsOpen ? (
+    <BottomSheet native title={alertName(alert)} closeLabel="Cancelar" onClose={() => setActionsOpen(false)}>
+      <div role="menu" aria-label={alertName(alert)}>
+        <MenuItem mobile label="Adiar" onSelect={() => { setActionsOpen(false); setMenuOpen(true); }} />
+        <MenuItem mobile label="Dispensar" onSelect={() => { setActionsOpen(false); onDismiss?.(alert); }} />
+      </div>
+    </BottomSheet>
   ) : null;
 
   if (isMobile && variant === "list" && !readOnly) {
@@ -108,6 +126,7 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
   return (
     <>
       {card}
+      {actionsSheet}
       {menu}
     </>
   );

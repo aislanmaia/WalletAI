@@ -22,8 +22,8 @@ const routes = (extra = []) => [
   { method: "POST", match: /\/alerts\/actions\/[^/]+\/undo$/, reply: () => ok({ action_id: "act-9", action: "snooze", undone: true }) },
 ];
 
-function Harness({ clientName = null }) {
-  const actions = useAlertActions({ organizationId: "org-1", today: TODAY, clientName });
+function Harness({ clientName = null, data = null }) {
+  const actions = useAlertActions({ organizationId: "org-1", today: TODAY, clientName, data });
   useRefetchOnPortfolioChange({ organizationId: "org-1", reload: () => { reloads += 1; } });
   return (
     <div>
@@ -130,5 +130,25 @@ describe("useAlertActions", () => {
     mount();
     await click("restore");
     expect(await screen.findByText("Não foi possível salvar")).toBeInTheDocument();
+  });
+
+  it("trazer de volta devolve o aviso à lista (sai de hiddenKeys)", async () => {
+    http = installHttp(routes());
+    mount();
+    await click("snooze-cdb");
+    expect(screen.getByTestId("hidden").textContent).toBe(cdb.alert_key);
+    await click("restore");
+    expect(screen.getByTestId("hidden").textContent).toBe("");
+  });
+
+  it("dados novos da carteira (nova leitura) limpam os avisos escondidos", async () => {
+    http = installHttp(routes());
+    const first = { alerts: [cdb] };
+    const { rerender } = render(<Harness data={first} />);
+    await click("snooze-cdb");
+    expect(screen.getByTestId("hidden").textContent).toBe(cdb.alert_key);
+    rerender(<Harness data={{ alerts: [] }} />);
+    await flush();
+    expect(screen.getByTestId("hidden").textContent).toBe("");
   });
 });

@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 
 import { currencyInfo } from "../../../money/currencyRegistry.js";
+import { parseMoneyInputFor } from "../../../money/moneyInput.js";
 import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
 import { Field, MoneyField } from "../../debts/create/fields.jsx";
@@ -87,7 +88,10 @@ export function FlowAnswerField({
   const question = until
     ? flowQuestion({ audience, clientName, since, today, isMobile: false }).replace(`desde ${fmtDate(since, today)}`, `entre ${fmtDate(since, today)} e ${fmtDate(until, today)}`)
     : asked;
-  const hint = answer && answer === prefill?.flow_answer ? prefillText({ prefill, audience, clientName, institutionShortName, since, today }) : null;
+  // A frase vale enquanto a resposta E o valor são os que o servidor sugeriu (mudou o valor, o “Preenchido” mentiria).
+  const prefilledAmount = prefill?.amount?.amount ?? prefill?.amount;
+  const sameAmount = !prefilledAmount || Number(prefilledAmount) === parseMoneyInputFor(amount, currency);
+  const hint = answer && answer === prefill?.flow_answer && sameAmount ? prefillText({ prefill, audience, clientName, institutionShortName, since, today }) : null;
   const amountLabel = flowAmountLabel(answer);
   const questionId = `${id}-question`;
 

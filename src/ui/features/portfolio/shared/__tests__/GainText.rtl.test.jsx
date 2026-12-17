@@ -109,4 +109,11 @@ describe("GainText", () => {
     const second = render(<GainText amount="91.20" currency="USD" size="inline" />);
     expect(text(second.container)).toContain("+US$ 91,20");
   });
+
+  it("texto decimal sem moeda não vira seta colorida: cai em “sem dados para calcular”", () => {
+    const { container } = render(<GainText amount="12.00" verb="rendeu" />);
+    expect(text(container)).toBe("sem dados para calcular");
+    expect(text(container)).not.toContain("▲");
+    expect(container.querySelector("[data-gain='missing']")).not.toBeNull();
+  });
 });

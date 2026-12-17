@@ -79,4 +79,15 @@ describe("CurrencyTotals (R-G2, R-I1, R-I3)", () => {
     render(<CurrencyTotals totals={NO_QUOTE} />);
     expect(screen.getByText("—").style.color).toBe(rgb(T.ink));
   });
+
+  it("só `quote_unavailable` fala de cotação; outro motivo usa um texto neutro e verdadeiro (nunca o código cru)", () => {
+    const notConverted = { ...NO_QUOTE, consolidation: { ...NO_QUOTE.consolidation, unavailable: "not_converted" } };
+    const { container } = render(<CurrencyTotals totals={notConverted} today="2026-12-15" />);
+    expect(text(container)).toContain("O Fincla não soma moedas diferentes aqui.");
+    expect(text(container)).not.toMatch(/Sem cotação/);
+    expect(text(container)).not.toContain("not_converted");
+    cleanup();
+    const quote = render(<CurrencyTotals totals={NO_QUOTE} today="2026-12-15" />);
+    expect(text(quote.container)).toContain("Sem cotação do dólar hoje");
+  });
 });

@@ -159,4 +159,13 @@ describe("FlowAnswerField · pré-preenchido (R-CF6, CF15)", () => {
     render(<Harness />);
     expect(screen.queryByText(/Preenchido/)).toBeNull();
   });
+
+  it("a frase “Preenchido: …” some quando o valor deixa de ser o pré-preenchido", () => {
+    render(<Harness prefill={PREFILL} initial={{ answer: "added", amount: "1.000,00" }} />);
+    expect(screen.getByText(/^Preenchido:/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Quanto colocou"), { target: { value: "1.500,00" } });
+    expect(screen.queryByText(/^Preenchido:/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Quanto colocou"), { target: { value: "1.000,00" } });
+    expect(screen.getByText(/^Preenchido:/)).toBeInTheDocument();
+  });
 });

@@ -113,4 +113,21 @@ describe("PortfolioAlertCard · celular", () => {
     expect(screen.queryByTestId("swipe-row")).toBeNull();
     expect(screen.getByRole("button", { name: "Conferir valor" })).toBeInTheDocument();
   });
+
+  it("inline no celular (não somente leitura) ainda oferece Adiar e Dispensar por um “Mais ações”", () => {
+    const h = handlers();
+    render(<PortfolioAlertCard alert={avenue} today={TODAY} isMobile variant="inline" {...h} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Dispensar" }));
+    expect(h.onDismiss).toHaveBeenCalledWith(avenue);
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Adiar" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /No fim do mês \(31\/12\)/ }));
+    expect(h.onSnooze).toHaveBeenCalledWith(avenue, "2026-12-31");
+  });
+
+  it("inline somente leitura no celular: sem “Mais ações”", () => {
+    render(<PortfolioAlertCard alert={avenue} today={TODAY} isMobile variant="inline" readOnly {...handlers()} />);
+    expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
+  });
 });

@@ -107,6 +107,9 @@ const REQUIRED_TEXT = Object.freeze({
   account: "Informe onde está o dinheiro.",
   items: "Informe pelo menos um investimento ou marque que o resto está parado mesmo.",
   flow_answer: "Escolha uma resposta.",
+  // E16 (declaração de dinheiro colocado/tirado): os campos do corpo.
+  direction: "Escolha uma resposta.",
+  occurred_on: "Informe quando.",
 });
 
 /** “rows[0].as_of” → “as_of”: o campo da linha, que é o nome que a janela usa. */
@@ -126,6 +129,7 @@ export function investmentErrorView(error, { answer = null, today = null } = {})
   switch (code) {
     case "INVESTMENT_FIELD_REQUIRED": {
       const field = fieldName(params.field);
+      if (field === "amount") return view(field, answer === "withdrew" ? "Informe quanto tirou." : "Informe quanto colocou.");
       return view(field, REQUIRED_TEXT[field] ?? "Confira este campo.");
     }
     case "INVESTMENT_FIELD_INVALID": {

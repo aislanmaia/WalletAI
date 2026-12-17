@@ -10,6 +10,8 @@ const TIP = "Soma do último valor conferido de cada instituição, mais o dinhe
 
 const noQuoteText = (currency) =>
   `Sem cotação ${currency === "USD" ? "do dólar" : `de ${currency}`} hoje, o Fincla não soma as duas moedas.`;
+/** Sem total por outro motivo que a cotação (F30: nunca o código cru): o texto neutro e verdadeiro. */
+const NEUTRAL_TEXT = "O Fincla não soma moedas diferentes aqui.";
 
 /**
  * Totais por moeda (R-G2, R-I1, R-I3): o consolidado grande só existe quando o servidor entregou `total` (há cotação);
@@ -45,7 +47,7 @@ export function CurrencyTotals({ totals, consolidated, quote, estimatedPart = []
         {quoteText ? ` · ${quoteText}` : null}
         {estimated.length ? <>{` · inclui ${estimated.join(" + ")} `}<ValueOriginTag kind="estimated" /></> : null}
       </div>
-      {foreign ? <div style={{ ...TYPE.support, color: T.inkLight }}>{noQuoteText(foreign)}</div> : null}
+      {foreign ? <div style={{ ...TYPE.support, color: T.inkLight }}>{view.unavailable === "quote_unavailable" ? noQuoteText(foreign) : NEUTRAL_TEXT}</div> : null}
     </div>
   );
 }

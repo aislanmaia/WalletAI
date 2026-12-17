@@ -40,11 +40,11 @@ export function reasonText(reason, { month = null } = {}) {
   return template.startsWith("{mês}") ? GENERIC_REASON : template.replace(" em {mês}", "");
 }
 
-/** `{amount, currency}` do fio, ou texto decimal + `currency`; sem número, `null`. */
+/** `{amount, currency}` do fio, ou texto decimal + `currency`; sem número (ou texto sem moeda), `null`. */
 export const asMoney = (amount, currency) => {
   if (amount == null) return null;
   if (typeof amount === "object") return amount;
-  return currency ? { amount, currency } : amount;
+  return currency ? { amount, currency } : null;
 };
 
 const SIZES = Object.freeze({

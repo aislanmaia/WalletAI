@@ -29,6 +29,9 @@ const GENERIC = "Não foi possível salvar. Tente de novo.";
 
 // ---------------------------------------------------------------- casca compartilhada das janelas da Carteira
 
+/** Janelas abertas, da mais antiga à mais nova: o Esc fecha só a última (uma pergunta sobre o formulário não fecha o formulário). */
+const FRAME_STACK = [];
+
 /**
  * A janela das folhas da Carteira. Computador: janela centrada (véu `T.scrim`, `RADIUS.modal`, sombra `T.drawer`) com
  * subtítulo, título, ✕, a faixa da visão do cliente fora da rolagem, o corpo e o rodapé. Celular: `screen` = tela de
@@ -38,10 +41,20 @@ export function DialogFrame({ title, subtitle = null, ariaLabel = null, onClose,
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const token = useRef(Symbol("dialog-frame"));
   useFocusTrap(ref, !isMobile || mobile === "screen");
+  // Pilha de janelas abertas (inclusive a folha do celular, que fecha por conta própria): só a de cima responde ao Esc.
+  useEffect(() => {
+    const mine = token.current;
+    FRAME_STACK.push(mine);
+    return () => { const at = FRAME_STACK.indexOf(mine); if (at >= 0) FRAME_STACK.splice(at, 1); };
+  }, []);
   useEffect(() => {
     if (isMobile && mobile !== "screen") return undefined;
-    const onKey = (event) => { if (event.key === "Escape" && !busy) closeRef.current?.(); };
+    const onKey = (event) => {
+      if (event.key !== "Escape" || busy || FRAME_STACK[FRAME_STACK.length - 1] !== token.current) return;
+      closeRef.current?.();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [busy, isMobile, mobile]);
@@ -206,11 +219,13 @@ export function CheckValueDialog({ organizationId, accountId, isMobile = false, 
   useEffect(() => {
     const line = body();
     if (!line || line.value == null) { setPreview(null); return undefined; }
+    // A prévia é do valor que estava na tela: trocou o valor, a velha sai na hora (nunca “Rendeu” de um valor já substituído).
+    setPreview(null);
     const controller = new AbortController();
     const timer = setTimeout(() => {
       previewChecks(organizationId, { rows: [line] }, { signal: controller.signal })
-        .then((res) => setPreview((res.rows ?? [])[0] ?? null))
-        .catch(() => {});
+        .then((res) => { if (!controller.signal.aborted) setPreview((res.rows ?? [])[0] ?? null); })
+        .catch(() => { if (!controller.signal.aborted) setPreview(null); });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [body, organizationId]);

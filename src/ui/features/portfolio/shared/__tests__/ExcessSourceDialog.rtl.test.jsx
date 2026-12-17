@@ -133,3 +133,32 @@ describe("fluxo completo: o 422 abre a pergunta e a resposta reenvia", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+describe("Esc fecha só a janela de cima", () => {
+  it("a pergunta empilhada sobre o formulário fecha com Esc e o formulário continua aberto; o Esc seguinte fecha o formulário", async () => {
+    const { CheckValueDialog } = await import("../CheckValueDialog.jsx");
+    const { installHttp, ok } = await import("../../model/__tests__/portfolioHttpDouble.js");
+    const http = installHttp([{ method: "GET", match: /checks\/draft/, reply: () => ok({ today: "2026-12-15", client_first_name: null, rows: [{ account_id: "a-xp", name: "XP", short_name: "XP", currency: "BRL", last_check: null, stale: false, stale_alert: null, question_since: null, prefill: null, pending_answers: [] }] }) }]);
+    const onClose = vi.fn();
+    const onCancel = vi.fn();
+    function Stack() {
+      const [asking, setAsking] = React.useState(false);
+      React.useEffect(() => { const t = setTimeout(() => setAsking(true), 50); return () => clearTimeout(t); }, []);
+      return (
+        <>
+          <CheckValueDialog organizationId="org-1" accountId="a-xp" onClose={onClose} />
+          {asking ? <ExcessSourceDialog institutionShortName="XP" available={money("1.00")} value={money("2.00")} excess={money("1.00")} onAnswer={() => {}} onCancel={() => { onCancel(); setAsking(false); }} /> : null}
+        </>
+      );
+    }
+    render(<Stack />);
+    await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await flush();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    http.uninstall();
+  });
+});
