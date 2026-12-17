@@ -40,24 +40,6 @@ function sumCategories(categories) {
   return { value: sum, currency: categories[0]?.currency ?? null };
 }
 
-/**
- * Sem total convertido (alguma categoria sem número honesto), o total do período por moeda: a soma de
- * cada moeda em todas as categorias, sem converter. `null` se alguma categoria não sabe suas partes.
- */
-function sumByCurrency(categories) {
-  const totals = new Map();
-  for (const c of categories) {
-    // A linha sem número único traz as somas por moeda (`byCurrency`); com número único, é a moeda dela.
-    const parts = c.byCurrency ?? (typeof c.value === "number" ? [{ currency: c.currency, amount: c.value }] : null);
-    if (!parts?.length) return null;
-    for (const { currency, amount } of parts) {
-      if (currency == null || typeof amount !== "number") return null;
-      totals.set(currency, (totals.get(currency) ?? 0) + amount);
-    }
-  }
-  return [...totals.entries()].map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }));
-}
-
 function isSingleCalendarMonth(range) {
   if (!range?.start || !range?.end) return false;
   return range.start.slice(0, 7) === range.end.slice(0, 7) && range.start.endsWith("-01");
@@ -173,12 +155,8 @@ export function WhereItWentSection({ vm }) {
 
   const whenLabel = isSingleCalendarMonth(appliedRange) ? "no mês" : "no período";
   // Sem total único: as moedas lado a lado, nunca a soma só da base nem um zero.
-  // O total por moeda do servidor (`total_by_currency`) vale; sem ele, a soma das linhas.
-  const serverByCurrency = vm.categoryTotals?.totalByCurrency;
-  const totalsByCurrency = useMemo(
-    () => (total ? null : serverByCurrency?.length ? serverByCurrency : sumByCurrency(categoryData)),
-    [total, categoryData, serverByCurrency],
-  );
+  // Sem total único: o total por moeda é o do servidor (`total_by_currency`); sem ele, nenhum total (nada de soma inventada).
+  const totalsByCurrency = total ? null : vm.categoryTotals?.totalByCurrency;
   const totalLabel = total
     ? `${fmtRowAbs(total.value, total.currency)} ${whenLabel}`
     : totalsByCurrency?.length > 1
