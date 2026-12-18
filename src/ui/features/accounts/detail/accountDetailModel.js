@@ -233,8 +233,9 @@ export function cumulativeView(cumulative, today = null) {
   };
 }
 
-/** F36-2: “Dizer onde apliquei” abre `/investments/idle/{id}?amount={decimal}` (o T3 lê `amount`); sem valor, sem parâmetro. */
+/** F36-2: “Dizer onde apliquei” abre `/investments/idle/{id}?amount={number}` (o T3 lê `amount`); sem valor, sem parâmetro.
+ * QA D1: TanStack Router JSON-quotes number-looking strings (`?amount=%22500.00%22`), so the search carries a number; the T3 schema turns it back into a decimal string. */
 export function idlePositionTarget(accountId, amount) {
   const decimal = amount?.amount ?? null;
-  return { to: `/investments/idle/${encodeURIComponent(accountId)}`, search: decimal ? { amount: decimal } : undefined };
+  return { to: `/investments/idle/${encodeURIComponent(accountId)}`, search: decimal ? { amount: Number(decimal) } : undefined };
 }
