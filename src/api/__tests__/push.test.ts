@@ -62,19 +62,43 @@ describe('push API client', () => {
       await expect(getPushPreferences()).rejects.toThrow(`Invalid push preferences: ${key}`);
     });
 
-    it('reads normally when the server sends extra keys, and drops them', async () => {
-      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { ...NINE, advisor_suggestion: true, has_consultant: false } });
+    it('T10: reads advisor_suggestion and has_consultant when the server sends them (NT3)', async () => {
+      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { ...NINE, advisor_suggestion: true, has_consultant: true } });
+      expect(await getPushPreferences()).toEqual({ ...NINE, advisor_suggestion: true, has_consultant: true });
+    });
+
+    it('T10: before C9 the two keys are absent and the read still works (never required, never invented)', async () => {
+      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: NINE });
       const prefs = await getPushPreferences();
       expect(prefs).toEqual(NINE);
-      expect(prefs).not.toHaveProperty('has_consultant');
       expect(prefs).not.toHaveProperty('advisor_suggestion');
+      expect(prefs).not.toHaveProperty('has_consultant');
+    });
+
+    it('T10: a non-boolean advisor_suggestion / has_consultant is dropped, not coerced to false', async () => {
+      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { ...NINE, advisor_suggestion: 'yes', has_consultant: null } });
+      const prefs = await getPushPreferences();
+      expect(prefs).not.toHaveProperty('advisor_suggestion');
+      expect(prefs).not.toHaveProperty('has_consultant');
+    });
+
+    it('reads normally when the server sends unknown extra keys, and drops them', async () => {
+      vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { ...NINE, something_else: true } });
+      expect(await getPushPreferences()).toEqual(NINE);
     });
 
     it('PUT sends exactly the patch it was given and parses the full answer', async () => {
       vi.mocked(apiClient.put).mockResolvedValueOnce({ data: { ...NINE, investment_maturity: false, has_consultant: true } });
       const saved = await updatePushPreferences({ investment_maturity: false });
       expect(apiClient.put).toHaveBeenCalledWith('/push/preferences', { investment_maturity: false });
-      expect(saved).toEqual({ ...NINE, investment_maturity: false });
+      expect(saved).toEqual({ ...NINE, investment_maturity: false, has_consultant: true });
+    });
+
+    it('T10: the advisor_suggestion switch PUTs only that key, and never sends has_consultant (R63)', async () => {
+      vi.mocked(apiClient.put).mockResolvedValueOnce({ data: { ...NINE, advisor_suggestion: false, has_consultant: true } });
+      const saved = await updatePushPreferences({ advisor_suggestion: false });
+      expect(apiClient.put).toHaveBeenCalledWith('/push/preferences', { advisor_suggestion: false });
+      expect(saved.advisor_suggestion).toBe(false);
     });
   });
 });

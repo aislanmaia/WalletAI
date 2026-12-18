@@ -156,13 +156,15 @@ describe("isolamento: troca de cliente", () => {
 });
 
 describe("celular", () => {
-  it("ações “+ Informar” e “Conferir valores”, sem “Sugerir investimento”; meta com autoria", async () => {
+  it("ações “+ Informar” e “Conferir valores”, sem “Sugerir investimento” na barra do topo; meta com autoria", async () => {
     http = installHttp([e1(portfolio())]);
     mount({ narrow: true, onSuggest: () => {} });
     await screen.findByText("XP Investimentos");
     expect(screen.getByRole("button", { name: "+ Informar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Conferir valores" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Sugerir investimento" })).toBeNull();
+    // T10: no celular o botão fica na seção “Suas sugestões” (AI12), nunca na barra de ações do topo.
+    const actions = document.querySelector("[data-page='consultant-investments']").firstElementChild;
+    expect(within(actions).queryByRole("button", { name: "Sugerir investimento" })).toBeNull();
     const xpRow = document.querySelector(`[data-institution-row='${base.institutions.find((i) => i.name === "XP Investimentos").account_id}']`);
     expect(xpRow.textContent).toContain("conferido em 30/11 · por Ricardo");
   });

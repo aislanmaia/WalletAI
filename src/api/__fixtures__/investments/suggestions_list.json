@@ -1,0 +1,53 @@
+[
+  {
+    "suggestion_id": "sg-open",
+    "asset_class": "fixed_income",
+    "name": "Tesouro Selic 2029",
+    "account_id": "a-xp",
+    "institution_name": null,
+    "amount": { "amount": "5000.00", "currency": "BRL" },
+    "message": "Os R$ 5.000,00 parados na XP podem ir para o Tesouro Selic: dá para resgatar em qualquer dia.",
+    "status": "open",
+    "sent_on": "2026-12-15",
+    "status_changed_on": "2026-12-15",
+    "suggested_by": { "name": "Ricardo", "role": "consultant", "user_id": "u-ricardo", "via": "app" },
+    "badge_name": "Ricardo",
+    "legal_line": "Ricardo acompanha suas finanças. O Fincla não recomenda investimentos.",
+    "fulfilled": null,
+    "idle_hint": { "account_id": "a-xp", "idle": { "amount": "5000.00", "currency": "BRL" } }
+  },
+  {
+    "suggestion_id": "sg-done",
+    "asset_class": "fixed_income",
+    "name": "Tesouro Selic 2029",
+    "account_id": "a-xp",
+    "institution_name": null,
+    "amount": { "amount": "5000.00", "currency": "BRL" },
+    "message": null,
+    "status": "done",
+    "sent_on": "2026-12-10",
+    "status_changed_on": "2026-12-15",
+    "suggested_by": { "name": "Ricardo", "role": "consultant", "user_id": "u-ricardo", "via": "app" },
+    "badge_name": "Ricardo",
+    "legal_line": "Ricardo acompanha suas finanças. O Fincla não recomenda investimentos.",
+    "fulfilled": { "position_id": "p-selic", "amount": { "amount": "4800.00", "currency": "BRL" }, "on": "2026-12-15" },
+    "idle_hint": null
+  },
+  {
+    "suggestion_id": "sg-dismissed",
+    "asset_class": "fixed_income",
+    "name": "CDB Inter 120% do CDI",
+    "account_id": null,
+    "institution_name": "Inter",
+    "amount": { "amount": "2000.00", "currency": "BRL" },
+    "message": null,
+    "status": "dismissed",
+    "sent_on": "2026-12-01",
+    "status_changed_on": "2026-12-08",
+    "suggested_by": { "name": "Ricardo", "role": "consultant", "user_id": "u-ricardo", "via": "app" },
+    "badge_name": "Ricardo",
+    "legal_line": "Ricardo acompanha suas finanças. O Fincla não recomenda investimentos.",
+    "fulfilled": null,
+    "idle_hint": null
+  }
+]
