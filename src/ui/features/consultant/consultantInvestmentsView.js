@@ -21,6 +21,9 @@ const ddmm = (iso) => {
   return m && d ? `${d}/${m}` : null;
 };
 
+/** `ddmm` que nunca escreve "null": data ausente vira o traço (ausência não é dado). */
+const ddmmOrDash = (iso) => ddmm(iso) ?? DASH;
+
 const firstName = (name) => String(name ?? "").trim().split(/\s+/)[0] ?? "";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -65,7 +68,7 @@ export function baseMaturitiesView(base) {
   const value = plural(count, "investimento", "investimentos");
   const items = Array.isArray(m?.items) ? m.items : [];
   if (count === 0 || items.length === 0) return { value, support: DASH };
-  const shown = items.slice(0, 3).map((i) => `${firstName(i.client_name)} em ${ddmm(i.maturity_on)}`);
+  const shown = items.slice(0, 3).map((i) => `${firstName(i.client_name)} em ${ddmmOrDash(i.maturity_on)}`);
   const rest = count - shown.length;
   const names = `${shown.join(", ")}${rest > 0 ? ` + ${rest}` : ""}`;
   return { value, support: `${fmtByCurrency(m.amount)} · ${names}` };
@@ -85,13 +88,22 @@ export function clientConferenceView(client) {
   const upToDate = client?.institutions_up_to_date ?? 0;
   const stale = Array.isArray(client?.stale) ? client.stale : [];
   if (stale.length > 0) {
-    const oldest = stale.map((s) => s.last_checked_on).sort()[0];
-    if (stale.length === 1 && total === 1) return { stale: true, text: `desde ${ddmm(oldest)} · 1 instituição` };
-    if (stale.length === 1) return { stale: true, text: `${stale[0].name} desde ${ddmm(oldest)} · ${upToDate} de ${total} em dia` };
-    return { stale: true, text: `${stale.length} instituições desde ${ddmm(oldest)} · ${upToDate} de ${total} em dia` };
+    const oldest = ddmmOrDash(stale.map((s) => s.last_checked_on).filter(Boolean).sort()[0]);
+    if (stale.length === 1 && total === 1) return { stale: true, text: `desde ${oldest} · 1 instituição` };
+    if (stale.length === 1) return { stale: true, text: `${stale[0].name} desde ${oldest} · ${upToDate} de ${total} em dia` };
+    return { stale: true, text: `${stale.length} instituições desde ${oldest} · ${upToDate} de ${total} em dia` };
   }
-  if (client?.all_checked_on) return { stale: false, text: `${total} de ${total} conferidas em ${ddmm(client.all_checked_on)}` };
-  return { stale: false, text: `${total} de ${total} em dia` };
+  // F46-1: o número de "em dia" é sempre o do servidor; instituição nunca conferida não conta.
+  if (client?.all_checked_on) return { stale: false, text: `${upToDate} de ${total} conferidas em ${ddmmOrDash(client.all_checked_on)}` };
+  return { stale: false, text: `${upToDate} de ${total} em dia` };
+}
+
+/** T1 (decisoes-orquestrador): 0 → "vence hoje", 1 → "vence amanhã", 2+ → "vence em N dias". */
+function maturityTag(daysLeft) {
+  const n = Number(daysLeft);
+  if (n === 0) return "vence hoje";
+  if (n === 1) return "vence amanhã";
+  return `vence em ${daysLeft} dias`;
 }
 
 /** PC15 / R-PC8: "vence em {d} dias" + "{investimento} · {valor}"; `null` quando não há vencimento (tela: "—"). */
@@ -100,8 +112,8 @@ export function clientMaturityView(client) {
   if (!next) return null;
   const more = Number(next.more_count) > 0 ? Number(next.more_count) : 0;
   // F45: `more_count` = outros vencimentos em 30 dias além do mais próximo → T17 "{investimento} em {dd/mm} + {n}".
-  const text = more > 0 ? `${next.position_name} em ${ddmm(next.maturity_on)} + ${more}` : `${next.position_name} · ${fmtWire(next.value)}`;
-  return { tag: `vence em ${next.days_left} dias`, text };
+  const text = more > 0 ? `${next.position_name} em ${ddmmOrDash(next.maturity_on)} + ${more}` : `${next.position_name} · ${fmtWire(next.value)}`;
+  return { tag: maturityTag(next.days_left), text };
 }
 
 /** As linhas do bloco: a ordem é a do servidor (R-K7), a tela não reordena; só corta em 5. */

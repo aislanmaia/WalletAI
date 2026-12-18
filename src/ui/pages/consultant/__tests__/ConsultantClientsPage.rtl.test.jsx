@@ -383,17 +383,96 @@ describe("<ConsultantClientsPage> — Avaliar com IA", () => {
       vi.mocked(getInvestmentsOverview).mockResolvedValue(overview);
       render(<ConsultantClientsPage />);
       await screen.findByText("Ana Beatriz");
-      await waitFor(() => expect(getInvestmentsOverview).toHaveBeenCalled());
       fireEvent.click(screen.getByRole("button", { name: "Investimentos" }));
       await waitFor(() => expect(names()).toEqual(["Carla Dias", "Ana Beatriz", "Zeca Nunes"]));
     });
 
-    it("if E23 fails the list still renders (the sort just has nothing to rank by)", async () => {
+    it("if E23 fails the list still renders and the failure is said plainly (never an unsorted list posing as sorted)", async () => {
+      routeSearch.current = { sort: "investments" };
       vi.mocked(getConsultantClients).mockResolvedValue({ total: 2, clients: [ana, carla] });
       vi.mocked(getInvestmentsOverview).mockRejectedValue(new Error("boom"));
       render(<ConsultantClientsPage />);
       expect(await screen.findByText("Ana Beatriz")).toBeInTheDocument();
       expect(screen.getByText("Carla Dias")).toBeInTheDocument();
+      expect(await screen.findByText("Não foi possível carregar os investimentos para ordenar.")).toBeInTheDocument();
+    });
+
+    it("while E23 is loading a short hint sits next to the sort; once it arrives the hint goes and the list is sorted once", async () => {
+      routeSearch.current = { sort: "investments" };
+      let resolve;
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 3, clients: [zeca, ana, carla] });
+      vi.mocked(getInvestmentsOverview).mockReturnValue(new Promise((r) => { resolve = r; }));
+      render(<ConsultantClientsPage />);
+      await screen.findByText("Ana Beatriz");
+      expect(screen.getByText("Carregando investimentos para ordenar…")).toBeInTheDocument();
+      await act(async () => { resolve(overview); });
+      await waitFor(() => expect(names()).toEqual(["Carla Dias", "Ana Beatriz", "Zeca Nunes"]));
+      expect(screen.queryByText("Carregando investimentos para ordenar…")).toBeNull();
+    });
+
+    it("E23 is not requested while the sort is not Investimentos", async () => {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 2, clients: [ana, carla] });
+      render(<ConsultantClientsPage />);
+      await screen.findByText("Ana Beatriz");
+      expect(getInvestmentsOverview).not.toHaveBeenCalled();
+      expect(screen.queryByText(/para ordenar/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Investimentos" }));
+      await waitFor(() => expect(getInvestmentsOverview).toHaveBeenCalledTimes(1));
+    });
+
+    it("a refresh (clients list changed) refetches E23 together with the list", async () => {
+      routeSearch.current = { sort: "investments" };
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 2, clients: [ana, carla] });
+      vi.mocked(getInvestmentsOverview).mockResolvedValue(overview);
+      const view = (v) => (
+        <ConsultantAddClientProvider openAddClient={() => {}} clientsVersion={v} notifyClientsChanged={() => {}}>
+          <ConsultantClientsPage />
+        </ConsultantAddClientProvider>
+      );
+      const { rerender } = render(view(0));
+      await screen.findByText("Ana Beatriz");
+      await waitFor(() => expect(getInvestmentsOverview).toHaveBeenCalledTimes(1));
+      rerender(view(1));
+      await waitFor(() => expect(getConsultantClients).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(getInvestmentsOverview).toHaveBeenCalledTimes(2));
+    });
+  });
+
+  describe("ordenação: direção padrão e URL (?sort=)", () => {
+    const dirLabel = () => screen.getByRole("button", { name: /^Ordem (crescente|decrescente)$/ }).getAttribute("aria-label");
+
+    it("each key resets the direction to its default (investments desc, others asc)", async () => {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 2, clients: [ana, carla] });
+      render(<ConsultantClientsPage />);
+      await screen.findByText("Ana Beatriz");
+      expect(dirLabel()).toBe("Ordem crescente");
+      fireEvent.click(screen.getByRole("button", { name: "Investimentos" }));
+      expect(dirLabel()).toBe("Ordem decrescente");
+      fireEvent.click(screen.getByRole("button", { name: "Nome" }));
+      expect(dirLabel()).toBe("Ordem crescente");
+      fireEvent.click(screen.getByRole("button", { name: "Investimentos" }));
+      fireEvent.click(screen.getByRole("button", { name: "Saúde" }));
+      expect(dirLabel()).toBe("Ordem crescente");
+      fireEvent.click(screen.getByRole("button", { name: "Investimentos" }));
+      fireEvent.click(screen.getByRole("button", { name: "Patrimônio" }));
+      expect(dirLabel()).toBe("Ordem crescente");
+    });
+
+    it("changing the sort writes ?sort= back with replace (no history entry)", async () => {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 2, clients: [ana, carla] });
+      render(<ConsultantClientsPage />);
+      await screen.findByText("Ana Beatriz");
+      fireEvent.click(screen.getByRole("button", { name: "Nome" }));
+      expect(navigate).toHaveBeenLastCalledWith({ to: "/consultant/clients", search: { sort: "name" }, replace: true });
+    });
+
+    it("honors every ?sort= value the route accepts, not only investments", async () => {
+      routeSearch.current = { sort: "name" };
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 2, clients: [carla, ana] });
+      render(<ConsultantClientsPage />);
+      await screen.findByText("Ana Beatriz");
+      const order = screen.getAllByText(/^(Ana Beatriz|Carla Dias)$/).map((n) => n.textContent);
+      expect(order).toEqual(["Ana Beatriz", "Carla Dias"]);
     });
   });
 });

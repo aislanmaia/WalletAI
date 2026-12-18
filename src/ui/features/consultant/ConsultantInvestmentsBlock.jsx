@@ -27,12 +27,13 @@ const PHONE_MAX_WIDTH = 960; // computador começa em 960 (B12 §2)
  * Carrega E23 (`GET /v1/consultant/investments`). Mantém o dado anterior numa recarga (revisita silenciosa) e só
  * mostra erro quando nunca houve dado. `retry` refaz só esta carga.
  */
-function useInvestmentsOverview() {
+function useInvestmentsOverview({ enabled = true } = {}) {
   const [state, setState] = React.useState({ status: "loading", data: null });
   const [tick, setTick] = React.useState(0);
   const retry = React.useCallback(() => setTick((n) => n + 1), []);
 
   React.useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
     setState((prev) => (prev.data ? prev : { status: "loading", data: null }));
     getInvestmentsOverview()
@@ -45,7 +46,7 @@ function useInvestmentsOverview() {
     return () => {
       cancelled = true;
     };
-  }, [tick]);
+  }, [tick, enabled]);
 
   return { ...state, retry };
 }
@@ -173,9 +174,16 @@ function ClientRow({ client, narrow, onOpen }) {
  * B12 · "Investimentos dos clientes" no Painel da base. Lê E23; o servidor já manda cada número e a ordem das
  * linhas (R-K7), a tela só escolhe o texto (`consultantInvestmentsView.js`). Um erro aqui fica dentro do card.
  */
-export function ConsultantInvestmentsBlock({ onOpenClient, onViewAll }) {
+export function ConsultantInvestmentsBlock({ hasClients = true, ...props }) {
+  // `hasClients`: o Painel já sabe se a base tem clientes. `false` → nada (nem pedido, nem esqueleto, nem erro);
+  // `null` → ainda não sabe: esqueleto, sem pedido; `true` → carrega o E23.
+  if (hasClients === false) return null;
+  return <InvestmentsBlockBody {...props} enabled={hasClients === true} />;
+}
+
+function InvestmentsBlockBody({ onOpenClient, onViewAll, enabled }) {
   const narrow = useIsNarrow(PHONE_MAX_WIDTH - 1);
-  const { status, data, retry } = useInvestmentsOverview();
+  const { status, data, retry } = useInvestmentsOverview({ enabled });
 
   // Base sem clientes: o Painel já trata a base vazia, o bloco não aparece.
   if (status === "ready" && (data?.base?.total_clients ?? 0) === 0) return null;

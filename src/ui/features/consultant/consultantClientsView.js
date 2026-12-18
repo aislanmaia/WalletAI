@@ -57,6 +57,11 @@ export const SORT_OPTIONS = [
   { id: "investments", label: "Investimentos" },
 ];
 
+/** Direção inicial de cada chave: investimentos do maior para o menor; as demais crescente ("piores primeiro" em saúde). */
+export function defaultSortDir(sortKey) {
+  return sortKey === "investments" ? "desc" : "asc";
+}
+
 /**
  * `?sort=` de `/consultant/clients`: só um id conhecido sobrevive. É texto não numérico de propósito
  * (o TanStack põe aspas em string que parece número). Usado no `validateSearch` da rota.

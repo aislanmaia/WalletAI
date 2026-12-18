@@ -109,6 +109,9 @@ export function ConsultantPainelPage() {
   const attention = risk.loadedOk ? risk.total : null;
   const attentionLoaded = risk.loadedOk || Boolean(risk.error);
 
+  // O bloco de investimentos só pede o E23 quando a base tem clientes; desconhecido (carregando) = `null`.
+  const hasClients = wallet.loadedOk ? wallet.clients.length > 0 : wallet.error ? true : null;
+
   const openClient = React.useCallback((orgId, tab) => {
     navigate({ to: "/consultant/clients/$id", params: { id: orgId }, ...(tab ? { search: { tab } } : {}) });
   }, [navigate]);
@@ -186,7 +189,7 @@ export function ConsultantPainelPage() {
         attentionLoaded={attentionLoaded}
       />
 
-      <ConsultantInvestmentsBlock onOpenClient={openClient} onViewAll={goToInvestments} />
+      <ConsultantInvestmentsBlock hasClients={hasClients} onOpenClient={openClient} onViewAll={goToInvestments} />
 
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : "minmax(0,1fr) 340px", gap: 16, alignItems: "start" }}>
         {leftColumn}

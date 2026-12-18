@@ -10,6 +10,7 @@ import {
   clientConferenceView,
   clientInvestedView,
   clientMaturityView,
+  clientRowLabel,
   panelRows,
 } from "../consultantInvestmentsView.js";
 
@@ -116,7 +117,47 @@ describe("R-PC4 · conference text", () => {
   });
 });
 
+describe("F46-1 · conference never claims 'em dia' for an institution that was not checked", () => {
+  it("3 institutions, 2 up to date, none stale, never all checked: '2 de 3 em dia', not '3 de 3'", () => {
+    const c = { ...byName("Bruno"), institutions_total: 3, institutions_up_to_date: 2, stale: [], all_checked_on: null };
+    expect(clientConferenceView(c)).toEqual({ stale: false, text: "2 de 3 em dia" });
+  });
+  it("one never-checked institution: '0 de 1 em dia'", () => {
+    const c = { ...byName("Bruno"), institutions_total: 1, institutions_up_to_date: 0, stale: [], all_checked_on: null };
+    expect(clientConferenceView(c).text).toBe("0 de 1 em dia");
+  });
+});
+
+describe("null dates never print 'null'", () => {
+  it("stale entry without last_checked_on", () => {
+    const c = { ...byName("Camila"), stale: [{ account_id: "a", name: "Avenue", last_checked_on: null }] };
+    expect(clientConferenceView(c).text).not.toMatch(/null/);
+    expect(clientConferenceView(c).text).toBe("Avenue desde — · 4 de 5 em dia");
+  });
+  it("maturity with more_count and no maturity_on", () => {
+    const c = byName("Camila");
+    const v = clientMaturityView({ ...c, next_maturity: { ...c.next_maturity, maturity_on: null, more_count: 1 } });
+    expect(v.text).not.toMatch(/null/);
+    expect(v.text).toBe("CDB XP 110% do CDI em — + 1");
+  });
+  it("base maturities item without maturity_on", () => {
+    const base = { ...overview.base, maturities_30d: { ...overview.base.maturities_30d, items: overview.base.maturities_30d.items.map((i) => ({ ...i, maturity_on: null })) } };
+    expect(baseMaturitiesView(base).support).not.toMatch(/null/);
+  });
+});
+
 describe("R-PC8 · maturity of a client", () => {
+  const withDays = (days_left) => ({ ...byName("Camila"), next_maturity: { ...byName("Camila").next_maturity, days_left, more_count: 0 } });
+  it("T1: 0 days is 'vence hoje', 1 day is 'vence amanhã', 2+ is 'vence em N dias'", () => {
+    expect(clientMaturityView(withDays(0)).tag).toBe("vence hoje");
+    expect(clientMaturityView(withDays(1)).tag).toBe("vence amanhã");
+    expect(clientMaturityView(withDays(2)).tag).toBe("vence em 2 dias");
+  });
+  it("the screen-reader label carries the same wording", () => {
+    expect(clientRowLabel(withDays(1))).toContain("vence amanhã");
+    expect(clientRowLabel(withDays(1))).not.toMatch(/1 dias/);
+    expect(clientRowLabel(withDays(0))).toContain("vence hoje");
+  });
   it("Camila: 'vence em 25 dias' + 'CDB XP 110% do CDI · R$ 34.180,42'", () => {
     const v = clientMaturityView(byName("Camila"));
     expect(v.tag).toBe("vence em 25 dias");

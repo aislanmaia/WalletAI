@@ -24,7 +24,7 @@ import { useUserToday } from "../../time/useUserToday.js";
 import { fmtMoney } from "../../features/consultant/consultantFormat";
 import { fmtTotals } from "../../features/consultant/consultantCurrency.js";
 import { withInvestmentTotals } from "../../features/consultant/consultantInvestmentsView.js";
-import { buildClientsCsv, countClientsByBand, hasLateDebt, lateDebtSentence, riskSituationText, selectConsultantClients, totalPatrimonio } from "../../features/consultant/consultantClientsView";
+import { SORT_OPTIONS, buildClientsCsv, countClientsByBand, defaultSortDir, hasLateDebt, lateDebtSentence, riskSituationText, selectConsultantClients, totalPatrimonio } from "../../features/consultant/consultantClientsView";
 
 function EmptyState({ title, text }) {
   return (
@@ -75,7 +75,13 @@ export function ConsultantClientsPage() {
   const canEvaluate = useCanEvaluateClientWithAi();
   const navigate = useNavigate();
   const { openAddClient, clientsVersion, notifyClientsChanged, quota, quotaError } = useAddClient();
-  const { clients, total, isLoading, error, hasLoaded, loadedOk, refresh } = useConsultantClients();
+  const { clients, total, isLoading, error, hasLoaded, loadedOk, refresh: refreshClients } = useConsultantClients();
+  // E23 (ordem "Investimentos") é recarregado junto com a lista.
+  const [investmentsTick, setInvestmentsTick] = React.useState(0);
+  const refresh = React.useCallback(() => {
+    refreshClients();
+    setInvestmentsTick((n) => n + 1);
+  }, [refreshClients]);
   const risk = useConsultantClientsAtRisk({ limit: 50 });
 
   /**
@@ -114,29 +120,51 @@ export function ConsultantClientsPage() {
   const [releaseClient, setReleaseClient] = React.useState(null);
   const [query, setQuery] = React.useState("");
   const [riskFilter, setRiskFilter] = React.useState("all");
-  // `?sort=investments` ("Ver todos ›" do Painel) abre já ordenado: maior investido primeiro.
+  // `?sort=` da rota ("Ver todos ›" do Painel abre em `investments`); a chave local espelha a URL e escreve de volta.
   const routeSort = useSearch({ strict: false })?.sort;
-  const [sortKey, setSortKey] = React.useState(routeSort === "investments" ? "investments" : "health");
-  const [sortDir, setSortDir] = React.useState(routeSort === "investments" ? "desc" : "asc");
-  const changeSortKey = React.useCallback((key) => {
+  const initialSort = SORT_OPTIONS.some((o) => o.id === routeSort) ? routeSort : "health";
+  const [sortKey, setSortKey] = React.useState(initialSort);
+  const [sortDir, setSortDir] = React.useState(defaultSortDir(initialSort));
+  const applySortKey = React.useCallback((key) => {
     setSortKey(key);
-    if (key === "investments") setSortDir("desc");
+    setSortDir(defaultSortDir(key));
   }, []);
-
-  // E23 só serve à ordem "Investimentos". Se falhar, a lista segue sem ele (todos sem total → sem ordem a aplicar).
-  const [investmentsOverview, setInvestmentsOverview] = React.useState(null);
+  // A URL mudou por fora (voltar/avançar, link): a ordem acompanha.
+  const lastRouteSort = React.useRef(routeSort);
   React.useEffect(() => {
+    if (lastRouteSort.current === routeSort) return;
+    lastRouteSort.current = routeSort;
+    if (SORT_OPTIONS.some((o) => o.id === routeSort)) applySortKey(routeSort);
+  }, [routeSort, applySortKey]);
+  const changeSortKey = React.useCallback((key) => {
+    applySortKey(key);
+    lastRouteSort.current = key;
+    navigate({ to: "/consultant/clients", search: { sort: key }, replace: true });
+  }, [applySortKey, navigate]);
+
+  // E23 só serve à ordem "Investimentos": só é pedido com ela ativa. Enquanto não chega (ou se falha), a lista
+  // segue na ordem do servidor e a barra diz isso — nunca uma lista sem ordem passando por ordenada.
+  const wantsInvestments = sortKey === "investments";
+  const [investments, setInvestments] = React.useState({ status: "idle", data: null });
+  React.useEffect(() => {
+    if (!wantsInvestments) return undefined;
     let cancelled = false;
+    setInvestments((prev) => (prev.data ? prev : { status: "loading", data: null }));
     getInvestmentsOverview()
-      .then((data) => { if (!cancelled) setInvestmentsOverview(data); })
-      .catch(() => { if (!cancelled) setInvestmentsOverview(null); });
+      .then((data) => { if (!cancelled) setInvestments({ status: "ready", data }); })
+      .catch(() => { if (!cancelled) setInvestments((prev) => (prev.data ? prev : { status: "error", data: null })); });
     return () => { cancelled = true; };
-  }, [clientsVersion]);
+  }, [wantsInvestments, investmentsTick]);
+  const sortNote = !wantsInvestments || investments.status === "ready" || investments.status === "idle"
+    ? null
+    : investments.status === "error"
+      ? { kind: "error", text: "Não foi possível carregar os investimentos para ordenar." }
+      : { kind: "loading", text: "Carregando investimentos para ordenar…" };
   const [view, setView] = React.useState("card");
 
   const visible = React.useMemo(
-    () => selectConsultantClients(sortKey === "investments" ? withInvestmentTotals(clients, investmentsOverview) : clients, { query, riskFilter, sortKey, sortDir }),
-    [clients, investmentsOverview, query, riskFilter, sortKey, sortDir],
+    () => selectConsultantClients(sortKey === "investments" ? withInvestmentTotals(clients, investments.data) : clients, { query, riskFilter, sortKey, sortDir }),
+    [clients, investments.data, query, riskFilter, sortKey, sortDir],
   );
   const counts = React.useMemo(() => countClientsByBand(clients), [clients]);
   const patrimonio = React.useMemo(() => totalPatrimonio(clients), [clients]);
@@ -227,6 +255,7 @@ export function ConsultantClientsPage() {
             onSortKeyChange={changeSortKey}
             sortDir={sortDir}
             onSortDirChange={setSortDir}
+            sortNote={sortNote}
             view={view}
             onViewChange={setView}
             counts={counts}

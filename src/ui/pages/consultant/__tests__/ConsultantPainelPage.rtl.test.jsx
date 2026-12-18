@@ -126,6 +126,16 @@ describe("<ConsultantPainelPage> (S1 — Painel da base)", () => {
     expect(block.compareDocumentPosition(semaphore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("B12: an empty base (wallet loaded with no clients) never asks E23 and shows no block", async () => {
+    vi.mocked(getConsultantClients).mockResolvedValue({ clients: [], total: 0 });
+    render(<ConsultantPainelPage />);
+    await waitFor(() => expect(getConsultantClients).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(getInvestmentsOverview).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Investimentos dos clientes" })).toBeNull();
+    expect(screen.queryByText("Não foi possível carregar os investimentos dos clientes.")).toBeNull();
+  });
+
   it("B12: a failure of the block stays inside the card; the rest of the Painel is intact", async () => {
     vi.mocked(getInvestmentsOverview).mockRejectedValue(new Error("boom"));
     render(<ConsultantPainelPage />);
@@ -139,7 +149,7 @@ describe("<ConsultantPainelPage> (S1 — Painel da base)", () => {
     const user = userEvent.setup();
     render(<ConsultantPainelPage />);
     await user.click(await screen.findByRole("link", { name: /^Camila/ }));
-    expect(navigateMock).toHaveBeenCalledWith({ to: "/consultant/clients/$id", params: { id: "<id:camila>" }, search: { tab: "investments" } });
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/consultant/clients/$id", params: { id: "<id:2>" }, search: { tab: "investments" } });
     await user.click(screen.getByText("Ver todos ›"));
     expect(navigateMock).toHaveBeenLastCalledWith({ to: "/consultant/clients", search: { sort: "investments" } });
   });

@@ -2,9 +2,9 @@
 /**
  * E23 `GET /v1/consultant/investments` (SPEC-servidor §4.4) pinned to `consultant_investments.json`.
  *
- * The fixture is replaced by the server's real one (`fincla-api` tests/contract_fixtures) before merge:
- * this test asserts the SHAPE of the contract (keys and types), never the persona numbers, so the swap is
- * just copying the file.
+ * `consultant_investments.json` is a byte copy of the server's real fixture
+ * (`fincla-api` tests/contract_fixtures/investments/consultant_investments.json, C7 #739 @98224813).
+ * This test asserts the SHAPE of the contract (keys and types), never the persona numbers.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { HttpResponse, http } from "msw";

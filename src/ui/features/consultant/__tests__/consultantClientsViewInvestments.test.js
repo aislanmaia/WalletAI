@@ -5,10 +5,10 @@ import { SORT_OPTIONS, selectConsultantClients } from "../consultantClientsView.
 import { withInvestmentTotals } from "../consultantInvestmentsView.js";
 
 const wallet = [
-  { organization_id: "<id:eduardo>", client_name: "Eduardo Prado", health: 50, patrimonio: "10.00", currency: "BRL" },
-  { organization_id: "<id:diana>", client_name: "Diana Rocha", health: 50, patrimonio: "10.00", currency: "BRL" },
-  { organization_id: "<id:camila>", client_name: "Camila Andrade", health: 50, patrimonio: "10.00", currency: "BRL" },
-  { organization_id: "<id:bruno>", client_name: "Bruno Lima", health: 50, patrimonio: "10.00", currency: "BRL" },
+  { organization_id: "<id:6>", client_name: "Eduardo Prado", health: 50, patrimonio: "10.00", currency: "BRL" },
+  { organization_id: "<id:4>", client_name: "Diana Rocha", health: 50, patrimonio: "10.00", currency: "BRL" },
+  { organization_id: "<id:2>", client_name: "Camila Andrade", health: 50, patrimonio: "10.00", currency: "BRL" },
+  { organization_id: "<id:1>", client_name: "Bruno Lima", health: 50, patrimonio: "10.00", currency: "BRL" },
   { organization_id: "<id:outsider>", client_name: "Sem E23", health: 50, patrimonio: "10.00", currency: "BRL" },
 ];
 

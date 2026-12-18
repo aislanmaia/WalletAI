@@ -149,6 +149,26 @@ describe("B12 §5 · empty, no clients, error", () => {
     expect(screen.queryByRole("heading", { name: "Investimentos dos clientes" })).toBeNull();
   });
 
+  it("hasClients=false (the Painel already knows the base is empty): no request, no skeleton, no card", async () => {
+    let calls = 0;
+    server.use(http.get("*/v1/consultant/investments", () => { calls += 1; return HttpResponse.json(overview); }));
+    renderBlock({ hasClients: false });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(calls).toBe(0);
+    expect(document.querySelectorAll(".fincla-skel").length).toBe(0);
+    expect(screen.queryByRole("heading", { name: "Investimentos dos clientes" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("hasClients=null (still unknown): skeleton, but no request yet", async () => {
+    let calls = 0;
+    server.use(http.get("*/v1/consultant/investments", () => { calls += 1; return HttpResponse.json(overview); }));
+    renderBlock({ hasClients: null });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(calls).toBe(0);
+    expect(document.querySelectorAll(".fincla-skel").length).toBeGreaterThan(0);
+  });
+
   it("error: message inside the card; 'Tentar de novo' reloads only the block", async () => {
     server.use(http.get("*/v1/consultant/investments", () => HttpResponse.json({ detail: "x" }, { status: 500 })));
     renderBlock();
@@ -166,7 +186,7 @@ describe("B12 §6 · interactions", () => {
     serve(overview);
     const { onOpenClient } = renderBlock();
     await userEvent.click(await screen.findByRole("link", { name: /Diana/ }));
-    expect(onOpenClient).toHaveBeenCalledWith("<id:diana>", "investments");
+    expect(onOpenClient).toHaveBeenCalledWith("<id:4>", "investments");
   });
 
   it("'Ver todos ›' calls onViewAll", async () => {
