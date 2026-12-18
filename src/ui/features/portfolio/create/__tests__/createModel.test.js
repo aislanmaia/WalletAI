@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bucketOrigin, completeSteps, displayedName, formKindOf, idleQuestion, maturityReward, newMoneyNotice, positionBody, previewReady, quickBody,
   readAmount, resolveInstitution, splitExceedsText, splitRest, suggestionOptions, typeGroups, validateInstitution, validateInvestmentStep,
-  validateQuickValue, emptyInvestment, readNumber, prefilledAmount, readAmountParam,
+  validateQuickValue, emptyInvestment, readNumber, prefilledAmount, readAmountParam, fieldSlot, createFieldText,
 } from "../createModel.js";
 
 const m = (amount, currency = "BRL") => ({ amount, currency });
@@ -283,5 +283,43 @@ describe("Q-B6-2 · modo edição: formFromPosition, positionPatchBody, validate
     expect(validateEditStep({ ...eq, ticker: "", quantityText: "" })).toMatchObject({ ticker: "Informe o código.", quantity: "Informe a quantidade." });
     expect(validateEditStep(eq)).toEqual({});
     expect(validateEditStep(formFromPosition(positionDetail()))).toEqual({});
+  });
+});
+
+describe("review T3 #8 · readNumber segue o pt-BR (vírgula decimal, ponto milhar)", () => {
+  it.each([["1.500", "1500"], ["1.500,25", "1500.25"], ["0,0052", "0.0052"], ["1500", "1500"], ["12.345.678", "12345678"], ["0.005", "0.005"], ["1.5", "1.5"], ["100", "100"]])("%s vira %s", (text, decimal) => {
+    expect(readNumber(text)).toEqual({ status: "ok", decimal });
+  });
+  it("a quantidade que o E3 devolve é mostrada com vírgula, para o campo ler de volta o mesmo número", () => {
+    const form = formFromPosition(equityDetail({ conditions: { ...equityDetail().conditions, quantity: "1.500" } }));
+    expect(form.quantityText).toBe("1,500");
+    expect(readNumber(form.quantityText).decimal).toBe("1.500");
+    expect(formFromPosition(equityDetail()).quantityText).toBe("100");
+  });
+});
+
+describe("review T3 #9 · modo edição exige o nome na renda fixa", () => {
+  it("nome em branco: Informe o nome.; preenchido: sem erro", () => {
+    const base = formFromPosition(positionDetail());
+    expect(validateEditStep({ ...base, name: "  " })).toEqual({ name: "Informe o nome." });
+    expect(validateEditStep(base)).toEqual({});
+  });
+});
+
+describe("review T3 #3 · fieldSlot: só há erro de campo onde a tela tem o campo", () => {
+  it.each([
+    ["ticker", "crypto", false, "name"], ["ticker", "stock", false, "ticker"], ["quantity", "crypto", false, "quantity"], ["name", "cdb", false, "name"], ["value", "cdb", false, "value"],
+    ["account_id", "cdb", false, null], ["currency", "cdb", false, null], ["product_type", "cdb", false, null], ["liquidity", "cdb", false, null],
+    ["value", "cdb", true, null], ["applied_amount", "cdb", true, null], ["unit_price", "stock", true, null], ["product_type", "cdb", true, null], ["ticker", "stock", true, "ticker"], ["ticker", "crypto", true, "name"],
+  ])("%s em %s (edição: %s) → %s", (field, productType, editing, slot) => {
+    expect(fieldSlot(field, productType, { editing })).toBe(slot);
+  });
+});
+
+describe("review T3 #7 · createFieldText", () => {
+  it("no cadastro, `value` inválido é “Confira este campo.” (o texto de “use Conferir valor” é da edição)", () => {
+    expect(createFieldText({ code: "INVESTMENT_FIELD_INVALID", field: "value", text: "Para mudar o valor, use Conferir valor." })).toBe("Confira este campo.");
+    expect(createFieldText({ code: "INVESTMENT_FIELD_REQUIRED", field: "value", text: "Informe o valor de hoje." })).toBe("Informe o valor de hoje.");
+    expect(createFieldText({ code: "INVESTMENT_FIELD_INVALID", field: "quantity", text: "Confira este campo." })).toBe("Confira este campo.");
   });
 });

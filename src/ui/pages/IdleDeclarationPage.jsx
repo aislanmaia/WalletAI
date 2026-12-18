@@ -14,5 +14,9 @@ export function IdleDeclarationPage({ isMobile = false, organizationId, accountI
   const origin = from ?? (router?.state?.location?.search?.from ? String(router.state.location.search.from) : null);
   const prefill = amount ?? (router?.state?.location?.search?.amount != null ? String(router.state.location.search.amount) : null);
   if (!accountId) return <div data-page="idle-declaration" />;
-  return <IdleDeclarationFlow organizationId={organizationId} accountId={accountId} isMobile={isMobile} navigate={navigate} router={router} from={origin} amount={prefill} />;
+  return (
+    <div data-page="idle-declaration" data-account-id={accountId}>
+      <IdleDeclarationFlow organizationId={organizationId} accountId={accountId} isMobile={isMobile} navigate={navigate} router={router} from={origin} amount={prefill} />
+    </div>
+  );
 }

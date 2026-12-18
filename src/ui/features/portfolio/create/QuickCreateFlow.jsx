@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createInstitution } from "../../../../api/portfolio";
 import { Checkbox } from "../../../components/Checkbox.jsx";
 import { Btn } from "../../../components/primitives.jsx";
-import { useOrganizationBaseCurrency } from "../../../money/useOrganizationBaseCurrency.js";
 import { RADIUS, SPACE, T } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
@@ -15,9 +14,10 @@ import { useInstitution } from "../model/useInstitution.js";
 import { investmentErrorView } from "../shared/portfolioNotice.jsx";
 import { ValueOriginTag } from "../shared/ValueOriginTag.jsx";
 import {
-  INVESTMENTS_PATH, quickBody, readAmount, resolveInstitution, splitExceedsText, splitRest, validateInstitution, validateQuickValue,
+  INVESTMENTS_PATH, createFieldText, quickBody, readAmount, resolveInstitution, splitExceedsText, suggestionKey, splitRest, validateInstitution, validateQuickValue,
 } from "./createModel.js";
 import { DateWithTag, InstitutionStep } from "./InstitutionStep.jsx";
+import { useBaseCurrency } from "./useBaseCurrency.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
 
 const FLOW = "Cadastro rápido";
@@ -38,8 +38,7 @@ export function QuickCreateFlow({ today: todayProp = null, ...props }) {
   return <QuickCreateContent {...props} today={block.today} />;
 }
 
-function QuickCreateContent({ organizationId, isMobile = false, navigate, router = null, today }) {
-  const base = useOrganizationBaseCurrency(organizationId);
+function QuickCreateContent({ organizationId, isMobile = false, navigate, router = null, today, accountId: originAccountId = null }) {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({ name: "", selectedKey: null, placeKind: "bank_or_broker", suggestions: [] });
   const [value, setValue] = useState({ valueText: "", asOf: today, divide: false, fixedText: "", equityText: "" });
@@ -54,10 +53,21 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   const { save, pending, error: saveError } = useSaveInvestment({ organizationId, isMobile, router });
   const institution = useMemo(() => resolveInstitution({ name: form.name, placeKind: form.placeKind, suggestions: form.suggestions, selectedKey: form.selectedKey }), [form]);
   const existing = useInstitution({ organizationId, accountId: step === 2 ? institution.account_id : null });
-  const currency = existing.data?.currency ?? base.currency ?? "BRL";
+  // A moeda é a da conta existente; só a instituição nova usa a moeda base — e sem ela não há o que gravar (nada de “BRL” por falta).
+  const base = useBaseCurrency(organizationId, { enabled: !institution.account_id });
+  const currency = existing.data?.currency ?? base.currency ?? null;
   const shortName = existing.data?.short_name ?? institution.name;
 
-  const onSuggestions = useCallback((suggestions) => setForm((f) => (f.suggestions === suggestions ? f : { ...f, suggestions })), []);
+  // `?account=`: a instituição de onde a pessoa veio já vem escolhida, assim que as sugestões chegam (uma vez só).
+  const originApplied = useRef(false);
+  const onSuggestions = useCallback((suggestions) => setForm((f) => {
+    const origin = !originApplied.current && originAccountId ? suggestions.find((x) => x.account_id === originAccountId) : null;
+    if (origin) originApplied.current = true;
+    if (origin && !f.name.trim() && !f.selectedKey) {
+      return { ...f, suggestions, selectedKey: suggestionKey(origin), name: origin.name, ...(origin.kind_hint ? { placeKind: origin.kind_hint } : null) };
+    }
+    return f.suggestions === suggestions ? f : { ...f, suggestions };
+  }), [originAccountId]);
   const patchForm = (changes) => { setForm((f) => ({ ...f, ...changes })); setErrors({}); };
   const patchValue = (changes) => { setValue((v) => ({ ...v, ...changes })); setErrors({}); setServerSplit(null); };
 
@@ -71,11 +81,14 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
     setStep(2);
   };
 
-  const rest = splitRest({ valueText: value.valueText, fixedText: value.fixedText, equityText: value.equityText, currency });
+  const rest = splitRest({ valueText: value.valueText, fixedText: value.fixedText, equityText: value.equityText, currency: currency ?? "BRL" });
   const splitError = errors.split ?? serverSplit ?? (value.divide && rest.over ? splitExceedsText(null) : null);
 
   // Conta existente: a moeda é a dela, e só vale depois que o detalhe chegou (a moeda base é só da conta nova).
-  const currencyPending = Boolean(institution.account_id) && !existing.data;
+  const currencyPending = !currency;
+  const currencyError = institution.account_id
+    ? (existing.status === "error" ? { text: "Não foi possível carregar a instituição.", retry: existing.retry } : null)
+    : (base.status === "error" ? { text: "Não foi possível carregar a moeda da organização.", retry: base.retry } : null);
   const submit = async () => {
     if (currencyPending) return;
     const found = validateQuickValue({ ...value, today, hasAccount: Boolean(institution.account_id), currency });
@@ -87,7 +100,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
       handled: (error) => {
         const view = investmentErrorView(error);
         if (view.code === "SPLIT_EXCEEDS_VALUE") { setServerSplit(splitExceedsText(view.params, currency)); return true; }
-        if (view.field === "value" || view.field === "as_of") { setErrors({ [view.field]: view.text }); return true; }
+        if (view.field === "value" || view.field === "as_of") { setErrors({ [view.field]: createFieldText(view) }); return true; }
         return false;
       },
       notice: (response) => {
@@ -115,7 +128,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
         {isStep1 ? (
           <InstitutionStep organizationId={organizationId} isMobile={isMobile} state={form} onChange={patchForm} errors={errors} onSuggestions={onSuggestions} />
         ) : (
-          <ValueStep isMobile={isMobile} value={value} onChange={patchValue} errors={errors} today={today} currency={currency} rest={rest} splitError={splitError} />
+          <ValueStep isMobile={isMobile} value={value} onChange={patchValue} errors={errors} today={today} currency={currency ?? "BRL"} rest={rest} splitError={splitError} currencyError={currencyError} />
         )}
       </CreateShell>
       {leaving ? (
@@ -131,12 +144,18 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   );
 }
 
-function ValueStep({ isMobile, value, onChange, errors, today, currency, rest, splitError }) {
+function ValueStep({ isMobile, value, onChange, errors, today, currency, rest, splitError, currencyError }) {
   const divideOn = value.divide;
   const toggleDivide = (on) => onChange({ divide: on, ...(on ? null : { fixedText: "", equityText: "" }) });
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
       {isMobile ? <span style={{ ...TYPE.support, color: T.inkLight }}>O total que o app mostra.</span> : null}
+      {currencyError ? (
+        <div role="alert" style={{ ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start" }}>
+          <span>{currencyError.text}</span>
+          <Btn variant="outGray" small onClick={currencyError.retry}>Tentar de novo</Btn>
+        </div>
+      ) : null}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: SPACE[10] }}>
         <Field label="Valor de hoje" htmlFor="quick-value" error={errors.value} help={isMobile ? null : VALUE_HELP}>
           <MoneyField id="quick-value" autoFocus isMobile={isMobile} currency={currency} value={value.valueText} invalid={Boolean(errors.value)} onChange={(v) => onChange({ valueText: v })} />

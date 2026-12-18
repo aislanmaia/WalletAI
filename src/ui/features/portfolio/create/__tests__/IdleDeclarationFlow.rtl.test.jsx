@@ -370,9 +370,44 @@ describe("F36 · ?amount= preenche o “Quanto” do item novo", () => {
     await openNew({ amount: "1500.5" });
     expect(screen.getByLabelText("Quanto")).toHaveValue("1.500,50");
   });
+  it("#4 só o primeiro item novo usa ?amount=; o seguinte nasce com o que falta (bucket_after)", async () => {
+    await openNew({ amount: "1500.5" });
+    expect(screen.getByLabelText("Quanto")).toHaveValue("1.500,50");
+    type("Quanto", "3.000,00");
+    type("Nome", "Tesouro Selic 2029");
+    fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "treasury" } });
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o Tesouro Direto" });
+    type("Quanto você aplicou", "3.000,00");
+    date("Quando aplicou", "01/12/2026");
+    click("Incluir");
+    await screen.findByText("Tesouro Selic 2029");
+    await screen.findByText("Já informado · R$ 3.000,00 de R$ 5.000,00");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    await waitFor(() => expect(screen.getByLabelText("Quanto")).toHaveValue("2.000,00"));
+  });
+
   it.each([["-5"], ["abc"], ["0"]])("%s é ignorado: o “Quanto” nasce com o que falta", async (amount) => {
     await openNew({ amount });
     expect(screen.getByLabelText("Quanto")).toHaveValue("5.000,00");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("review T3 #5 · marcar “O resto está parado mesmo” não recarrega a prévia", () => {
+  it("a opção continua montada, a prévia não leva acknowledge_rest e o resto não vira “—”", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    const option = await screen.findByRole("radio", { name: /O resto está parado mesmo/ });
+    await waitFor(() => expect(http.calls.some((c) => /bucket-declarations\/preview$/.test(c.path))).toBe(true));
+    fireEvent.click(option);
+    expect(screen.getByRole("radio", { name: /O resto está parado mesmo/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByText("R$ 5.000,00").length).toBeGreaterThan(0);
+    await new Promise((r) => setTimeout(r, 450));
+    const previews = http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path));
+    expect(previews.every((c) => c.data.acknowledge_rest === undefined)).toBe(true);
+    expect(previews).toHaveLength(1);
   });
 });

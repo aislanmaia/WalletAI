@@ -4,8 +4,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { SuggestionsSection } from "../../features/portfolio/suggestions/SuggestionsSection.jsx";
-import { IdleDeclarationPage } from "../IdleDeclarationPage.jsx";
-import { InvestmentCreatePage } from "../InvestmentCreatePage.jsx";
 import { PortfolioCheckPage } from "../PortfolioCheckPage.jsx";
 
 afterEach(cleanup);
@@ -16,15 +14,6 @@ describe("esqueletos da Carteira: só título e área vazia (o conteúdo é dos 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Conferir valores");
     rerender(<PortfolioCheckPage isMobile organizationId="o1" />);
     expect(screen.queryByRole("heading")).toBeNull();
-  });
-
-  it.each([
-    ["O que tem aqui?", (p) => <IdleDeclarationPage {...p} accountId="a1" />, "idle-declaration", "data-account-id"],
-    ["cadastro", (p) => <InvestmentCreatePage {...p} mode="quick" />, "investment-create", "data-mode"],
-  ])("%s: um título e o id da rota na página", (_n, make, page, attr) => {
-    const { container } = render(make({ organizationId: "o1", isMobile: true }));
-    expect(screen.getAllByRole("heading")).toHaveLength(1);
-    expect(container.querySelector(`[data-page='${page}']`)).toHaveAttribute(attr);
   });
 
   it("SuggestionsSection devolve null (T10 preenche)", () => {

@@ -30,6 +30,20 @@ describe("InvestmentCreatePage", () => {
     expect((await screen.findByRole("dialog")).textContent).toMatch(/Cadastro rápido/);
   });
 
+  it("review #1 · mode=quick com `accountId` (?account=) abre com a instituição escolhida", async () => {
+    http = installCreateHttp({});
+    render(<InvestmentCreatePage organizationId="org-1" mode="quick" accountId="acc-xp" today="2026-12-15" navigate={vi.fn()} />);
+    const xp = await screen.findByRole("radio", { name: /XP Investimentos/ });
+    await waitFor(() => expect(xp).toHaveAttribute("aria-checked", "true"));
+  });
+
+  it("#11 · as telas de verdade levam a marca de rota (data-page) que a lista procura", async () => {
+    http = installCreateHttp({});
+    const { container } = render(<InvestmentCreatePage organizationId="org-1" mode="quick" today="2026-12-15" navigate={vi.fn()} />);
+    await screen.findByRole("dialog");
+    expect(container.querySelector("[data-page='investment-create'][data-mode='quick']")).not.toBeNull();
+  });
+
   it("mode=complete com accountId carrega a instituição de origem", async () => {
     http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution()) }] });
     render(<InvestmentCreatePage organizationId="org-1" mode="complete" today="2026-12-15" accountId="acc-xp" navigate={vi.fn()} />);
@@ -56,6 +70,13 @@ describe("IdleDeclarationPage", () => {
     http = installCreateHttp({});
     render(<IdleDeclarationPage organizationId="org-1" accountId={null} navigate={vi.fn()} />);
     expect(http.calls).toHaveLength(0);
+  });
+
+  it("#11 · a página do idle leva `data-page` e `data-account-id`", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /institutions\/acc-xp$/, reply: () => ok(institution({ positions: [bucketPosition({ value: money("5000.00") })] })) }] });
+    const { container } = render(<IdleDeclarationPage organizationId="org-1" accountId="acc-xp" navigate={vi.fn()} />);
+    await screen.findByRole("dialog");
+    expect(container.querySelector("[data-page='idle-declaration'][data-account-id='acc-xp']")).not.toBeNull();
   });
 
   it("com accountId abre “O que tem aqui?”", async () => {

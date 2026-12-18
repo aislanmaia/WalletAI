@@ -161,7 +161,8 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
 
   const itemBodies = useMemo(() => items.map((i) => positionBody(i.form, { includeAccount: false, currency })), [items, currency]);
   const draftBody = editor && readAmount(editor.form.valueText, currency).status === "ok" ? positionBody(editor.form, { includeAccount: false, currency }) : null;
-  const listBody = { source_bucket: bucketClass, items: itemBodies, acknowledge_rest: acknowledge };
+  // A prévia não leva `acknowledge_rest`: marcar “O resto está parado mesmo” não muda o que o servidor calcula, e mudar a assinatura recarregaria a prévia (a opção sumiria e o resto viraria “—”).
+  const listBody = { source_bucket: bucketClass, items: itemBodies };
   const preview = useBucketPreview({ organizationId, accountId, body: listBody, enabled: true });
   const draftPreview = useBucketPreview({
     organizationId, accountId, enabled: Boolean(editor && draftBody),
@@ -178,8 +179,11 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   const dirty = items.length > 0 || acknowledge;
   const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
 
+  // `?amount=` é do primeiro item novo; os seguintes nascem com o que falta (a prévia).
+  const amountUsed = useRef(false);
   const openNew = () => {
-    const fromLink = readAmountParam(amount);
+    const fromLink = amountUsed.current ? null : readAmountParam(amount);
+    if (fromLink) amountUsed.current = true;
     const prefilledAmount = fromLink ? formatPrefilledAmount(fromLink, currency) : draftPreviewAvailable(preview.data, bucket.value, currency);
     editorSeq.current += 1;
     setEditor({ id: null, step: "kind", form: { ...emptyInvestment(today), valueText: prefilledAmount }, errors: {} });
@@ -227,7 +231,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
     closeEditor();
   };
 
-  const sendBody = (answer) => ({ ...listBody, items: itemBodies, acknowledge_rest: acknowledge && hasRest, ...(answer ? { excess_answer: answer } : null) });
+  const sendBody = (answer) => ({ ...listBody, acknowledge_rest: acknowledge && hasRest, ...(answer ? { excess_answer: answer } : null) });
   const doSave = async (answer = null) => {
     const body = sendBody(answer);
     const out = await save({

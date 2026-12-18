@@ -204,7 +204,8 @@ describe("F37 · chaves da Carteira (account, amount, from, edit)", () => {
       expect(parseFinclaRootSearch({ edit: bad }).edit).toBeUndefined();
     }
     for (const bad of ["-5", "0", "0.00", "abc", "1,5", "1e3", "", null, ["1"], { x: 1 }]) expect(parseFinclaRootSearch({ amount: bad }).amount).toBeUndefined();
-    for (const bad of ["Account", "list", "", true, ["account"], 1]) expect(parseFinclaRootSearch({ from: bad }).from).toBeUndefined();
+    expect(parseFinclaRootSearch({ from: " investments " }).from).toBe("investments");
+    for (const bad of ["Account", "list", "", true, ["account"], ["investments"], 1]) expect(parseFinclaRootSearch({ from: bad }).from).toBeUndefined();
     expect(parseFinclaRootSearch({ amount: "-5", account: uuid })).toMatchObject({ account: uuid });
   });
 
@@ -213,6 +214,7 @@ describe("F37 · chaves da Carteira (account, amount, from, edit)", () => {
     const found = finclaRouter.routesById.__root__.options.validateSearch;
     const validate = typeof found === "function" ? found : (input) => found.parse(input);
     expect(validate({ account: uuid, amount: "10.5", from: "account", edit: uuid })).toMatchObject({ account: uuid, amount: "10.5", from: "account", edit: uuid });
+    expect(validate({ from: "investments" })).toMatchObject({ from: "investments" });
     expect(validate({ amount: "-1", from: "x", account: "no" })).toMatchObject({ amount: undefined, from: undefined, account: undefined });
   });
 });
