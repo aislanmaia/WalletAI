@@ -697,12 +697,13 @@ export function mapCreditCardToUi({ card, currentInvoice, history, futureCommitm
     fechamentoInformado: card.closing_day != null,
     closingDayEffective: closingDayForInvoiceAnchor(card),
     scheduledCycleChange: scheduledCycleChange(card),
-    limite: card.credit_limit || 0,
+    // Sem limite cadastrado (`null`, ou o 0 legado): `null`, nunca 0 — "não informado" não é "nada a gastar".
+    limite: Number(card.credit_limit) > 0 ? Number(card.credit_limit) : null,
     // A moeda do cartão é a da conta que liquida a fatura (`null` = não se sabe): é
     // nela que limite, faturas e parcelas se escrevem (#315).
     moeda: card.currency ? String(card.currency).toUpperCase() : null,
     limitUsagePercent: Number.isFinite(Number(card.limit_usage_percent)) && card.limit_usage_percent !== null ? Number(card.limit_usage_percent) : null,
-    disponivel: card.available_limit ?? Math.max(0, (card.credit_limit || 0) - (card.used_limit || 0)),
+    disponivel: availableLimitOrNull(card),
     faturas,
     tendencia: buildTrendFromCurrentInvoice(currentInvoice),
     itens,
@@ -799,12 +800,22 @@ export function buildUpdateCreditCardPayload({
   );
 }
 
+/**
+ * Limite disponível do cartão. `null` quando o limite não foi informado (`credit_limit` nulo ou o 0
+ * legado): sem limite não há "disponível" — nunca R$ 0,00, que diria "nada a gastar". Zero só quando o
+ * limite existe e foi todo usado.
+ */
+export function availableLimitOrNull(card) {
+  const limit = Number(card?.credit_limit);
+  if (!(limit > 0)) return null;
+  const avail = card.available_limit;
+  if (avail != null && Number.isFinite(Number(avail))) return Number(avail);
+  return Math.max(0, limit - (Number(card.used_limit) || 0));
+}
+
 /** Linha do picker de cartão no modal Nova transação (UI legada). */
 export function mapCreditCardToModalPickerRow(card) {
-  const limit = card.credit_limit != null ? Number(card.credit_limit) : 0;
-  const used = Number(card.used_limit) || 0;
-  const availRaw = card.available_limit;
-  const disp = Number(availRaw != null ? availRaw : Math.max(0, limit - used)) || 0;
+  const disp = availableLimitOrNull(card);
   const brand = String(card.brand || "Cartão").trim();
   const last4 = String(card.last4 || "").replace(/\D/g, "").slice(-4);
   const desc = card.description?.trim();

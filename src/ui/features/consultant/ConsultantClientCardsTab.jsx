@@ -46,6 +46,14 @@ function CreditCardVisual({ card }) {
 
 // ── Card de uso do limite ───────────────────────────────────────
 function LimitCard({ card }) {
+  if (card.limit == null) {
+    return (
+      <Card style={{ padding: 15 }}>
+        <div style={{ ...G, fontSize: 11.5, color: T.inkLight, marginBottom: 4 }}>Limite usado</div>
+        <div data-testid="card-limit-not-informed" style={{ ...G, fontSize: 13, fontWeight: 700, color: T.ink }}>Limite não informado</div>
+      </Card>
+    );
+  }
   const over = card.usagePct > 70;
   const barColor = over ? T.red : card.usagePct > 45 ? T.amber : T.green;
   return (
