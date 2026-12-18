@@ -31,7 +31,7 @@ export function InvestmentCreatePage({ isMobile = false, organizationId, mode, n
   const cameFrom = from ?? (router?.state?.location?.search?.from ? String(router.state.location.search.from) : null);
   const common = { today, organizationId, isMobile, navigate, router };
   let flow = null;
-  if (mode === "quick") flow = <QuickCreateFlow {...common} accountId={origin} />;
+  if (mode === "quick") flow = <QuickCreateFlow {...common} accountId={origin} from={cameFrom} />;
   else if (mode === "complete" && editing) flow = <EditCreateFlow {...common} positionId={editing} />;
   else if (mode === "complete") flow = <CompleteCreateFlow {...common} accountId={origin} from={cameFrom} />;
   // A marca de rota fica na tela de verdade (a lista procura `[data-page='investment-create']` quando o cadastro abre).

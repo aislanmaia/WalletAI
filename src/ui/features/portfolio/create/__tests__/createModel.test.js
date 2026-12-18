@@ -251,7 +251,7 @@ import { equityDetail, positionDetail } from "./harness.js";
 describe("Q-B6-2 · modo edição: formFromPosition, positionPatchBody, validateEditStep", () => {
   it("renda fixa: pré-preenche o que o E8 aceita, nas casas da moeda", () => {
     const form = formFromPosition(positionDetail());
-    expect(form).toMatchObject({ productType: "cdb", name: "CDB XP 110% do CDI", nameTouched: true, yieldKind: "cdi_percent", yieldText: "110.00", maturityOn: "2027-01-09", liquidity: "at_maturity" });
+    expect(form).toMatchObject({ productType: "cdb", name: "CDB XP 110% do CDI", nameTouched: true, yieldKind: "cdi_percent", yieldText: "110,00", maturityOn: "2027-01-09", liquidity: "at_maturity" });
   });
   it("ação: código, quantidade, preço médio e dividendos", () => {
     expect(formFromPosition(equityDetail())).toMatchObject({ productType: "stock", ticker: "ITUB4", quantityText: "100", averageText: "30,00", dividendsText: "200,00" });
@@ -323,3 +323,29 @@ describe("review T3 #7 · createFieldText", () => {
     expect(createFieldText({ code: "INVESTMENT_FIELD_INVALID", field: "quantity", text: "Confira este campo." })).toBe("Confira este campo.");
   });
 });
+
+describe("round 3 · taxa e decimais do servidor entram no texto em pt-BR", () => {
+  it("#2 yield_value “6.125” (ponto do servidor) vira “6,125” e lê 6.125, nunca 6125", () => {
+    const form = formFromPosition(positionDetail({ conditions: { ...positionDetail().conditions, yield_kind: "ipca_plus", yield_value: "6.125" } }));
+    expect(form.yieldText).toBe("6,125");
+    expect(readNumber(form.yieldText)).toMatchObject({ status: "ok", decimal: "6.125" });
+  });
+
+  it("#2 os outros decimais copiados (preço médio, dividendos, quantidade) também voltam em pt-BR e lidos iguais", () => {
+    const form = formFromPosition(equityDetail());
+    expect(readAmount(form.averageText, "BRL").decimal).toBe(amountDecimal(equityDetail().conditions.average_price));
+    expect(readAmount(form.dividendsText, "BRL").decimal).toBe(amountDecimal(equityDetail().conditions.dividends_received));
+    const crypto = formFromPosition(positionDetail({ product_type: "crypto", conditions: { quantity: "1.50000000" } }));
+    expect(readNumber(crypto.quantityText).decimal).toBe("1.50000000");
+  });
+
+  it("#5 aplicado 0 não passa (o servidor exige positivo): “Confira este campo.”", () => {
+    const fixed = { ...emptyInvestment("2026-12-15"), productType: "cdb", appliedText: "0,00", appliedOn: "2026-12-01" };
+    expect(validateInvestmentStep("terms", fixed, { today: "2026-12-15" }).applied_amount).toBe("Confira este campo.");
+    const fund = { ...emptyInvestment("2026-12-15"), productType: "fund", name: "F", valueText: "10,00", appliedText: "0" };
+    expect(validateInvestmentStep("terms", fund, { today: "2026-12-15" }).applied_amount).toBe("Confira este campo.");
+    const ok = { ...fixed, appliedText: "0,01" };
+    expect(validateInvestmentStep("terms", ok, { today: "2026-12-15" }).applied_amount).toBeUndefined();
+  });
+});
+const amountDecimal = (money) => money?.amount ?? money;

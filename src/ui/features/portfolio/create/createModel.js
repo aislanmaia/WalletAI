@@ -292,6 +292,12 @@ const REQUIRED = Object.freeze({
 });
 const INVALID = "Confira este campo.";
 
+/** “Quanto aplicou” precisa ser positivo (o servidor recusa 0): zero lê como inválido. */
+const positiveStatus = (text, currency) => {
+  const read = readAmount(text, currency);
+  return read.status === "ok" && !(Number(read.decimal) > 0) ? "invalid" : read.status;
+};
+
 const need = (errors, field, status) => {
   if (status === "empty") errors[field] = REQUIRED[field] ?? INVALID;
   else if (status === "invalid") errors[field] = INVALID;
@@ -306,7 +312,7 @@ export function validateInvestmentStep(step, form, { today = null, currency = "B
   const kind = formKindOf(form.productType);
   if (step === "terms") {
     if (kind === "fixed") {
-      need(errors, "applied_amount", readAmount(form.appliedText, currency).status);
+      need(errors, "applied_amount", positiveStatus(form.appliedText, currency));
       if (!form.appliedOn) errors.applied_on = REQUIRED.applied_on;
       else if (today && form.appliedOn > today) errors.applied_on = "A data não pode ser depois de hoje.";
       if (form.maturityOn && form.appliedOn && form.maturityOn <= form.appliedOn) errors.maturity_on = "O vencimento vem depois da aplicação.";
@@ -347,7 +353,7 @@ export function validateInvestmentStep(step, form, { today = null, currency = "B
 
 /** “Quanto aplicou” e “Quando” são opcionais (P13): em branco = “não sei”; preenchido tem de ser legível. */
 function optionalApplied(errors, form, currency, today) {
-  if (readAmount(form.appliedText, currency).status === "invalid") errors.applied_amount = INVALID;
+  if (positiveStatus(form.appliedText, currency) === "invalid") errors.applied_amount = INVALID;
   if (form.appliedOn && today && form.appliedOn > today) errors.applied_on = "A data não pode ser depois de hoje.";
 }
 
@@ -414,7 +420,7 @@ export function formFromPosition(position, { today = "" } = {}) {
     name: position?.name ?? "",
     nameTouched: true,
     yieldKind: c.yield_kind ?? "cdi_percent",
-    yieldText: c.yield_value ?? "",
+    yieldText: String(c.yield_value ?? "").replace(".", ","), // o servidor manda com ponto; o campo é pt-BR (“6.125” leria 6125)
     maturityOn: c.maturity_on ?? "",
     liquidity: c.liquidity ?? "at_maturity",
     ticker: c.ticker ?? "",

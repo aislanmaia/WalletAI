@@ -38,7 +38,9 @@ export function QuickCreateFlow({ today: todayProp = null, ...props }) {
   return <QuickCreateContent {...props} today={block.today} />;
 }
 
-function QuickCreateContent({ organizationId, isMobile = false, navigate, router = null, today, accountId: originAccountId = null }) {
+function QuickCreateContent({ organizationId, isMobile = false, navigate, router = null, today, accountId: originAccountId = null, from = null }) {
+  // Quem veio de uma conta (`from="account"` + `?account=`) volta a ela; senão, a Meus Investimentos.
+  const returnPath = from === "account" && originAccountId ? `/accounts/${originAccountId}` : INVESTMENTS_PATH;
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({ name: "", selectedKey: null, placeKind: "bank_or_broker", suggestions: [] });
   const [value, setValue] = useState({ valueText: "", asOf: today, divide: false, fixedText: "", equityText: "" });
@@ -50,7 +52,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   // Troca de organização com a janela aberta: fecha sem gravar (§5).
   useEffect(() => { if (firstOrg.current !== organizationId) navigate(INVESTMENTS_PATH); }, [organizationId, navigate]);
 
-  const { save, pending, error: saveError } = useSaveInvestment({ organizationId, isMobile, router });
+  const { save, pending, error: saveError } = useSaveInvestment({ organizationId, isMobile, router, arrivePath: returnPath });
   const institution = useMemo(() => resolveInstitution({ name: form.name, placeKind: form.placeKind, suggestions: form.suggestions, selectedKey: form.selectedKey }), [form]);
   const existing = useInstitution({ organizationId, accountId: step === 2 ? institution.account_id : null });
   // A moeda é a da conta existente; só a instituição nova usa a moeda base — e sem ela não há o que gravar (nada de “BRL” por falta).
@@ -72,7 +74,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   const patchValue = (changes) => { setValue((v) => ({ ...v, ...changes })); setErrors({}); setServerSplit(null); };
 
   const dirty = Boolean(form.name.trim() || value.valueText);
-  const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(INVESTMENTS_PATH); }, [dirty, navigate]);
+  const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
   const back = useCallback(() => { if (step === 1) close(); else setStep(1); }, [step, close]);
 
   const next = () => {
@@ -115,7 +117,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
         };
       },
     });
-    if (out.ok) navigate(INVESTMENTS_PATH);
+    if (out.ok) navigate(returnPath);
   };
 
   const isStep1 = step === 1;
@@ -136,7 +138,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
           <span style={{ ...TYPE.rowText, color: T.inkMid }}>O que você digitou não fica salvo.</span>
           <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "flex-end", gap: SPACE[8] }}>
             <Btn variant="secondary" size={isMobile ? "xl" : "lg"} onClick={() => setLeaving(false)}>Continuar cadastro</Btn>
-            <Btn variant="dark" size={isMobile ? "xl" : "lg"} onClick={() => navigate(INVESTMENTS_PATH)}>Sair</Btn>
+            <Btn variant="dark" size={isMobile ? "xl" : "lg"} onClick={() => navigate(returnPath)}>Sair</Btn>
           </div>
         </ConfirmShell>
       ) : null}

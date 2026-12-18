@@ -31,7 +31,7 @@ describe("carregar e pré-preencher (E3)", () => {
     expect(await screen.findByDisplayValue("CDB XP 110% do CDI")).toBeInTheDocument();
     expect(screen.getByLabelText("Nome")).toHaveValue("CDB XP 110% do CDI");
     expect(screen.getByLabelText("Quanto rende")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("110.00")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("110,00")).toBeInTheDocument();
     expect(screen.getByDisplayValue("09/01/2027")).toBeInTheDocument();
     expect(screen.getByRole("dialog").textContent).toContain("Editar investimento");
     expect(screen.queryByLabelText("Valor de hoje")).toBeNull();
@@ -143,6 +143,19 @@ describe("gravar por E8 (PATCH)", () => {
     type("Nome", "Outro nome");
     click("Salvar");
     expect(await screen.findByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeInTheDocument();
+  });
+
+  it("round 3 #2 · taxa 6.125 do servidor: trocar só o tipo de taxa manda yield_value “6.125”, nunca “6125”", async () => {
+    let body;
+    const detail = positionDetail({ conditions: { ...positionDetail().conditions, yield_kind: "ipca_plus", yield_value: "6.125" } });
+    http = installCreateHttp({ over: [GET(detail), PATCH((c) => { body = c.data; return ok({ position: detail, undo: null }); })] });
+    mount();
+    await screen.findByDisplayValue("CDB XP 110% do CDI");
+    expect(screen.getByLabelText("Quanto rende")).toHaveValue("6,125");
+    fireEvent.change(screen.getByLabelText("Como rende"), { target: { value: "prefixed_annual" } });
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.yield_value).toBe("6.125");
   });
 
   it("#9 nome em branco na renda fixa pede o nome e não envia", async () => {
