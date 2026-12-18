@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPosition } from "../../../../api/portfolio";
 import { Btn } from "../../../components/primitives.jsx";
 import { SkelBlock } from "../../../components/Skeleton.jsx";
-import { useOrganizationBaseCurrency } from "../../../money/useOrganizationBaseCurrency.js";
 import { SPACE, T } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
@@ -18,10 +17,11 @@ import { investmentErrorView } from "../shared/portfolioNotice.jsx";
 import { PreviewBox, RewardLine, usePositionPreview } from "./CompletePreview.jsx";
 import { TermsStep, TypeStep, ValueFields } from "./CompleteSteps.jsx";
 import {
-  INVESTMENTS_PATH, checkRequestedNotice, completeSteps, emptyInvestment, formKindOf, newMoneyNotice, positionBody, previewReady,
+  INVESTMENTS_PATH, checkRequestedNotice, completeSteps, createFieldText, fieldSlot, emptyInvestment, formKindOf, newMoneyNotice, positionBody, previewReady,
   resolveInstitution, validateInstitution, validateInvestmentStep,
 } from "./createModel.js";
 import { InstitutionStep, NONE_INSTITUTION_KEY } from "./InstitutionStep.jsx";
+import { useBaseCurrency } from "./useBaseCurrency.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
 
 const FLOW = "Informar um investimento";
@@ -50,7 +50,6 @@ export function CompleteCreateFlow({ today: todayProp = null, ...props }) {
 }
 
 function CompleteContent({ organizationId, isMobile = false, navigate, router = null, accountId: originAccountId = null, from = null, today }) {
-  const base = useOrganizationBaseCurrency(organizationId);
   const clientView = useClientView();
   const firstOrg = useRef(organizationId);
   const [chosen, setChosen] = useState({ accountId: originAccountId, none: false });
@@ -68,7 +67,11 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
 
   const accountId = chosen.accountId;
   const institution = useInstitution({ organizationId, accountId });
-  const currency = institution.data?.currency ?? base.currency ?? "BRL";
+  // A moeda é a da instituição; só “sem instituição” usa a base da organização — e sem ela não se grava (nada de “BRL” por falta).
+  const base = useBaseCurrency(organizationId, { enabled: !accountId });
+  const knownCurrency = institution.data?.currency ?? base.currency ?? null;
+  const currencyKnown = Boolean(knownCurrency);
+  const currency = knownCurrency ?? "BRL";
   const shortName = institution.data?.short_name ?? institution.data?.name ?? null;
   // A conta pré-selecionada (`accountId`) não diz de onde a pessoa veio: só `from="account"` volta ao detalhe da conta.
   const cameFromAccount = from === "account" && Boolean(originAccountId);
@@ -97,8 +100,8 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   // O nome sugerido pelo servidor precisa de um valor: no passo dos campos usa o aplicado só para perguntar (a prévia que aparece vem do valor real).
   const probe = current === "terms" && formKindOf(form.productType) === "fixed" && !form.valueText ? { ...form, valueText: form.appliedText } : form;
   const previewBody = useMemo(() => (
-    (current === "terms" || current === "value") && previewReady(probe, { currency }) ? positionBody(probe, { accountId, currency }) : null
-  ), [current, probe, accountId, currency]);
+    currencyKnown && (current === "terms" || current === "value") && previewReady(probe, { currency }) ? positionBody(probe, { accountId, currency }) : null
+  ), [current, probe, accountId, currency, currencyKnown]);
   const preview = usePositionPreview({ organizationId, body: previewBody });
   const suggestedName = preview.data?.suggested_name ?? null;
   // Salvar espera a prévia do que está na tela: sem ela cairia o nome sugerido e a checagem do excesso.
@@ -120,6 +123,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
       setStepKey("type");
       return;
     }
+    if (!currencyKnown && current !== "type") return;
     const found = validateInvestmentStep(current, form, { today, currency });
     if (Object.keys(found).length) { setErrors(found); return; }
     setErrors({});
@@ -139,12 +143,12 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
       handled: (error) => {
         const view = investmentErrorView(error);
         if (view.code === "EXCESS_ANSWER_REQUIRED") return true;
-        if (view.field) {
-          setErrors({ [view.field]: view.text });
-          setStepKey(fieldStep(view.field, form.productType));
-          return true;
-        }
-        return false;
+        // Só vale como “tratado” o campo que esta tela desenha; o resto cai na linha geral de erro.
+        const slot = view.field ? fieldSlot(view.field, form.productType) : null;
+        if (!slot) return false;
+        setErrors({ [slot]: createFieldText(view) });
+        setStepKey(fieldStep(view.field, form.productType));
+        return true;
       },
       notice: (response) => {
         const name = response.position?.name ?? "Investimento";
@@ -169,6 +173,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   };
 
   const submit = async () => {
+    if (!currencyKnown) return;
     const found = validateInvestmentStep(current, form, { today, currency });
     if (Object.keys(found).length) { setErrors(found); return; }
     const over = amountOf(preview.data?.excess);
@@ -208,9 +213,15 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const isLast = index === steps.length - 1;
   const question = current === "terms" ? termsTitle(form.productType) : TITLES[current];
   const primary = isLast
-    ? { label: pending ? "Salvando…" : "Salvar investimento", onClick: submit, disabled: pending || previewLoading }
+    ? { label: pending ? "Salvando…" : "Salvar investimento", onClick: submit, disabled: pending || previewLoading || !currencyKnown }
     : { label: "Continuar", onClick: next };
 
+  const currencyAlert = !currencyKnown && base.status === "error" && (current === "terms" || current === "value") ? (
+    <div role="alert" style={{ ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start" }}>
+      <span>Não foi possível carregar a moeda da organização.</span>
+      <Btn variant="outGray" small onClick={base.retry}>Tentar de novo</Btn>
+    </div>
+  ) : null;
   let body = null;
   if (current === "institution") {
     body = <InstitutionStep organizationId={organizationId} isMobile={isMobile} existingOnly state={institutionForm} errors={errors}
@@ -243,6 +254,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
     <>
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={index + 1} total={steps.length} question={question} onBack={back} onClose={close}
         primary={primary} wide busy={pending} error={isLast ? saveError : null}>
+        {currencyAlert}
         {body}
       </CreateShell>
       {excess ? (

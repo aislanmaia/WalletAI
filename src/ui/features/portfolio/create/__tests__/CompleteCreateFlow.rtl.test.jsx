@@ -434,3 +434,58 @@ describe("fechar, trocar de organização, visão do cliente", () => {
 });
 
 void SUGGESTIONS; void UNDO;
+
+describe("review T3 · cadastro completo (erros de campo, moeda)", () => {
+  async function cryptoStep() {
+    http = installCreateHttp({ over: [XP, { method: "POST", match: /\/positions\/preview$/, reply: () => ok(previewCdb()) }, { method: "POST", match: /^\/investments\/positions$/, reply: () => fail(422, { error: "INVESTMENT_FIELD_INVALID", params: { field: window.__field } }) }] });
+    mount();
+    await screen.findByText("XP Investimentos");
+    radio(/^Cripto/);
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre a moeda" });
+    type("Moeda", "Bitcoin");
+    type("Quantidade", "0,5");
+    type("Valor de hoje", "1.000,00");
+  }
+
+  it("#3 erro do servidor em `ticker` (cripto) cai no campo “Moeda”", async () => {
+    window.__field = "ticker";
+    await cryptoStep();
+    await clickSave();
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(screen.queryByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeNull();
+  });
+
+  it.each(["account_id", "currency", "product_type"])("#3 erro em `%s` (sem campo na tela) vira a linha geral, nunca um erro escondido", async (field) => {
+    window.__field = field;
+    await cryptoStep();
+    await clickSave();
+    expect(await screen.findByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeInTheDocument();
+  });
+
+  it("#7 `value` inválido no cadastro é “Confira este campo.”", async () => {
+    window.__field = "value";
+    await cryptoStep();
+    await clickSave();
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(screen.queryByText("Para mudar o valor, use Conferir valor.")).toBeNull();
+  });
+
+  it("#6 sem instituição, a moeda base é obrigatória: Salvar espera e a falha tem “Tentar de novo”", async () => {
+    let n = 0;
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/organizations\/[^/]+$/, reply: () => (++n === 1 ? fail(500) : ok({ base_currency: "BRL" })) }] });
+    mount({ accountId: null });
+    fireEvent.click(await screen.findByRole("radio", { name: /Sem instituição/ }));
+    click("Continuar");
+    radio(/Fundo de investimento/);
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o fundo" });
+    expect(await screen.findByText("Não foi possível carregar a moeda da organização.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar investimento" })).toBeDisabled();
+    click("Tentar de novo");
+    await waitFor(() => expect(screen.queryByText("Não foi possível carregar a moeda da organização.")).toBeNull());
+    type("Nome", "Fundo X");
+    type("Valor de hoje", "100,00");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar investimento" })).toBeEnabled());
+  });
+});

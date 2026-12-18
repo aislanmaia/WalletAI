@@ -33,23 +33,31 @@ export function readAmount(text, currency = "BRL") {
 }
 
 /**
- * Número decimal (quantidade, taxa) do campo; vazio `empty`, ilegível ou ≤ 0 `invalid`. Com vírgula e ponto vale o que vem por último
- * como decimal (“1.234,56”, “1,234.56”); só vírgula = decimal; só um ponto = decimal (“0.005” nunca vira 5); vários pontos = milhar.
+ * Número decimal (quantidade, taxa) do campo; vazio `empty`, ilegível ou ≤ 0 `invalid`. Convenção pt-BR (a do exemplo “0,0052”):
+ * vírgula é decimal e ponto é milhar (“1.500” = 1500; “1.500,25” = 1500.25). Com vírgula e ponto vale o último como decimal
+ * (“1,234.56”). Um ponto só, que não forma milhar (“0.005”, “1.5”, “12.25”), é decimal: nunca vira “5”.
  */
 export function readNumber(text) {
   const raw = String(text ?? "").trim().replace(/\s/g, "");
   if (raw === "") return { status: "empty", decimal: null };
   const lastComma = raw.lastIndexOf(",");
   const lastDot = raw.lastIndexOf(".");
+  const dots = (raw.match(/\./g) ?? []).length;
+  const commas = (raw.match(/,/g) ?? []).length;
+  const thousandsDots = /^[1-9]\d{0,2}(\.\d{3})+$/.test(raw);
   let normalized;
   if (lastComma >= 0 && lastDot >= 0) {
     const decimalMark = lastComma > lastDot ? "," : ".";
     const thousandsMark = decimalMark === "," ? "." : ",";
     normalized = raw.split(thousandsMark).join("").replace(decimalMark, ".");
   } else if (lastComma >= 0) {
-    normalized = (raw.match(/,/g) ?? []).length > 1 ? raw.split(",").join("") : raw.replace(",", ".");
+    normalized = commas > 1 ? raw.split(",").join("") : raw.replace(",", ".");
+  } else if (thousandsDots) {
+    normalized = raw.split(".").join("");
+  } else if (dots > 1) {
+    return { status: "invalid", decimal: null };
   } else {
-    normalized = (raw.match(/\./g) ?? []).length > 1 ? raw.split(".").join("") : raw;
+    normalized = raw;
   }
   if (!/^\d+(\.\d+)?$/.test(normalized) || Number(normalized) <= 0) return { status: "invalid", decimal: null };
   return { status: "ok", decimal: normalized };
@@ -410,7 +418,7 @@ export function formFromPosition(position, { today = "" } = {}) {
     maturityOn: c.maturity_on ?? "",
     liquidity: c.liquidity ?? "at_maturity",
     ticker: c.ticker ?? "",
-    quantityText: c.quantity ?? "",
+    quantityText: String(c.quantity ?? "").replace(".", ","),
     averageText: money(c.average_price),
     dividendsText: money(c.dividends_received),
   };
@@ -462,6 +470,7 @@ export function positionPatchBody(form, base, { currency = "BRL" } = {}) {
 export function validateEditStep(form, { currency = "BRL" } = {}) {
   const errors = validateInvestmentStep("terms", { ...form, appliedOn: "" }, { currency });
   for (const key of ["applied_amount", "applied_on", "unit_price", "value", "as_of", "maturity_on"]) delete errors[key];
+  if (formKindOf(form.productType) === "fixed" && !form.name.trim()) errors.name = REQUIRED.name;
   return errors;
 }
 
@@ -544,3 +553,22 @@ export function newMoneyNotice({ name, shortName, institutionValue, excess }) {
 
 /** T35: depois de “Já estava em {inst}”: nada sobe, a pessoa confere o total. */
 export const checkRequestedNotice = (name) => `${name} informado. Confira o valor de hoje para acertar o total.`;
+
+
+/**
+ * Em que campo da tela cai o erro de campo do servidor (`null` = a tela não tem esse campo: vale a linha geral, nunca um erro
+ * escondido). A moeda de cripto é o “Moeda” (`name`); na edição só existem os atributos que o E8 aceita.
+ */
+export function fieldSlot(field, productType, { editing = false } = {}) {
+  const kind = formKindOf(productType);
+  const slots = editing
+    ? { fixed: ["name", "yield_value", "maturity_on"], equity: ["ticker", "quantity", "average_price", "dividends_received"], crypto: ["quantity"], fund: ["name"] }
+    : { fixed: ["name", "applied_amount", "applied_on", "yield_value", "maturity_on", "value", "as_of"], equity: ["ticker", "quantity", "average_price", "unit_price", "dividends_received"], crypto: ["quantity", "value", "unit_price", "applied_amount", "applied_on", "as_of"], fund: ["name", "applied_amount", "applied_on", "value", "as_of"] };
+  if (kind === "crypto" && field === "ticker") return "name";
+  return (slots[kind] ?? []).includes(field) ? field : null;
+}
+
+/** O texto do erro de campo no cadastro: `value` inválido não é “use Conferir valor” (isso é da edição de um investimento que já existe). */
+export function createFieldText(view) {
+  return view?.code === "INVESTMENT_FIELD_INVALID" && view.field === "value" ? "Confira este campo." : view?.text;
+}

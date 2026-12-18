@@ -143,7 +143,7 @@ export const finclaRootSearchSchema = z.object({
   /** Carteira (F37): instituição pré-selecionada, valor sugerido, origem (`account`) e investimento em edição. */
   account: optionalUuidParam(),
   amount: optionalPositiveDecimalParam(),
-  from: z.preprocess((val) => (typeof val === "string" && val.trim() === "account" ? "account" : undefined), z.literal("account").optional()),
+  from: z.preprocess((val) => (typeof val === "string" && ["account", "investments"].includes(val.trim()) ? val.trim() : undefined), z.enum(["account", "investments"]).optional()),
   edit: optionalUuidParam(),
 
   [FC.MODAL]: fcModalSchema,

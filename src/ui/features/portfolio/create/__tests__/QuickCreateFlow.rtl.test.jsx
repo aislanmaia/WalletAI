@@ -271,3 +271,51 @@ describe("fechar e trocar de organização", () => {
     expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 });
+
+describe("review T3 · cadastro rápido (origem, moeda e erros)", () => {
+  it("#1 chegar com ?account= mostra essa instituição já escolhida", async () => {
+    http = installCreateHttp();
+    mount({ accountId: "acc-xp" });
+    const xp = await screen.findByRole("radio", { name: /XP Investimentos/ });
+    await waitFor(() => expect(xp).toHaveAttribute("aria-checked", "true"));
+    expect(screen.getByLabelText("Onde está o dinheiro?")).toHaveValue("XP Investimentos");
+  });
+
+  it("#2 a instituição não carrega: erro com “Tentar de novo”; Salvar não fica preso para sempre", async () => {
+    let n = 0;
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => (++n === 1 ? fail(500) : ok(institution())) }] });
+    mount();
+    fireEvent.click(await screen.findByRole("radio", { name: /XP Investimentos/ }));
+    click("Continuar");
+    expect(await screen.findByText("Não foi possível carregar a instituição.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    click("Tentar de novo");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    expect(screen.queryByText("Não foi possível carregar a instituição.")).toBeNull();
+  });
+
+  it("#6 sem a moeda da organização não há “BRL” por falta: Salvar espera; falha mostra erro com “Tentar de novo”", async () => {
+    let n = 0;
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/organizations\/[^/]+$/, reply: () => { n += 1; return n === 1 ? gate.reply() : ok({ base_currency: "USD" }); } }] });
+    mount();
+    await toStepTwo();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    gate.release(fail(500));
+    expect(await screen.findByText("Não foi possível carregar a moeda da organização.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    click("Tentar de novo");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    expect(screen.getByLabelText("Valor de hoje")).toHaveAttribute("placeholder", expect.stringContaining("US$"));
+  });
+
+  it("#7 `value` inválido no cadastro é “Confira este campo.” (não o texto da edição)", async () => {
+    http = installCreateHttp({ over: [post(() => fail(422, { error: "INVESTMENT_FIELD_INVALID", params: { field: "value" } }))] });
+    mount();
+    await toStepTwo();
+    type("Valor de hoje", "99999999999999,00");
+    click("Salvar");
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(screen.queryByText("Para mudar o valor, use Conferir valor.")).toBeNull();
+  });
+});

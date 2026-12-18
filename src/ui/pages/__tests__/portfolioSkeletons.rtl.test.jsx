@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { SuggestionsSection } from "../../features/portfolio/suggestions/SuggestionsSection.jsx";
 import { AccountDetailPage } from "../AccountDetailPage.jsx";
-import { IdleDeclarationPage } from "../IdleDeclarationPage.jsx";
-import { InvestmentCreatePage } from "../InvestmentCreatePage.jsx";
 import { InvestmentDetailPage } from "../InvestmentDetailPage.jsx";
 import { InvestmentsPage } from "../InvestmentsPage.jsx";
 import { PortfolioCheckPage } from "../PortfolioCheckPage.jsx";
@@ -39,9 +37,7 @@ describe("esqueletos da Carteira: só título e área vazia (o conteúdo é dos 
 
   it.each([
     ["detalhe do investimento", (p) => <InvestmentDetailPage {...p} positionId="p1" />, "investment-detail", "data-position-id"],
-    ["O que tem aqui?", (p) => <IdleDeclarationPage {...p} accountId="a1" />, "idle-declaration", "data-account-id"],
     ["detalhe da conta", (p) => <AccountDetailPage {...p} accountId="a1" />, "account-detail", "data-account-id"],
-    ["cadastro", (p) => <InvestmentCreatePage {...p} mode="quick" />, "investment-create", "data-mode"],
   ])("%s: um título e o id da rota na página", (_n, make, page, attr) => {
     const { container } = render(make({ organizationId: "o1", isMobile: true }));
     expect(screen.getAllByRole("heading")).toHaveLength(1);

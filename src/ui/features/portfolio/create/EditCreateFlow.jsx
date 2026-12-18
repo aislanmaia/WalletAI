@@ -10,7 +10,7 @@ import { CreateShell } from "../../debts/create/CreateShell.jsx";
 import { usePosition } from "../model/usePosition.js";
 import { investmentErrorView } from "../shared/portfolioNotice.jsx";
 import { TermsStep } from "./CompleteSteps.jsx";
-import { INVESTMENTS_PATH, formFromPosition, positionPatchBody, validateEditStep } from "./createModel.js";
+import { INVESTMENTS_PATH, fieldSlot, formFromPosition, positionPatchBody, validateEditStep } from "./createModel.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
 
 const FLOW = "Editar investimento";
@@ -76,8 +76,10 @@ function EditContent({ organizationId, isMobile, navigate, router, position, tod
       send: () => updatePosition(organizationId, positionId, body),
       handled: (error) => {
         const view = investmentErrorView(error);
-        if (view.field) { setErrors({ [view.field]: view.text }); return true; }
-        return false;
+        const slot = view.field ? fieldSlot(view.field, form.productType, { editing: true }) : null;
+        if (!slot) return false;
+        setErrors({ [slot]: view.text });
+        return true;
       },
       notice: (response) => ({ id: positionId, accountId: position.account_id ?? null, text: <><strong>{response.position?.name ?? position.name}</strong>{" atualizado"}</> }),
     });

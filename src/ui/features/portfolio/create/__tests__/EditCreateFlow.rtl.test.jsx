@@ -136,6 +136,25 @@ describe("gravar por E8 (PATCH)", () => {
     expect(screen.queryByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeNull();
   });
 
+  it.each(["value", "applied_amount", "product_type"])("#3 erro em `%s` (a edição não tem esse campo) vira a linha geral", async (field) => {
+    http = installCreateHttp({ over: [GET(), PATCH(() => fail(422, { error: "INVESTMENT_FIELD_INVALID", params: { field } }))] });
+    mount();
+    await screen.findByDisplayValue("CDB XP 110% do CDI");
+    type("Nome", "Outro nome");
+    click("Salvar");
+    expect(await screen.findByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeInTheDocument();
+  });
+
+  it("#9 nome em branco na renda fixa pede o nome e não envia", async () => {
+    http = installCreateHttp({ over: [GET(), PATCH(() => ok({ position: positionDetail(), undo: null }))] });
+    mount();
+    await screen.findByDisplayValue("CDB XP 110% do CDI");
+    type("Nome", "   ");
+    click("Salvar");
+    expect(screen.getByText("Informe o nome.")).toBeInTheDocument();
+    expect(http.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+  });
+
   it("409 BUCKET_NOT_EDITABLE e rede caem na linha geral", async () => {
     http = installCreateHttp({ over: [GET(), PATCH(() => fail(409, { error: "BUCKET_NOT_EDITABLE", params: {} }))] });
     const { navigate } = mount();

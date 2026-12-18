@@ -29,8 +29,11 @@ export function InvestmentCreatePage({ isMobile = false, organizationId, mode, n
   const origin = useOriginAccount(router, accountId);
   const editing = editId ?? (router?.state?.location?.search?.edit ? String(router.state.location.search.edit) : null);
   const cameFrom = from ?? (router?.state?.location?.search?.from ? String(router.state.location.search.from) : null);
-  if (mode === "quick") return <QuickCreateFlow today={today} organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} />;
-  if (mode === "complete" && editing) return <EditCreateFlow today={today} organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} positionId={editing} />;
-  if (mode === "complete") return <CompleteCreateFlow today={today} organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} accountId={origin} from={cameFrom} />;
-  return <div data-page="investment-create" data-mode={mode} />;
+  const common = { today, organizationId, isMobile, navigate, router };
+  let flow = null;
+  if (mode === "quick") flow = <QuickCreateFlow {...common} accountId={origin} />;
+  else if (mode === "complete" && editing) flow = <EditCreateFlow {...common} positionId={editing} />;
+  else if (mode === "complete") flow = <CompleteCreateFlow {...common} accountId={origin} from={cameFrom} />;
+  // A marca de rota fica na tela de verdade (a lista procura `[data-page='investment-create']` quando o cadastro abre).
+  return <div data-page="investment-create" data-mode={mode}>{flow}</div>;
 }
