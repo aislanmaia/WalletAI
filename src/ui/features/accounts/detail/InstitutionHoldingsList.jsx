@@ -55,7 +55,7 @@ export function InstitutionHoldingsList({ resource, institution, today, isMobile
     <section data-block="holdings" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, overflow: "hidden", minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[14]}px ${SPACE[16]}px ${SPACE[8]}px` }}>
         <h2 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: 0, color: T.ink }}>{loading ? "Investimentos" : view.title}</h2>
-        {!loading && institution?.value ? <span style={{ ...TYPE.note, color: T.inkGhost }}>{fmtMoney(institution.value)}</span> : null}
+        {!loading && institution?.value ? <span style={{ ...TYPE.note, color: T.inkGhost, whiteSpace: "nowrap", flexShrink: 0 }}>{fmtMoney(institution.value)}</span> : null}
       </div>
       {loading ? (
         <div aria-hidden="true" data-state="holdings-loading" style={{ display: "flex", flexDirection: "column", gap: SPACE[8], padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[16]}px` }}>

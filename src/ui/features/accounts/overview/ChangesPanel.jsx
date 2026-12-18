@@ -57,8 +57,11 @@ function Row({ row, kind, month, isMobile, grown, index, icon, onOpen }) {
     >
       {isMobile ? (
         <>
-          <div style={{ gridColumn: "1 / span 1", minWidth: 0 }}>{name}</div>
-          <div style={{ justifySelf: "end" }}>{badge}</div>
+          {/* Nome elástico + selo do tamanho que tem: o nome curto aparece inteiro e só o longo ganha reticências (D9). */}
+          <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], minWidth: 0 }}>
+            <div style={{ flex: "1 1 auto", minWidth: 0 }}>{name}</div>
+            <div style={{ flex: "none" }}>{badge}</div>
+          </div>
           <div style={{ display: "flex", justifyContent: "flex-end", borderRight: `1px solid ${T.inkFaint}` }}>{row.side === "down" ? <Bar {...row} grown={grown} index={index} /> : null}</div>
           <div>{row.side === "up" ? <Bar {...row} grown={grown} index={index} /> : null}</div>
         </>
