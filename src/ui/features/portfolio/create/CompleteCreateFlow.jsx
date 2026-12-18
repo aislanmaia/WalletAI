@@ -148,6 +148,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
         // Só vale como “tratado” o campo que esta tela desenha; o resto cai na linha geral de erro.
         const slot = view.field ? fieldSlot(view.field, form.productType) : null;
         if (!slot) return false;
+        setExcess(null); // o campo recusado precisa estar à vista, não atrás da pergunta do excesso
         setErrors({ [slot]: createFieldText(view) });
         setStepKey(fieldStep(view.field, form.productType));
         return true;
@@ -257,7 +258,8 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={index + 1} total={steps.length} question={question} onBack={back} onClose={close}
         primary={primary} wide busy={pending} error={isLast ? saveError : null}>
         {currencyAlert}
-        {body}
+        {/* Sem a moeda, os campos de dinheiro não aceitam digitação (nada de “BRL” por falta). */}
+        {needsCurrency && !currencyKnown ? <fieldset disabled style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>{body}</fieldset> : body}
       </CreateShell>
       {excess ? (
         <ExcessSourceDialog institutionShortName={shortName} available={excess.available} value={excess.value} excess={excess.excess} currency={excess.currency ?? currency}

@@ -505,3 +505,44 @@ describe("round 3 #7 · Continuar espera a moeda base", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled());
   });
 });
+
+describe("round 4 · completo", () => {
+  it("#6 sem a moeda base, os campos de dinheiro do passo ficam desabilitados", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/organizations\/[^/]+$/, reply: gate.reply }] });
+    mount({ accountId: null });
+    fireEvent.click(await screen.findByRole("radio", { name: /Sem instituição/ }));
+    click("Continuar");
+    radio("CDB");
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o CDB" });
+    expect(screen.getByLabelText("Quanto você aplicou")).toBeDisabled();
+    gate.release(ok({ base_currency: "BRL" }));
+    await waitFor(() => expect(screen.getByLabelText("Quanto você aplicou")).toBeEnabled());
+  });
+
+  it("#9 a resposta do excesso falha com erro de campo: a pergunta fecha e o campo aparece", async () => {
+    http = installCreateHttp({ over: [
+      XP,
+      { method: "POST", match: /\/positions\/preview$/, reply: () => ok(previewCdb({ available: money("2000.00"), value: money("2500.00"), excess: money("500.00"), bucket_after: money("0.00") })) },
+      { method: "POST", match: /^\/investments\/positions$/, reply: () => fail(422, { error: "INVESTMENT_FIELD_INVALID", params: { field: "yield_value" } }) },
+    ] });
+    mount();
+    await screen.findByText("XP Investimentos");
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o CDB" });
+    type("Quanto você aplicou", "30.000,00");
+    date("Quando aplicou", "09/01/2025");
+    type("Quanto rende", "110");
+    date("Vence em", "09/01/2027");
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Quanto vale hoje?" });
+    type("Valor de hoje", "2.500,00");
+    await screen.findByText("Prévia");
+    await clickSave();
+    const dialog = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Coloquei mais dinheiro em XP" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "De onde veio o resto?" })).toBeNull());
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+  });
+});

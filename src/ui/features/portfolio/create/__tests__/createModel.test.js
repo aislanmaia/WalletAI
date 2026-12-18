@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bucketOrigin, completeSteps, displayedName, formKindOf, idleQuestion, maturityReward, newMoneyNotice, positionBody, previewReady, quickBody,
   readAmount, resolveInstitution, splitExceedsText, splitRest, suggestionOptions, typeGroups, validateInstitution, validateInvestmentStep,
-  validateQuickValue, emptyInvestment, readNumber, prefilledAmount, readAmountParam, fieldSlot, createFieldText,
+  validateQuickValue, emptyInvestment, readNumber, prefilledAmount, readAmountParam, fieldSlot, createFieldText, idleFieldSlot,
 } from "../createModel.js";
 
 const m = (amount, currency = "BRL") => ({ amount, currency });
@@ -287,7 +287,7 @@ describe("Q-B6-2 · modo edição: formFromPosition, positionPatchBody, validate
 });
 
 describe("review T3 #8 · readNumber segue o pt-BR (vírgula decimal, ponto milhar)", () => {
-  it.each([["1.500", "1500"], ["1.500,25", "1500.25"], ["0,0052", "0.0052"], ["1500", "1500"], ["12.345.678", "12345678"], ["0.005", "0.005"], ["1.5", "1.5"], ["100", "100"]])("%s vira %s", (text, decimal) => {
+  it.each([["1.500,25", "1500.25"], ["0,0052", "0.0052"], ["1500", "1500"], ["12.345.678", "12345678"], ["0.005", "0.005"], ["1.5", "1.5"], ["100", "100"]])("%s vira %s", (text, decimal) => {
     expect(readNumber(text)).toEqual({ status: "ok", decimal });
   });
   it("a quantidade que o E3 devolve é mostrada com vírgula, para o campo ler de volta o mesmo número", () => {
@@ -349,3 +349,46 @@ describe("round 3 · taxa e decimais do servidor entram no texto em pt-BR", () =
   });
 });
 const amountDecimal = (money) => money?.amount ?? money;
+
+describe("round 4 #3 · ponto + 3 dígitos é ambíguo em quantidade e taxa: recusa", () => {
+  it.each(["1.234", "6.125", "1.500", "12.345"])("%s é recusado (a pessoa digita a vírgula)", (text) => {
+    expect(readNumber(text)).toEqual({ status: "invalid", decimal: null });
+  });
+  it.each([["1.500,25", "1500.25"], ["0,0052", "0.0052"], ["6,125", "6.125"], ["0.005", "0.005"], ["1,234", "1.234"]])("%s continua valendo (%s)", (text, decimal) => {
+    expect(readNumber(text)).toEqual({ status: "ok", decimal });
+  });
+  it("quantidade cripto “1.234” e taxa digitada “6.125” dão “Confira este campo.”", () => {
+    const crypto = { ...emptyInvestment("2026-12-15"), productType: "crypto", ticker: "Bitcoin", quantityText: "1.234", valueText: "100,00" };
+    expect(validateInvestmentStep("terms", crypto, { today: "2026-12-15" }).quantity).toBe("Confira este campo.");
+    const fixed = { ...emptyInvestment("2026-12-15"), productType: "cdb", appliedText: "100,00", appliedOn: "2026-12-01", yieldText: "6.125" };
+    expect(validateInvestmentStep("terms", fixed, { today: "2026-12-15" }).yield_value).toBe("Confira este campo.");
+  });
+});
+
+describe("round 4 #2 · rápido: Dividir com valores digitados exige o valor", () => {
+  it("conta existente, valor em branco e a divisão preenchida: erro no valor (nunca solta a divisão)", () => {
+    const errors = validateQuickValue({ valueText: "", hasAccount: true, divide: true, fixedText: "100,00", equityText: "", today: "2026-12-15", asOf: "2026-12-15" });
+    expect(errors.value).toBe("Informe o valor de hoje.");
+  });
+  it("sem nada digitado na divisão, o valor em branco continua permitido", () => {
+    expect(validateQuickValue({ valueText: "", hasAccount: true, divide: true, fixedText: "", equityText: "" })).toEqual({});
+  });
+});
+
+describe("round 4 #5 · idleFieldSlot: só o que a janela do idle desenha", () => {
+  it.each([
+    ["value", "cdb", { key: "value", step: "kind" }],
+    ["name", "fund", { key: "name", step: "kind" }],
+    ["applied_amount", "cdb", { key: "applied_amount", step: "terms" }],
+    ["yield_value", "cdb", { key: "yield_value", step: "terms" }],
+    ["quantity", "stock", { key: "quantity", step: "terms" }],
+    ["ticker", "crypto", { key: "name", step: "terms" }],
+    ["as_of", "cdb", null],
+    ["as_of", "fund", null],
+    ["value", "stock", null],
+    ["account_id", "cdb", null],
+    ["maturity_on", "fund", null],
+  ])("%s em %s", (field, type, expected) => {
+    expect(idleFieldSlot(field, type)).toEqual(expected);
+  });
+});

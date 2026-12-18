@@ -34,8 +34,9 @@ export function readAmount(text, currency = "BRL") {
 
 /**
  * Número decimal (quantidade, taxa) do campo; vazio `empty`, ilegível ou ≤ 0 `invalid`. Convenção pt-BR (a do exemplo “0,0052”):
- * vírgula é decimal e ponto é milhar (“1.500” = 1500; “1.500,25” = 1500.25). Com vírgula e ponto vale o último como decimal
- * (“1,234.56”). Um ponto só, que não forma milhar (“0.005”, “1.5”, “12.25”), é decimal: nunca vira “5”.
+ * vírgula é decimal e ponto é milhar (“1.500,25” = 1500.25; “12.345.678” = 12345678). Com vírgula e ponto vale o último como
+ * decimal (“1,234.56”). Um ponto só, que não forma milhar (“0.005”, “1.5”, “12.25”), é decimal: nunca vira “5”. Um ponto
+ * seguido de exatamente 3 dígitos (“1.234”) é ambíguo: recusa (`invalid`), a pessoa escreve “1,234” ou “1234”.
  */
 export function readNumber(text) {
   const raw = String(text ?? "").trim().replace(/\s/g, "");
@@ -45,6 +46,8 @@ export function readNumber(text) {
   const dots = (raw.match(/\./g) ?? []).length;
   const commas = (raw.match(/,/g) ?? []).length;
   const thousandsDots = /^[1-9]\d{0,2}(\.\d{3})+$/.test(raw);
+  // Um ponto + exatamente 3 dígitos (“1.234”, “6.125”) pode ser milhar ou decimal: dinheiro não adivinha, a pessoa digita a vírgula.
+  if (lastComma < 0 && dots === 1 && thousandsDots) return { status: "invalid", decimal: null };
   let normalized;
   if (lastComma >= 0 && lastDot >= 0) {
     const decimalMark = lastComma > lastDot ? "," : ".";
@@ -180,6 +183,9 @@ export function validateQuickValue({ valueText, asOf, today, hasAccount, divide,
   if (value.status === "empty" && !hasAccount) errors.value = "Informe o valor de hoje.";
   else if (value.status === "invalid") errors.value = "Confira este campo.";
   if (asOf && today && asOf > today) errors.as_of = "A data não pode ser depois de hoje.";
+  if (divide && value.status === "empty" && hasAccount && (readAmount(fixedText, currency).status !== "empty" || readAmount(equityText, currency).status !== "empty")) {
+    errors.value = "Informe o valor de hoje."; // a divisão digitada nunca é descartada em silêncio
+  }
   if (divide && value.status === "ok") {
     const fixed = readAmount(fixedText, currency);
     const equity = readAmount(equityText, currency);
@@ -572,6 +578,25 @@ export function fieldSlot(field, productType, { editing = false } = {}) {
     : { fixed: ["name", "applied_amount", "applied_on", "yield_value", "maturity_on", "value", "as_of"], equity: ["ticker", "quantity", "average_price", "unit_price", "dividends_received"], crypto: ["quantity", "value", "unit_price", "applied_amount", "applied_on", "as_of"], fund: ["name", "applied_amount", "applied_on", "value", "as_of"] };
   if (kind === "crypto" && field === "ticker") return "name";
   return (slots[kind] ?? []).includes(field) ? field : null;
+}
+
+/**
+ * Idem para a janela “O que tem aqui?”: só o que o editor dela desenha. Passo `kind` = tipo + Quanto + Nome (ação não tem
+ * Quanto); passo `terms` = os campos do tipo sem nome e sem “valor de hoje” (nem “Em que data?”). `null` = linha geral.
+ */
+export function idleFieldSlot(field, productType) {
+  const kind = formKindOf(productType);
+  if (kind === "crypto" && field === "ticker") return { key: "name", step: "terms" };
+  const onKind = kind === "equity" ? ["name"] : ["value", "name"];
+  const onTerms = {
+    fixed: ["applied_amount", "applied_on", "yield_value", "maturity_on"],
+    equity: ["ticker", "quantity", "average_price", "unit_price", "dividends_received"],
+    crypto: ["quantity", "unit_price", "applied_amount", "applied_on"],
+    fund: ["applied_amount", "applied_on"],
+  }[kind] ?? ["applied_amount", "applied_on"];
+  if (onKind.includes(field)) return { key: field, step: "kind" };
+  if (onTerms.includes(field)) return { key: field, step: "terms" };
+  return null;
 }
 
 /** O texto do erro de campo no cadastro: `value` inválido não é “use Conferir valor” (isso é da edição de um investimento que já existe). */

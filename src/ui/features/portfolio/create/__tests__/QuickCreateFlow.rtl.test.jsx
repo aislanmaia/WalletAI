@@ -326,7 +326,6 @@ describe("round 3 #3 · volta para a conta de onde veio", () => {
     const { navigate } = mount({ accountId: "acc-xp", from: "account" });
     await screen.findByRole("radio", { name: /XP Investimentos/ });
     click("Fechar");
-    click("Sair");
     expect(navigate).toHaveBeenCalledWith("/accounts/acc-xp");
   });
 
@@ -348,7 +347,52 @@ describe("round 3 #3 · volta para a conta de onde veio", () => {
     const { navigate } = mount({ accountId: "acc-xp" });
     await screen.findByRole("radio", { name: /XP Investimentos/ });
     click("Fechar");
-    click("Sair");
     expect(navigate).toHaveBeenCalledWith("/investments");
+  });
+});
+
+describe("round 4 · rápido", () => {
+  it("#4 o nome que veio de ?account= não conta como digitado: abrir e fechar não pergunta “Sair sem cadastrar?”", async () => {
+    http = installCreateHttp();
+    const { navigate } = mount({ accountId: "acc-xp" });
+    const xp = await screen.findByRole("radio", { name: /XP Investimentos/ });
+    await waitFor(() => expect(xp).toHaveAttribute("aria-checked", "true"));
+    click("Fechar");
+    expect(screen.queryByText("Sair sem cadastrar?")).toBeNull();
+    expect(navigate).toHaveBeenCalledWith("/investments");
+  });
+
+  it("#4 mas o que a pessoa digita continua contando", async () => {
+    http = installCreateHttp();
+    mount({ accountId: "acc-xp" });
+    await screen.findByRole("radio", { name: /XP Investimentos/ });
+    type("Onde está o dinheiro?", "Outro banco");
+    click("Fechar");
+    expect(await screen.findByText("Sair sem cadastrar?")).toBeInTheDocument();
+  });
+
+  it("#6 sem a moeda base, os campos de dinheiro ficam desabilitados (nada de “BRL” por falta)", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/organizations\/[^/]+$/, reply: gate.reply }] });
+    mount();
+    await toStepTwo();
+    expect(screen.getByLabelText("Valor de hoje")).toBeDisabled();
+    gate.release(ok({ base_currency: "USD" }));
+    await waitFor(() => expect(screen.getByLabelText("Valor de hoje")).toBeEnabled());
+  });
+
+  it("#2 Dividir marcado, valor em branco e renda fixa digitada: pede o valor e não envia", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) }, post(() => ({ status: 201, data: created() }))] });
+    mount({ accountId: "acc-xp" });
+    const xp = await screen.findByRole("radio", { name: /XP Investimentos/ });
+    await waitFor(() => expect(xp).toHaveAttribute("aria-checked", "true"));
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em/ });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("checkbox", { name: /Dividir entre renda fixa/ }));
+    type("Renda fixa", "100,00");
+    click("Salvar");
+    expect(await screen.findByText("Informe o valor de hoje.")).toBeInTheDocument();
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 });

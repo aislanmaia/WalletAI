@@ -149,6 +149,7 @@ describe("incluir investimentos (OT6, OT7, OT12–OT17)", () => {
     expect(await screen.findByLabelText("Nome")).toHaveValue("Tesouro Selic 2029");
     click("‹ Voltar");
     expect(screen.getAllByTestId("idle-item")).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole("button", { name: "+ Informar outro investimento" })).toBeEnabled()); // espera a prévia dos itens
     click("+ Informar outro investimento");
     await screen.findByRole("heading", { name: "Informar outro investimento" });
     click("‹ Voltar");
@@ -525,5 +526,83 @@ describe("round 3 #8 · fechar o editor com rascunho", () => {
     expect(document.activeElement).not.toBe(flow);
     other.remove();
     void dialog;
+  });
+});
+
+describe("round 4 · idle", () => {
+  const withItems = (reply) => ({ method: "POST", match: /bucket-declarations\/preview$/, reply: (c) => ((c.data.items ?? []).length ? reply(c) : previewReply(c)) });
+
+  it("#1 com itens e a prévia ainda carregando, “+ Informar outro” espera; pronta, o Quanto nasce com o que falta (nunca o balde inteiro)", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [XP(), withItems(gate.reply)] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    expect(screen.getByRole("button", { name: "+ Informar outro investimento" })).toBeDisabled();
+    gate.release(previewReply({ data: { items: [{ value: "3000.00" }] } }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "+ Informar outro investimento" })).toBeEnabled());
+    click("+ Informar outro investimento");
+    await waitFor(() => expect(screen.getByLabelText("Quanto")).toHaveValue("2.000,00"));
+  });
+
+  it("#1 prévia que falhou com itens: o Quanto nasce vazio, nunca com o balde inteiro", async () => {
+    http = installCreateHttp({ over: [XP(), withItems(() => fail(500))] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await new Promise((r) => setTimeout(r, 500));
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    expect(screen.getByLabelText("Quanto")).toHaveValue("");
+  });
+
+  it("#5 data no futuro em `as_of` (a janela não tem o campo): o texto vai na linha geral, nunca no genérico", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /bucket-declarations$/, reply: () => fail(422, { error: "INVESTMENT_DATE_IN_FUTURE", params: { field: "as_of" } }) }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    expect(await screen.findByText("A data não pode ser depois de hoje.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Conte sobre o Tesouro Direto" })).toBeNull();
+    expect(screen.queryByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeNull();
+  });
+
+  it("#7 com a pergunta do excesso aberta, Esc não abre “Sair sem salvar?” por baixo", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro({ quanto: "5.500,00" });
+    await screen.findByText("Já informado · R$ 5.500,00 de R$ 5.000,00");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByText("Sair sem salvar?")).toBeNull();
+  });
+
+  it("#8 “‹ Voltar” do editor com rascunho alterado também pergunta antes de descartar", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    type("Nome", "Meu CDB");
+    click("‹ Voltar");
+    expect(await screen.findByText("Descartar este investimento?")).toBeInTheDocument();
+  });
+
+  it("#9 a resposta do excesso falha com erro de campo: a pergunta fecha e o campo aparece", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /bucket-declarations$/, reply: () => fail(422, { error: "INVESTMENT_FIELD_INVALID", params: { field: "applied_amount" } }) }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro({ quanto: "5.500,00" });
+    await screen.findByText("Já informado · R$ 5.500,00 de R$ 5.000,00");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    const ask = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Coloquei mais dinheiro em XP" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "De onde veio o resto?" })).toBeNull());
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
   });
 });
