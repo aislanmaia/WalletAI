@@ -411,3 +411,119 @@ describe("review T3 #5 · marcar “O resto está parado mesmo” não recarrega
     expect(previews).toHaveLength(1);
   });
 });
+
+describe("round 3 · depois de salvar, a tela não some nem redireciona", () => {
+  it("#1 check_requested: a recarga da instituição (o balde sumiu) não fecha o “Conferir valor” nem manda ao cadastro completo", async () => {
+    let saved = false;
+    const emptied = institution({ positions: [] });
+    http = installCreateHttp({ over: [
+      { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => (saved ? ok(emptied) : ok(institution({ positions: [bucketPosition()] }))) },
+      PREVIEW,
+      { method: "POST", match: /bucket-declarations$/, reply: () => { saved = true; return { status: 201, data: declared({ check_requested: true }) }; } },
+    ] });
+    const { navigate } = mount();
+    await screen.findByRole("dialog");
+    await addTesouro({ quanto: "5.500,00" });
+    await screen.findByText("Já informado · R$ 5.500,00 de R$ 5.000,00");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    const ask = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Já estava em XP. Conferir o total" }));
+    await screen.findByRole("dialog", { name: "Conferir valor" });
+    await waitFor(() => expect(http.calls.filter((c) => c.method === "GET" && /institutions\/acc-xp$/.test(c.path)).length).toBeGreaterThan(1));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.getByRole("dialog", { name: "Conferir valor" })).toBeInTheDocument();
+    expect(navigate.mock.calls.filter(([p]) => /investments\/new\/complete/.test(p))).toHaveLength(0);
+  });
+});
+
+describe("round 3 #4 · erro de campo do servidor aparece com o texto dele", () => {
+  const rejected = (error, params) => ({ method: "POST", match: /bucket-declarations$/, reply: () => fail(422, { error, params }) });
+  it.each([
+    ["INVESTMENT_FIELD_INVALID", { field: "applied_amount" }, "Confira este campo."],
+    ["INVESTMENT_FIELD_REQUIRED", { field: "name" }, "Informe o nome."],
+    ["INVESTMENT_DATE_IN_FUTURE", { field: "applied_on" }, "A data não pode ser depois de hoje."],
+  ])("%s (%j) mostra “%s”, nunca só o texto genérico", async (error, params, text) => {
+    http = installCreateHttp({ over: [XP(), PREVIEW, rejected(error, params)] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    expect(await screen.findAllByText(text)).not.toHaveLength(0);
+    expect(screen.queryByText("Não foi possível salvar. Seus dados continuam aqui; tente de novo.")).toBeNull();
+  });
+
+  it("com um só item, abre o editor dele no campo com erro (dados mantidos)", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW, rejected("INVESTMENT_FIELD_INVALID", { field: "applied_amount" })] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    await screen.findByRole("heading", { name: "Conte sobre o Tesouro Direto" });
+    expect(screen.getByLabelText("Quanto você aplicou")).toHaveValue("3.000,00");
+    expect(screen.getByText("Confira este campo.")).toBeInTheDocument();
+  });
+});
+
+describe("round 3 #6 · balde coberto", () => {
+  const covered = { method: "POST", match: /bucket-declarations\/preview$/, reply: () => ok({ available: money("5000.00"), items_total: money("5000.00"), bucket_after: money("0.00"), new_money_declared: null, exceeds: false, excess: null }) };
+  it("novo item com bucket_after 0 nasce com o Quanto vazio, e 0 não passa do passo", async () => {
+    http = installCreateHttp({ over: [XP(), covered] });
+    mount();
+    await screen.findByRole("dialog");
+    await screen.findByText("Continua sem detalhe");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled());
+    await new Promise((r) => setTimeout(r, 500));
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    expect(screen.getByLabelText("Quanto")).toHaveValue("");
+    type("Quanto", "0,00");
+    type("Nome", "X");
+    click("Continuar");
+    expect(screen.getByText("Confira este campo.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Informar outro investimento" })).toBeInTheDocument();
+  });
+});
+
+describe("round 3 #8 · fechar o editor com rascunho", () => {
+  it("Escape com rascunho alterado pergunta antes de descartar; sem alteração fecha direto", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Informar outro investimento" })).toBeNull());
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    type("Nome", "Meu CDB");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(await screen.findByText("Descartar este investimento?")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Informar outro investimento" })).toBeInTheDocument();
+    click("Continuar editando");
+    expect(screen.getByLabelText("Nome")).toHaveValue("Meu CDB");
+    fireEvent.keyDown(document, { key: "Escape" });
+    click("Descartar");
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Informar outro investimento" })).toBeNull());
+  });
+
+  it("o foco da janela não volta para ela a cada mudança de “ocupado”", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /bucket-declarations$/, reply: () => ({ status: 201, data: declared() }) }] });
+    mount();
+    const dialog = await screen.findByRole("dialog");
+    await addTesouro();
+    await screen.findByRole("dialog", { name: /sem detalhe/ });
+    const flow = screen.getAllByTestId("idle-flow")[0];
+    const other = document.createElement("button");
+    document.body.appendChild(other);
+    other.focus();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && /bucket-declarations$/.test(c.path))).toBe(true));
+    expect(document.activeElement).not.toBe(flow);
+    other.remove();
+    void dialog;
+  });
+});

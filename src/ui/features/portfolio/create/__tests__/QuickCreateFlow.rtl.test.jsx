@@ -319,3 +319,36 @@ describe("review T3 · cadastro rápido (origem, moeda e erros)", () => {
     expect(screen.queryByText("Para mudar o valor, use Conferir valor.")).toBeNull();
   });
 });
+
+describe("round 3 #3 · volta para a conta de onde veio", () => {
+  it("com ?from=account, fechar volta a /accounts/{id}", async () => {
+    http = installCreateHttp();
+    const { navigate } = mount({ accountId: "acc-xp", from: "account" });
+    await screen.findByRole("radio", { name: /XP Investimentos/ });
+    click("Fechar");
+    click("Sair");
+    expect(navigate).toHaveBeenCalledWith("/accounts/acc-xp");
+  });
+
+  it("com ?from=account, salvar volta a /accounts/{id}", async () => {
+    http = installCreateHttp({ over: [post(() => ({ status: 201, data: created() })), { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) }] });
+    const { navigate } = mount({ accountId: "acc-xp", from: "account" });
+    const xp = await screen.findByRole("radio", { name: /XP Investimentos/ });
+    await waitFor(() => expect(xp).toHaveAttribute("aria-checked", "true"));
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em/ });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    type("Valor de hoje", "100,00");
+    click("Salvar");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/accounts/acc-xp"));
+  });
+
+  it("sem from=account (só ?account=), continua voltando para Meus Investimentos", async () => {
+    http = installCreateHttp();
+    const { navigate } = mount({ accountId: "acc-xp" });
+    await screen.findByRole("radio", { name: /XP Investimentos/ });
+    click("Fechar");
+    click("Sair");
+    expect(navigate).toHaveBeenCalledWith("/investments");
+  });
+});

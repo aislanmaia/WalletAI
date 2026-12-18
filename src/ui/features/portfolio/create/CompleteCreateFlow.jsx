@@ -111,6 +111,8 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
   const back = useCallback(() => { if (changing) setChanging(false); else if (index <= 0) close(); else setStepKey(steps[index - 1]); }, [changing, index, steps, close]);
 
+  // Os passos de campos leem dinheiro: sem a moeda não há como ler (Continuar espera, nunca um “BRL” por falta).
+  const needsCurrency = current === "terms" || current === "value";
   const next = () => {
     if (current === "institution") {
       if (institutionForm.selectedKey === NONE_INSTITUTION_KEY) { setChosen({ accountId: null, none: true }); setChanging(false); setStepKey("type"); return; }
@@ -123,7 +125,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
       setStepKey("type");
       return;
     }
-    if (!currencyKnown && current !== "type") return;
+    if (needsCurrency && !currencyKnown) return;
     const found = validateInvestmentStep(current, form, { today, currency });
     if (Object.keys(found).length) { setErrors(found); return; }
     setErrors({});
@@ -214,7 +216,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const question = current === "terms" ? termsTitle(form.productType) : TITLES[current];
   const primary = isLast
     ? { label: pending ? "Salvando…" : "Salvar investimento", onClick: submit, disabled: pending || previewLoading || !currencyKnown }
-    : { label: "Continuar", onClick: next };
+    : { label: "Continuar", onClick: next, disabled: needsCurrency && !currencyKnown };
 
   const currencyAlert = !currencyKnown && base.status === "error" && (current === "terms" || current === "value") ? (
     <div role="alert" style={{ ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start" }}>

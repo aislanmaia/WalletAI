@@ -489,3 +489,19 @@ describe("review T3 · cadastro completo (erros de campo, moeda)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Salvar investimento" })).toBeEnabled());
   });
 });
+
+describe("round 3 #7 · Continuar espera a moeda base", () => {
+  it("sem instituição, enquanto a moeda base carrega o Continuar do passo de campos está desabilitado; depois habilita", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/organizations\/[^/]+$/, reply: gate.reply }] });
+    mount({ accountId: null });
+    fireEvent.click(await screen.findByRole("radio", { name: /Sem instituição/ }));
+    click("Continuar");
+    radio("CDB");
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o CDB" });
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    gate.release(ok({ base_currency: "BRL" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled());
+  });
+});
