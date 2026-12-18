@@ -3,8 +3,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.fn();
+const routeSearch = vi.hoisted(() => ({ current: {} }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
+  useSearch: () => routeSearch.current,
 }));
 
 // O gate de "Avaliar com IA" lê o usuário do contexto de páginas.
@@ -15,6 +17,7 @@ vi.mock("../../../routing/finclaPageContext.jsx", () => ({
 
 vi.mock("../../../../api/consultant", () => ({
   getConsultantClients: vi.fn(),
+  getInvestmentsOverview: vi.fn(),
   // A Carteira cruza `clients-at-risk` para marcar o selo de alerta no card:
   // risco é outro eixo que saúde, e sem isto ele ficaria invisível aqui.
   getClientsAtRisk: vi.fn(() => Promise.resolve({ clients: [], total: 0 })),
@@ -23,7 +26,7 @@ vi.mock("../../../../api/consultant", () => ({
   newEvaluationRequestId: vi.fn(() => "11111111-1111-4111-8111-111111111111"),
 }));
 
-import { evaluateClientWithAi, getConsultantClients } from "../../../../api/consultant";
+import { evaluateClientWithAi, getConsultantClients, getInvestmentsOverview } from "../../../../api/consultant";
 import { __resetStore } from "../../../features/consultant/clientEvaluationStore.js";
 import { ConsultantAddClientProvider } from "../../../features/consultant/ConsultantAddClientContext.jsx";
 import { ConsultantClientsPage } from "../ConsultantClientsPage.jsx";
@@ -57,6 +60,9 @@ const ana = client({ organization_id: "a", client_name: "Ana Beatriz", health: 9
 const carla = client({ organization_id: "c", client_name: "Carla Dias", health: 30, patrimonio: "12000.00" });
 
 beforeEach(() => {
+  routeSearch.current = {};
+  vi.mocked(getInvestmentsOverview).mockReset();
+  vi.mocked(getInvestmentsOverview).mockResolvedValue({ base: {}, clients: [] });
   navigate.mockReset();
   vi.mocked(getConsultantClients).mockReset();
   // O store das avaliações vive fora do React (é o que faz a run sobreviver ao
@@ -352,5 +358,42 @@ describe("<ConsultantClientsPage> — Avaliar com IA", () => {
     const { container } = render(<ConsultantClientsPage />);
     await waitFor(() => expect(screen.getByTestId("uncertain-badge")).toBeInTheDocument());
     expect(container.textContent).not.toContain("debt_incomplete");
+  });
+
+  describe("ordem 'Investimentos' (R-PC11, F45)", () => {
+    const total = (amount) => ({ total: { amount, currency: "BRL" }, by_currency: [{ amount, currency: "BRL" }], consolidation: { target_currency: "BRL", rates: [], unavailable: null } });
+    const overview = { base: {}, clients: [
+      { organization_id: "a", client_name: "Ana Beatriz", state: "active", invested: total("50000.00") },
+      { organization_id: "c", client_name: "Carla Dias", state: "active", invested: total("90000.00") },
+      { organization_id: "z", client_name: "Zeca Nunes", state: "none", invested: null },
+    ] };
+    const zeca = client({ organization_id: "z", client_name: "Zeca Nunes", health: 10 });
+    const names = () => screen.getAllByText(/^(Ana Beatriz|Carla Dias|Zeca Nunes)$/).map((n) => n.textContent);
+
+    it("?sort=investments opens already ordered: biggest first, no investment last", async () => {
+      routeSearch.current = { sort: "investments" };
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 3, clients: [zeca, ana, carla] });
+      vi.mocked(getInvestmentsOverview).mockResolvedValue(overview);
+      render(<ConsultantClientsPage />);
+      await waitFor(() => expect(names()).toEqual(["Carla Dias", "Ana Beatriz", "Zeca Nunes"]));
+    });
+
+    it("clicking 'Investimentos' orders the list by invested, biggest first", async () => {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 3, clients: [zeca, ana, carla] });
+      vi.mocked(getInvestmentsOverview).mockResolvedValue(overview);
+      render(<ConsultantClientsPage />);
+      await screen.findByText("Ana Beatriz");
+      await waitFor(() => expect(getInvestmentsOverview).toHaveBeenCalled());
+      fireEvent.click(screen.getByRole("button", { name: "Investimentos" }));
+      await waitFor(() => expect(names()).toEqual(["Carla Dias", "Ana Beatriz", "Zeca Nunes"]));
+    });
+
+    it("if E23 fails the list still renders (the sort just has nothing to rank by)", async () => {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 2, clients: [ana, carla] });
+      vi.mocked(getInvestmentsOverview).mockRejectedValue(new Error("boom"));
+      render(<ConsultantClientsPage />);
+      expect(await screen.findByText("Ana Beatriz")).toBeInTheDocument();
+      expect(screen.getByText("Carla Dias")).toBeInTheDocument();
+    });
   });
 });

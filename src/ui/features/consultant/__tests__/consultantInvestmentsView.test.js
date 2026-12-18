@@ -122,6 +122,18 @@ describe("R-PC8 · maturity of a client", () => {
     expect(v.tag).toBe("vence em 25 dias");
     expect(t(v.text)).toBe("CDB XP 110% do CDI · R$ 34.180,42");
   });
+  it("2+ maturities (F45 more_count): '{investimento} em {dd/mm} + {n}' (T17)", () => {
+    const c = byName("Camila");
+    const v = clientMaturityView({ ...c, next_maturity: { ...c.next_maturity, more_count: 1 } });
+    expect(v.tag).toBe("vence em 25 dias");
+    expect(t(v.text)).toBe("CDB XP 110% do CDI em 09/01 + 1");
+  });
+  it("more_count 0 or missing keeps 'name · value'", () => {
+    const c = byName("Camila");
+    expect(t(clientMaturityView({ ...c, next_maturity: { ...c.next_maturity, more_count: 0 } }).text)).toBe("CDB XP 110% do CDI · R$ 34.180,42");
+    const { more_count, ...old } = c.next_maturity;
+    expect(t(clientMaturityView({ ...c, next_maturity: old }).text)).toBe("CDB XP 110% do CDI · R$ 34.180,42");
+  });
   it("no maturity: null (the screen writes '—')", () => {
     expect(clientMaturityView(byName("Diana"))).toBeNull();
   });

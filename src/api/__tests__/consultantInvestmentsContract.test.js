@@ -19,7 +19,7 @@ const CLIENT_KEYS = [
   "all_checked_on", "attention_score", "client_name", "institutions_total", "institutions_up_to_date",
   "invested", "next_maturity", "organization_id", "stale", "state",
 ];
-const NEXT_MATURITY_KEYS = ["days_left", "maturity_on", "position_name", "value"];
+const NEXT_MATURITY_KEYS = ["days_left", "maturity_on", "more_count", "position_name", "value"]; // more_count: F45 (other maturities in 30 days)
 const STALE_KEYS = ["account_id", "last_checked_on", "name"];
 const AGGREGATED_KEYS = ["by_currency", "consolidation", "total"];
 
@@ -43,7 +43,10 @@ describe("E23 consultant investments contract", () => {
       expect(keys(c)).toEqual(CLIENT_KEYS);
       expect(["active", "none"]).toContain(c.state);
       if (c.invested) expect(keys(c.invested)).toEqual(AGGREGATED_KEYS);
-      if (c.next_maturity) expect(keys(c.next_maturity)).toEqual(NEXT_MATURITY_KEYS);
+      if (c.next_maturity) {
+        expect(keys(c.next_maturity)).toEqual(NEXT_MATURITY_KEYS);
+        expect(Number.isInteger(c.next_maturity.more_count)).toBe(true);
+      }
       for (const s of c.stale) expect(keys(s)).toEqual(STALE_KEYS);
     }
   });

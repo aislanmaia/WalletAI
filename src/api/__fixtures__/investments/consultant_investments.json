@@ -49,7 +49,7 @@
       "institutions_up_to_date": 4,
       "stale": [{ "account_id": "<id:avenue>", "name": "Avenue", "last_checked_on": "2026-10-31" }],
       "all_checked_on": null,
-      "next_maturity": { "position_name": "CDB XP 110% do CDI", "maturity_on": "2027-01-09", "days_left": 25, "value": { "amount": "34180.42", "currency": "BRL" } },
+      "next_maturity": { "position_name": "CDB XP 110% do CDI", "maturity_on": "2027-01-09", "days_left": 25, "more_count": 0, "value": { "amount": "34180.42", "currency": "BRL" } },
       "attention_score": 3
     },
     {
@@ -81,7 +81,7 @@
       "institutions_up_to_date": 3,
       "stale": [],
       "all_checked_on": "2026-11-30",
-      "next_maturity": { "position_name": "LCI Inter", "maturity_on": "2026-12-28", "days_left": 13, "value": { "amount": "12000.00", "currency": "BRL" } },
+      "next_maturity": { "position_name": "LCI Inter", "maturity_on": "2026-12-28", "days_left": 13, "more_count": 0, "value": { "amount": "12000.00", "currency": "BRL" } },
       "attention_score": 1
     },
     {

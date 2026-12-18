@@ -113,6 +113,7 @@ export function ConsultantPainelPage() {
     navigate({ to: "/consultant/clients/$id", params: { id: orgId }, ...(tab ? { search: { tab } } : {}) });
   }, [navigate]);
   const goToWallet = React.useCallback(() => navigate({ to: "/consultant/clients" }), [navigate]);
+  const goToInvestments = React.useCallback(() => navigate({ to: "/consultant/clients", search: { sort: "investments" } }), [navigate]);
   const goToInsights = React.useCallback(() => navigate({ to: "/consultant/insights" }), [navigate]);
 
   // O dia do cabeçalho é o hoje do USUÁRIO (F-H3), nunca o do aparelho.
@@ -185,7 +186,7 @@ export function ConsultantPainelPage() {
         attentionLoaded={attentionLoaded}
       />
 
-      <ConsultantInvestmentsBlock onOpenClient={openClient} onViewAll={goToWallet} />
+      <ConsultantInvestmentsBlock onOpenClient={openClient} onViewAll={goToInvestments} />
 
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : "minmax(0,1fr) 340px", gap: 16, alignItems: "start" }}>
         {leftColumn}

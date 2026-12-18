@@ -141,6 +141,6 @@ describe("<ConsultantPainelPage> (S1 — Painel da base)", () => {
     await user.click(await screen.findByRole("link", { name: /^Camila/ }));
     expect(navigateMock).toHaveBeenCalledWith({ to: "/consultant/clients/$id", params: { id: "<id:camila>" }, search: { tab: "investments" } });
     await user.click(screen.getByText("Ver todos ›"));
-    expect(navigateMock).toHaveBeenLastCalledWith({ to: "/consultant/clients" });
+    expect(navigateMock).toHaveBeenLastCalledWith({ to: "/consultant/clients", search: { sort: "investments" } });
   });
 });

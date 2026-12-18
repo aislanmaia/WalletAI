@@ -58,6 +58,16 @@ export const SORT_OPTIONS = [
 ];
 
 /**
+ * `?sort=` de `/consultant/clients`: só um id conhecido sobrevive. É texto não numérico de propósito
+ * (o TanStack põe aspas em string que parece número). Usado no `validateSearch` da rota.
+ */
+export function clientsSortFromSearch(search) {
+  const sort = search?.sort;
+  // `sort: undefined` (e não `{}`): a raiz deixa passar chaves desconhecidas e o merge do TanStack só a derruba assim.
+  return { sort: typeof sort === "string" && SORT_OPTIONS.some((o) => o.id === sort) ? sort : undefined };
+}
+
+/**
  * Contagem de clientes por faixa (para os contadores dos filtros da carteira,
  * fiel à referência): `all` + `healthy`/`attention`/`risk`. Pura.
  */

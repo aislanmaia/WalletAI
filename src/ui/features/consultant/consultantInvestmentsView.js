@@ -25,7 +25,11 @@ const firstName = (name) => String(name ?? "").trim().split(/\s+/)[0] ?? "";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** `AggregatedMoney` → a moeda de destaque (a 1ª de `by_currency`, ordem do servidor) e as demais. */
+/**
+ * `AggregatedMoney` → a moeda de destaque (a 1ª de `by_currency`) e as demais.
+ * A ordem de `by_currency` é garantida pelo servidor (decisoes-orquestrador F45): a moeda de
+ * `consolidation.target_currency` primeiro, as outras em ordem alfabética do código.
+ */
 function splitCurrencies(aggregated) {
   const list = Array.isArray(aggregated?.by_currency) ? aggregated.by_currency : [];
   return { primary: list[0] ?? null, others: list.slice(1) };
@@ -94,7 +98,10 @@ export function clientConferenceView(client) {
 export function clientMaturityView(client) {
   const next = client?.next_maturity;
   if (!next) return null;
-  return { tag: `vence em ${next.days_left} dias`, text: `${next.position_name} · ${fmtWire(next.value)}` };
+  const more = Number(next.more_count) > 0 ? Number(next.more_count) : 0;
+  // F45: `more_count` = outros vencimentos em 30 dias além do mais próximo → T17 "{investimento} em {dd/mm} + {n}".
+  const text = more > 0 ? `${next.position_name} em ${ddmm(next.maturity_on)} + ${more}` : `${next.position_name} · ${fmtWire(next.value)}`;
+  return { tag: `vence em ${next.days_left} dias`, text };
 }
 
 /** As linhas do bloco: a ordem é a do servidor (R-K7), a tela não reordena; só corta em 5. */

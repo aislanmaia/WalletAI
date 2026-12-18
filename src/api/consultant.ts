@@ -801,6 +801,7 @@ export interface InvestmentsMoney {
 
 export interface InvestmentsAggregatedMoney {
   total: InvestmentsMoney | null;
+  /** F45: `consolidation.target_currency` first, then alphabetical by code. */
   by_currency: InvestmentsMoney[];
   consolidation: {
     target_currency: string;
@@ -818,7 +819,14 @@ export interface ConsultantInvestmentsClient {
   institutions_up_to_date: number;
   stale: { account_id: string; name: string; last_checked_on: string }[];
   all_checked_on: string | null;
-  next_maturity: { position_name: string; maturity_on: string; days_left: number; value: InvestmentsMoney } | null;
+  next_maturity: {
+    position_name: string;
+    maturity_on: string;
+    days_left: number;
+    /** F45: other maturities in the next 30 days besides the nearest (0 when only one). */
+    more_count: number;
+    value: InvestmentsMoney;
+  } | null;
   attention_score: number;
 }
 

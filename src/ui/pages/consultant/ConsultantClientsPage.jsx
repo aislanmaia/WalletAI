@@ -1,11 +1,11 @@
 import React from "react";
 import { ReleaseClientDialog } from "../../features/consultant/ReleaseClientDialog.jsx";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { Btn, Card, PageTitle } from "../../components/primitives";
 import { T } from "../../tokens";
 import { G } from "../../typography";
-import { regenerateClientActivationLink } from "../../../api/consultant";
+import { getInvestmentsOverview, regenerateClientActivationLink } from "../../../api/consultant";
 import { handleApiError } from "../../../api/client";
 import { useClientView } from "../../features/clientView/clientViewContext.js";
 import { ACCESS_LOST_MESSAGE } from "../../features/clientView/viewedAccount.js";
@@ -23,6 +23,7 @@ import { Icon } from "../../features/consultant/consultantUi";
 import { useUserToday } from "../../time/useUserToday.js";
 import { fmtMoney } from "../../features/consultant/consultantFormat";
 import { fmtTotals } from "../../features/consultant/consultantCurrency.js";
+import { withInvestmentTotals } from "../../features/consultant/consultantInvestmentsView.js";
 import { buildClientsCsv, countClientsByBand, hasLateDebt, lateDebtSentence, riskSituationText, selectConsultantClients, totalPatrimonio } from "../../features/consultant/consultantClientsView";
 
 function EmptyState({ title, text }) {
@@ -113,13 +114,29 @@ export function ConsultantClientsPage() {
   const [releaseClient, setReleaseClient] = React.useState(null);
   const [query, setQuery] = React.useState("");
   const [riskFilter, setRiskFilter] = React.useState("all");
-  const [sortKey, setSortKey] = React.useState("health");
-  const [sortDir, setSortDir] = React.useState("asc");
+  // `?sort=investments` ("Ver todos ›" do Painel) abre já ordenado: maior investido primeiro.
+  const routeSort = useSearch({ strict: false })?.sort;
+  const [sortKey, setSortKey] = React.useState(routeSort === "investments" ? "investments" : "health");
+  const [sortDir, setSortDir] = React.useState(routeSort === "investments" ? "desc" : "asc");
+  const changeSortKey = React.useCallback((key) => {
+    setSortKey(key);
+    if (key === "investments") setSortDir("desc");
+  }, []);
+
+  // E23 só serve à ordem "Investimentos". Se falhar, a lista segue sem ele (todos sem total → sem ordem a aplicar).
+  const [investmentsOverview, setInvestmentsOverview] = React.useState(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    getInvestmentsOverview()
+      .then((data) => { if (!cancelled) setInvestmentsOverview(data); })
+      .catch(() => { if (!cancelled) setInvestmentsOverview(null); });
+    return () => { cancelled = true; };
+  }, [clientsVersion]);
   const [view, setView] = React.useState("card");
 
   const visible = React.useMemo(
-    () => selectConsultantClients(clients, { query, riskFilter, sortKey, sortDir }),
-    [clients, query, riskFilter, sortKey, sortDir],
+    () => selectConsultantClients(sortKey === "investments" ? withInvestmentTotals(clients, investmentsOverview) : clients, { query, riskFilter, sortKey, sortDir }),
+    [clients, investmentsOverview, query, riskFilter, sortKey, sortDir],
   );
   const counts = React.useMemo(() => countClientsByBand(clients), [clients]);
   const patrimonio = React.useMemo(() => totalPatrimonio(clients), [clients]);
@@ -207,7 +224,7 @@ export function ConsultantClientsPage() {
             riskFilter={riskFilter}
             onRiskFilterChange={setRiskFilter}
             sortKey={sortKey}
-            onSortKeyChange={setSortKey}
+            onSortKeyChange={changeSortKey}
             sortDir={sortDir}
             onSortDirChange={setSortDir}
             view={view}

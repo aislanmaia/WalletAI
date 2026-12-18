@@ -47,3 +47,15 @@ describe("R-PC11 · ordem 'Investimentos' em Clientes", () => {
     expect(wallet).toEqual(copy);
   });
 });
+
+describe("search param da ordem em /consultant/clients (F45)", () => {
+  it("only the known enum-like sort ids survive; anything else is dropped", async () => {
+    const { clientsSortFromSearch } = await import("../consultantClientsView.js");
+    expect(clientsSortFromSearch({ sort: "investments" })).toEqual({ sort: "investments" });
+    expect(clientsSortFromSearch({ sort: "patrimonio" })).toEqual({ sort: "patrimonio" });
+    expect(clientsSortFromSearch({ sort: "nope" })).toEqual({ sort: undefined });
+    expect(clientsSortFromSearch({ sort: 5 })).toEqual({ sort: undefined });
+    expect(clientsSortFromSearch({})).toEqual({ sort: undefined });
+    expect(clientsSortFromSearch(undefined)).toEqual({ sort: undefined });
+  });
+});
