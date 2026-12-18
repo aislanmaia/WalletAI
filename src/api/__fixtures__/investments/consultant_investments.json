@@ -1,0 +1,100 @@
+{
+  "base": {
+    "invested": {
+      "total": { "amount": "168690.00", "currency": "BRL" },
+      "by_currency": [
+        { "amount": "159250.95", "currency": "BRL" },
+        { "amount": "1741.20", "currency": "USD" }
+      ],
+      "consolidation": {
+        "target_currency": "BRL",
+        "rates": [{ "base": "USD", "quote": "BRL", "rate": "5.4210", "quoted_on": "2026-12-15" }],
+        "unavailable": null
+      }
+    },
+    "informed_clients": 3,
+    "total_clients": 4,
+    "stale_clients": 2,
+    "maturities_30d": {
+      "count": 2,
+      "amount": {
+        "total": { "amount": "46180.42", "currency": "BRL" },
+        "by_currency": [{ "amount": "46180.42", "currency": "BRL" }],
+        "consolidation": { "target_currency": "BRL", "rates": [], "unavailable": null }
+      },
+      "items": [
+        { "organization_id": "<id:bruno>", "client_name": "Bruno Lima", "position_name": "LCI Inter", "maturity_on": "2026-12-28", "value": { "amount": "12000.00", "currency": "BRL" } },
+        { "organization_id": "<id:camila>", "client_name": "Camila Andrade", "position_name": "CDB XP 110% do CDI", "maturity_on": "2027-01-09", "value": { "amount": "34180.42", "currency": "BRL" } }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "organization_id": "<id:camila>",
+      "client_name": "Camila Andrade",
+      "state": "active",
+      "invested": {
+        "total": { "amount": "112540.00", "currency": "BRL" },
+        "by_currency": [
+          { "amount": "103100.95", "currency": "BRL" },
+          { "amount": "1741.20", "currency": "USD" }
+        ],
+        "consolidation": {
+          "target_currency": "BRL",
+          "rates": [{ "base": "USD", "quote": "BRL", "rate": "5.4210", "quoted_on": "2026-12-15" }],
+          "unavailable": null
+        }
+      },
+      "institutions_total": 5,
+      "institutions_up_to_date": 4,
+      "stale": [{ "account_id": "<id:avenue>", "name": "Avenue", "last_checked_on": "2026-10-31" }],
+      "all_checked_on": null,
+      "next_maturity": { "position_name": "CDB XP 110% do CDI", "maturity_on": "2027-01-09", "days_left": 25, "value": { "amount": "34180.42", "currency": "BRL" } },
+      "attention_score": 3
+    },
+    {
+      "organization_id": "<id:diana>",
+      "client_name": "Diana Rocha",
+      "state": "active",
+      "invested": {
+        "total": { "amount": "7950.00", "currency": "BRL" },
+        "by_currency": [{ "amount": "7950.00", "currency": "BRL" }],
+        "consolidation": { "target_currency": "BRL", "rates": [], "unavailable": null }
+      },
+      "institutions_total": 1,
+      "institutions_up_to_date": 0,
+      "stale": [{ "account_id": "<id:diana-inst>", "name": "Rico", "last_checked_on": "2026-09-30" }],
+      "all_checked_on": null,
+      "next_maturity": null,
+      "attention_score": 2
+    },
+    {
+      "organization_id": "<id:bruno>",
+      "client_name": "Bruno Lima",
+      "state": "active",
+      "invested": {
+        "total": { "amount": "48200.00", "currency": "BRL" },
+        "by_currency": [{ "amount": "48200.00", "currency": "BRL" }],
+        "consolidation": { "target_currency": "BRL", "rates": [], "unavailable": null }
+      },
+      "institutions_total": 3,
+      "institutions_up_to_date": 3,
+      "stale": [],
+      "all_checked_on": "2026-11-30",
+      "next_maturity": { "position_name": "LCI Inter", "maturity_on": "2026-12-28", "days_left": 13, "value": { "amount": "12000.00", "currency": "BRL" } },
+      "attention_score": 1
+    },
+    {
+      "organization_id": "<id:eduardo>",
+      "client_name": "Eduardo Prado",
+      "state": "none",
+      "invested": null,
+      "institutions_total": 0,
+      "institutions_up_to_date": 0,
+      "stale": [],
+      "all_checked_on": null,
+      "next_maturity": null,
+      "attention_score": 0
+    }
+  ]
+}

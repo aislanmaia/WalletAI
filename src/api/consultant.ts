@@ -789,3 +789,62 @@ export const getAiCopilotoRun = async (
   );
   return response.data;
 };
+
+// ── E23 · Investimentos dos clientes (Carteira, B12) ────────────────────────
+// Dinheiro desta rota fica como veio (`{amount: "123.45", currency}`): quem desenha precisa do
+// rótulo da moeda, e `unwrapMoney` o jogaria fora. `null` = não se sabe (nunca zero).
+
+export interface InvestmentsMoney {
+  amount: string;
+  currency: string;
+}
+
+export interface InvestmentsAggregatedMoney {
+  total: InvestmentsMoney | null;
+  by_currency: InvestmentsMoney[];
+  consolidation: {
+    target_currency: string;
+    rates: { base: string; quote: string; rate: string; quoted_on: string }[];
+    unavailable: null | 'quote_unavailable' | 'not_converted';
+  };
+}
+
+export interface ConsultantInvestmentsClient {
+  organization_id: string;
+  client_name: string;
+  state: 'active' | 'none';
+  invested: InvestmentsAggregatedMoney | null;
+  institutions_total: number;
+  institutions_up_to_date: number;
+  stale: { account_id: string; name: string; last_checked_on: string }[];
+  all_checked_on: string | null;
+  next_maturity: { position_name: string; maturity_on: string; days_left: number; value: InvestmentsMoney } | null;
+  attention_score: number;
+}
+
+export interface ConsultantInvestmentsResponse {
+  base: {
+    invested: InvestmentsAggregatedMoney;
+    informed_clients: number;
+    total_clients: number;
+    stale_clients: number;
+    maturities_30d: {
+      count: number;
+      amount: InvestmentsAggregatedMoney;
+      items: {
+        organization_id: string;
+        client_name: string;
+        position_name: string;
+        maturity_on: string;
+        value: InvestmentsMoney;
+      }[];
+    };
+  };
+  clients: ConsultantInvestmentsClient[];
+}
+
+/** `GET /v1/consultant/investments` (E23): the base's investments, clients already in R-K7 order. */
+export const getInvestmentsOverview = async (): Promise<ConsultantInvestmentsResponse> => {
+  const response = await apiClient.get<ConsultantInvestmentsResponse>('/consultant/investments');
+  return response.data;
+};

@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../api/consultant", () => ({
   getFinancialHealthIndex: vi.fn(),
   getClientsAtRisk: vi.fn(),
   getConsultantClients: vi.fn(),
+  getInvestmentsOverview: vi.fn(),
 }));
 
+const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigateMock,
 }));
 
 vi.mock("../../../routing/finclaPageContext.jsx", () => ({
@@ -20,10 +23,13 @@ import {
   getClientsAtRisk,
   getConsultantClients,
   getFinancialHealthIndex,
+  getInvestmentsOverview,
 } from "../../../../api/consultant";
+import investmentsOverview from "../../../../api/__fixtures__/investments/consultant_investments.json";
 import { ConsultantPainelPage } from "../ConsultantPainelPage.jsx";
 
 beforeEach(() => {
+  vi.mocked(getInvestmentsOverview).mockResolvedValue(investmentsOverview);
   vi.mocked(getFinancialHealthIndex).mockResolvedValue({
     index: 72,
     balance_score: 80,
@@ -109,5 +115,32 @@ describe("<ConsultantPainelPage> (S1 — Painel da base)", () => {
     await waitFor(() => expect(screen.getByText("Marta Valente")).toBeInTheDocument());
     expect(screen.getByTestId("uncertain-badge")).toBeInTheDocument();
     expect(container.textContent).not.toContain("debt_incomplete");
+  });
+
+  it("B12: 'Investimentos dos clientes' sits between the KPI cards and the attention/semaphore grid", async () => {
+    render(<ConsultantPainelPage />);
+    const block = await screen.findByRole("region", { name: "Investimentos dos clientes" });
+    const kpi = screen.getByText("Patrimônio acompanhado");
+    const semaphore = screen.getByText("Semáforo da carteira");
+    expect(kpi.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(block.compareDocumentPosition(semaphore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("B12: a failure of the block stays inside the card; the rest of the Painel is intact", async () => {
+    vi.mocked(getInvestmentsOverview).mockRejectedValue(new Error("boom"));
+    render(<ConsultantPainelPage />);
+    expect(await screen.findByText("Não foi possível carregar os investimentos dos clientes.")).toBeInTheDocument();
+    expect(screen.getByText("Semáforo da carteira")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Diego Albuquerque")).toBeInTheDocument());
+    expect(screen.getByText("Clientes ativos")).toBeInTheDocument();
+  });
+
+  it("B12: a row opens the client report on the investments tab; 'Ver todos ›' goes to Clientes", async () => {
+    const user = userEvent.setup();
+    render(<ConsultantPainelPage />);
+    await user.click(await screen.findByRole("link", { name: /^Camila/ }));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/consultant/clients/$id", params: { id: "<id:camila>" }, search: { tab: "investments" } });
+    await user.click(screen.getByText("Ver todos ›"));
+    expect(navigateMock).toHaveBeenLastCalledWith({ to: "/consultant/clients" });
   });
 });

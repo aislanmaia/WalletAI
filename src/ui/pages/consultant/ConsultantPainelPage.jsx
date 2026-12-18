@@ -14,6 +14,7 @@ import { ConsultantEvaluationDrawer } from "../../features/consultant/Consultant
 import { ConsultantBaseSummaryDrawer } from "../../features/consultant/ConsultantBaseSummaryDrawer.jsx";
 import { useEvaluationDrawer } from "../../features/consultant/useEvaluationDrawer.js";
 import { useCanEvaluateClientWithAi, useCanSummarizePortfolioWithAi } from "../../features/consultant/consultantAiAccess.js";
+import { ConsultantInvestmentsBlock } from "../../features/consultant/ConsultantInvestmentsBlock.jsx";
 import { ConsultantAiInsightCard } from "../../features/consultant/ConsultantAiInsightCard";
 import { ConsultantActivityFeed } from "../../features/consultant/ConsultantActivityFeed";
 import { Icon, useIsNarrow } from "../../features/consultant/consultantUi";
@@ -183,6 +184,8 @@ export function ConsultantPainelPage() {
         attention={attention}
         attentionLoaded={attentionLoaded}
       />
+
+      <ConsultantInvestmentsBlock onOpenClient={openClient} onViewAll={goToWallet} />
 
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : "minmax(0,1fr) 340px", gap: 16, alignItems: "start" }}>
         {leftColumn}

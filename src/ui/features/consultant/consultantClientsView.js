@@ -52,6 +52,9 @@ export const SORT_OPTIONS = [
   { id: "health", label: "Saúde" },
   { id: "patrimonio", label: "Patrimônio" },
   { id: "name", label: "Nome" },
+  // R-PC11: pelo investido consolidado na moeda base do consultor (`investments_total`, ver
+  // `withInvestmentTotals`); sem investimento ou sem cotação vai para o fim, nunca como o menor.
+  { id: "investments", label: "Investimentos" },
 ];
 
 /**
@@ -104,6 +107,13 @@ function sortValue(clientItem, sortKey) {
   if (sortKey === "patrimonio") {
     const bruto = "patrimonio_converted" in clientItem ? clientItem.patrimonio_converted : clientItem.patrimonio;
     const valor = Number.parseFloat(bruto);
+    return Number.isFinite(valor) ? valor : null;
+  }
+  if (sortKey === "investments") {
+    // `null`/ausente = "não sabemos" (sem investimento, sem cotação, fora do E23): ordena por último, não como 0.
+    const raw = clientItem.investments_total;
+    if (raw === null || raw === undefined || raw === "") return null;
+    const valor = Number.parseFloat(raw);
     return Number.isFinite(valor) ? valor : null;
   }
   if (sortKey === "name") return normalize(clientItem.client_name || clientItem.organization_name);

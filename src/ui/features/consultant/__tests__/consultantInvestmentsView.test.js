@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+
+import overview from "../../../../api/__fixtures__/investments/consultant_investments.json";
+import {
+  PANEL_ROW_LIMIT,
+  baseInvestedView,
+  baseMaturitiesView,
+  baseMobileSummary,
+  baseStaleView,
+  clientConferenceView,
+  clientInvestedView,
+  clientMaturityView,
+  panelRows,
+} from "../consultantInvestmentsView.js";
+
+// Intl writes "R$ 1,00" with U+00A0; compare with a plain space.
+const t = (s) => (s == null ? s : s.replace(/ /g, " "));
+const byName = (name) => overview.clients.find((c) => c.client_name.startsWith(name));
+const money = (amount, currency = "BRL") => ({ amount, currency });
+const agg = (by_currency) => ({ total: null, by_currency, consolidation: { target_currency: "BRL", rates: [], unavailable: "quote_unavailable" } });
+
+describe("R-PC2 · base invested (never sums currencies)", () => {
+  it("shows the first currency big and the others as '+ US$ …' with 'k de n clientes informaram' (golden: R$ 159.250,95 + US$ 1.741,20 · 3 de 4)", () => {
+    const v = baseInvestedView(overview.base);
+    expect(t(v.value)).toBe("R$ 159.250,95");
+    expect(t(v.support)).toBe("+ US$ 1.741,20 · 3 de 4 clientes informaram");
+  });
+
+  it("two currencies WITHOUT a quote stay two figures: the consolidated total is not invented", () => {
+    const base = { ...overview.base, invested: agg([money("100.00"), money("50.00", "USD")]) };
+    const v = baseInvestedView(base);
+    expect(t(v.value)).toBe("R$ 100,00");
+    expect(t(v.support)).toContain("+ US$ 50,00");
+  });
+
+  it("single currency: no '+' part", () => {
+    const base = { ...overview.base, invested: agg([money("100.00")]) };
+    expect(t(baseInvestedView(base).support)).toBe("3 de 4 clientes informaram");
+  });
+
+  it("nobody informed: value is '—' (never R$ 0,00) and support is '0 de {n} clientes informaram'", () => {
+    const base = { ...overview.base, invested: agg([]), informed_clients: 0 };
+    const v = baseInvestedView(base);
+    expect(v.value).toBe("—");
+    expect(v.support).toBe("0 de 4 clientes informaram");
+  });
+});
+
+describe("base · sem atualizar and vencem em 30 dias", () => {
+  it("2 clients without update", () => {
+    expect(baseStaleView(overview.base)).toEqual({ value: "2 clientes", support: "uma instituição ou mais passou um mês sem conferir" });
+  });
+  it("0 clients is a known count, written '0 clientes'", () => {
+    expect(baseStaleView({ ...overview.base, stale_clients: 0 }).value).toBe("0 clientes");
+  });
+  it("golden: 2 investimentos · R$ 46.180,42 · Bruno em 28/12, Camila em 09/01", () => {
+    const v = baseMaturitiesView(overview.base);
+    expect(v.value).toBe("2 investimentos");
+    expect(t(v.support)).toBe("R$ 46.180,42 · Bruno em 28/12, Camila em 09/01");
+  });
+  it("maturity in two currencies is written per currency, never summed", () => {
+    const m = { ...overview.base.maturities_30d, count: 2, amount: agg([money("100.00"), money("20.00", "USD")]) };
+    expect(t(baseMaturitiesView({ ...overview.base, maturities_30d: m }).support)).toMatch(/^R\$ 100,00 \+ US\$ 20,00 · /);
+  });
+  it("zero maturities: '0 investimentos' and support '—'", () => {
+    const m = { count: 0, amount: agg([]), items: [] };
+    expect(baseMaturitiesView({ ...overview.base, maturities_30d: m })).toEqual({ value: "0 investimentos", support: "—" });
+  });
+  it("more than 3 names: first 3 and '+ n' (Q-B12-7)", () => {
+    const item = (n, d) => ({ organization_id: n, client_name: `${n} Silva`, position_name: "X", maturity_on: `2027-01-${d}`, value: money("1.00") });
+    const m = { count: 5, amount: agg([money("5.00")]), items: [item("Ana", "01"), item("Bia", "02"), item("Caio", "03"), item("Davi", "04"), item("Eva", "05")] };
+    expect(t(baseMaturitiesView({ ...overview.base, maturities_30d: m }).support)).toBe("R$ 5,00 · Ana em 01/01, Bia em 02/01, Caio em 03/01 + 2");
+  });
+});
+
+describe("R-PC1 · client invested", () => {
+  it("Camila: R$ 103.100,95 and 2nd line + US$ 1.741,20", () => {
+    const v = clientInvestedView(byName("Camila"));
+    expect(t(v.primary)).toBe("R$ 103.100,95");
+    expect(v.others.map(t)).toEqual(["+ US$ 1.741,20"]);
+  });
+  it("Eduardo (no investment): '—', never R$ 0,00", () => {
+    expect(clientInvestedView(byName("Eduardo"))).toEqual({ primary: "—", others: [] });
+  });
+  it("active client with empty by_currency is '—' too", () => {
+    expect(clientInvestedView({ ...byName("Bruno"), invested: agg([]) }).primary).toBe("—");
+  });
+});
+
+describe("R-PC4 · conference text", () => {
+  it("(a) Camila: tag + 'Avenue desde 31/10 · 4 de 5 em dia'", () => {
+    expect(clientConferenceView(byName("Camila"))).toEqual({ stale: true, text: "Avenue desde 31/10 · 4 de 5 em dia" });
+  });
+  it("(b) Diana: all stale and only 1: 'desde 30/09 · 1 instituição'", () => {
+    expect(clientConferenceView(byName("Diana"))).toEqual({ stale: true, text: "desde 30/09 · 1 instituição" });
+  });
+  it("(c) Bruno: no tag, '3 de 3 conferidas em 30/11'", () => {
+    expect(clientConferenceView(byName("Bruno"))).toEqual({ stale: false, text: "3 de 3 conferidas em 30/11" });
+  });
+  it("(c) different dates (all_checked_on null): '{t} de {t} em dia'", () => {
+    expect(clientConferenceView({ ...byName("Bruno"), all_checked_on: null })).toEqual({ stale: false, text: "3 de 3 em dia" });
+  });
+  it("(d) Eduardo: 'nenhum investimento informado', no tag", () => {
+    expect(clientConferenceView(byName("Eduardo"))).toEqual({ stale: false, text: "nenhum investimento informado", empty: true });
+  });
+  it("2+ stale (Q-B12-3): '{n} instituições desde {oldest} · {k} de {t} em dia'", () => {
+    const c = {
+      ...byName("Camila"),
+      institutions_up_to_date: 3,
+      stale: [
+        { account_id: "a", name: "Avenue", last_checked_on: "2026-10-31" },
+        { account_id: "b", name: "Rico", last_checked_on: "2026-09-12" },
+      ],
+    };
+    expect(clientConferenceView(c)).toEqual({ stale: true, text: "2 instituições desde 12/09 · 3 de 5 em dia" });
+  });
+});
+
+describe("R-PC8 · maturity of a client", () => {
+  it("Camila: 'vence em 25 dias' + 'CDB XP 110% do CDI · R$ 34.180,42'", () => {
+    const v = clientMaturityView(byName("Camila"));
+    expect(v.tag).toBe("vence em 25 dias");
+    expect(t(v.text)).toBe("CDB XP 110% do CDI · R$ 34.180,42");
+  });
+  it("no maturity: null (the screen writes '—')", () => {
+    expect(clientMaturityView(byName("Diana"))).toBeNull();
+  });
+});
+
+describe("R-PC5/R-K7 · the screen does not reorder; 5 rows before 'Ver todos'", () => {
+  it("keeps the server order (Camila, Diana, Bruno, Eduardo)", () => {
+    expect(panelRows(overview.clients).map((c) => c.client_name.split(" ")[0])).toEqual(["Camila", "Diana", "Bruno", "Eduardo"]);
+  });
+  it("shows at most 5, in the order received", () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...byName("Bruno"), organization_id: `o${i}` }));
+    expect(PANEL_ROW_LIMIT).toBe(5);
+    expect(panelRows(many).map((c) => c.organization_id)).toEqual(["o0", "o1", "o2", "o3", "o4"]);
+  });
+});
+
+describe("PC-M5 · phone summary", () => {
+  it("golden: 'R$ 159.250,95' / '+ US$ 1.741,20 · 2 sem atualizar · 2 vencem em 30 dias'", () => {
+    const v = baseMobileSummary(overview.base);
+    expect(t(v.value)).toBe("R$ 159.250,95");
+    expect(t(v.support)).toBe("+ US$ 1.741,20 · 2 sem atualizar · 2 vencem em 30 dias");
+  });
+  it("nobody informed: '—' and the known counts, with '0 de n clientes informaram' up front", () => {
+    const base = { ...overview.base, invested: agg([]), informed_clients: 0, stale_clients: 0, maturities_30d: { count: 0, amount: agg([]), items: [] } };
+    const v = baseMobileSummary(base);
+    expect(v.value).toBe("—");
+    expect(v.support).toBe("0 de 4 clientes informaram · 0 sem atualizar · 0 vencem em 30 dias");
+  });
+});
