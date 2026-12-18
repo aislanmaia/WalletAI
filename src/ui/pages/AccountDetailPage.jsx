@@ -140,8 +140,8 @@ export function AccountDetailPage({
     else seeAllInMonth();
   };
   const openPosition = (row) => router?.navigate?.({ to: `/investments/${encodeURIComponent(row.id)}` });
-  const whatsHere = () => router?.navigate?.({ to: `/investments/idle/${encodeURIComponent(accountId)}` });
-  const inform = () => router?.navigate?.({ to: "/investments/new/quick", search: { account: accountId } });
+  const whatsHere = () => router?.navigate?.({ to: `/investments/idle/${encodeURIComponent(accountId)}`, search: { from: "account" } });
+  const inform = () => router?.navigate?.({ to: "/investments/new/quick", search: { account: accountId, from: "account" } });
   const importStatement = () => router?.navigate?.({ to: statementReconciliationPath(accountId) });
   const continueReconciliation = () => router?.navigate?.({ to: statementReconciliationPath(accountId, draftId) });
 
