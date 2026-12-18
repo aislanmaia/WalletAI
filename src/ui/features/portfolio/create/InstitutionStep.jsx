@@ -7,9 +7,20 @@ import { TYPE } from "../../../typography.js";
 import { useKeyedResource } from "../../cards/model/hooks/requestKey.js";
 import { Field, OptionList, TextField } from "../../debts/create/fields.jsx";
 import { portfolioRequestKey } from "../model/portfolioFormat.js";
+import { usePortfolioSummary } from "../model/usePortfolioSummary.js";
 import { OTHER_INSTITUTION, PLACE_KINDS, suggestionOptions } from "./createModel.js";
 
 export const NONE_INSTITUTION_KEY = "none";
+
+/** E4 + instituições declaradas do E1 (sem repetir conta: o E4 manda). A declarada carrega `hint: "declared"`. */
+function joinInstitutions(suggestions, institutions) {
+  const base = suggestions ?? [];
+  const seen = new Set(base.filter((s) => s.account_id).map((s) => s.account_id));
+  const declared = (institutions ?? [])
+    .filter((i) => i.account_id && !seen.has(i.account_id))
+    .map((i) => ({ source: "declared", account_id: i.account_id, name: i.name, kind_hint: i.kind ?? null, hint: "declared" }));
+  return [...base, ...declared];
+}
 
 /** Selo “hoje” de dentro do campo de data (CR12): só quando a data é o dia da organização (R-CR6). */
 export function TodayTag() {
@@ -63,14 +74,18 @@ export function InstitutionStep({ organizationId, isMobile = false, state, onCha
     key: portfolioRequestKey("institution-suggestions", organizationId),
     load: () => listInstitutionSuggestions(organizationId),
   });
-  const known = (suggestions.data ?? []).filter((s) => !existingOnly || s.account_id);
+  // F43: o E4 não traz instituição já declarada (R-C6); o picker junta com as do E1 (`institutions[]`). Se o E1 falhar, fica só o E4.
+  const portfolio = usePortfolioSummary({ organizationId });
+  const joined = React.useMemo(() => joinInstitutions(suggestions.data, portfolio.data?.institutions), [suggestions.data, portfolio.data]);
+  const known = joined.filter((s) => !existingOnly || s.account_id);
   const onSuggestionsRef = React.useRef(onSuggestions);
   onSuggestionsRef.current = onSuggestions;
-  React.useEffect(() => { if (suggestions.status === "ready") onSuggestionsRef.current?.(suggestions.data ?? []); }, [suggestions.status, suggestions.data]);
+  const portfolioSettled = portfolio.status === "ready" || portfolio.status === "error";
+  React.useEffect(() => { if (suggestions.status === "ready" && portfolioSettled) onSuggestionsRef.current?.(joined); }, [suggestions.status, portfolioSettled, joined]);
   const options = suggestionOptions(known, state.name);
   const tail = existingOnly ? { key: NONE_INSTITUTION_KEY, label: "Sem instituição", hint: "o investimento fica sem conta" } : OTHER_INSTITUTION;
   const list = [...options, tail];
-  const loading = suggestions.status === "loading" || suggestions.status === "idle";
+  const loading = suggestions.status === "loading" || suggestions.status === "idle" || !portfolioSettled;
 
   const choose = (key) => {
     const picked = options.find((o) => o.key === key);

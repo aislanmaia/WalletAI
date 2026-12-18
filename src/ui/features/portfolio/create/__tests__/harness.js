@@ -7,7 +7,13 @@ export const TODAY = "2026-12-15";
 
 export const SUGGESTIONS = [
   { source: "transfer_destination", account_id: null, name: "Nubank", kind_hint: null, hint: "seen_in_transfers" },
-  { source: "account", account_id: "acc-xp", name: "XP Investimentos", kind_hint: "bank_or_broker", hint: "already_in_accounts" },
+  // E4 de verdade (R-C6): só contas ainda não declaradas e destinos de transferência; a XP (declarada) NÃO vem aqui, vem do E1.
+  { source: "account", account_id: "acc-wise", name: "Wise", kind_hint: "bank_or_broker", hint: "already_in_accounts" },
+];
+
+/** E1 `institutions[]` (só o que o picker lê): a XP já é declarada (`institution()` marca `declared: true`). */
+export const DECLARED_INSTITUTIONS = [
+  { account_id: "acc-xp", name: "XP Investimentos", short_name: "XP", account_type: "investment", kind: "bank_or_broker", currency: "BRL", declared: true },
 ];
 
 export const institution = (over = {}) => ({
@@ -24,9 +30,10 @@ export const bucketPosition = (over = {}) => ({
 export const UNDO = { method: "DELETE", path: "/investments/institutions/acc-new/declaration", body: null };
 
 /** Rotas-base do cadastro; `over` entra na frente. */
-export function installCreateHttp({ suggestions = SUGGESTIONS, over = [] } = {}) {
+export function installCreateHttp({ suggestions = SUGGESTIONS, declared = DECLARED_INSTITUTIONS, over = [] } = {}) {
   return installHttp([
     ...over,
+    { method: "GET", match: /^\/investments$/, reply: () => ok({ institutions: declared, institution_count: declared.length }) },
     { method: "GET", match: /^\/investments\/institution-suggestions$/, reply: () => ok(suggestions) },
     { method: "GET", match: /^\/organizations\/[^/]+$/, reply: () => ok({ base_currency: "BRL" }) },
   ]);

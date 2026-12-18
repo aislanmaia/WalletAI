@@ -79,7 +79,7 @@ export function prefilledAmount(amount, currency = "BRL") {
 
 /** `?amount=` da página “O que tem aqui?” (F36): decimal com ponto, maior que zero; qualquer outra coisa é ignorada (sem prefill e sem erro). */
 export function readAmountParam(text) {
-  const raw = text == null ? "" : String(text).trim();
+  const raw = text == null ? "" : String(text).trim(); // a URL traz número (D1); String(1234.56) = "1234.56"
   return /^\d+(\.\d+)?$/.test(raw) && Number(raw) > 0 ? raw : null;
 }
 
@@ -110,6 +110,7 @@ export const PLACE_KINDS = Object.freeze([
 const SUGGESTION_HINT = Object.freeze({
   seen_in_transfers: "aparece nas suas transferências",
   already_in_accounts: "aparece nas suas contas",
+  declared: "já está em Meus Investimentos", // rascunho de copy: entra na lista de revisão do Owner
 });
 
 export const suggestionKey = (s) => (s.account_id ? `account:${s.account_id}` : `transfer:${normalizeText(s.name)}`);
@@ -359,7 +360,11 @@ export function validateInvestmentStep(step, form, { today = null, currency = "B
 
 /** “Quanto aplicou” e “Quando” são opcionais (P13): em branco = “não sei”; preenchido tem de ser legível. */
 function optionalApplied(errors, form, currency, today) {
-  if (positiveStatus(form.appliedText, currency) === "invalid") errors.applied_amount = INVALID;
+  const applied = positiveStatus(form.appliedText, currency);
+  if (applied === "invalid") errors.applied_amount = INVALID;
+  // O servidor (E6) quer o par: quanto e quando andam juntos ou nenhum dos dois.
+  else if (applied === "empty" && form.appliedOn) errors.applied_amount = REQUIRED.applied_amount;
+  else if (applied === "ok" && !form.appliedOn) errors.applied_on = "Informe quando você aplicou.";
   if (form.appliedOn && today && form.appliedOn > today) errors.applied_on = "A data não pode ser depois de hoje.";
 }
 

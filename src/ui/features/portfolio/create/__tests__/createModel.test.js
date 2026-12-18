@@ -392,3 +392,32 @@ describe("round 4 #5 · idleFieldSlot: só o que a janela do idle desenha", () =
     expect(idleFieldSlot(field, type)).toEqual(expected);
   });
 });
+
+describe("round 5 · aplicado e data andam juntos (E6)", () => {
+  const base = { ...emptyInvestment("2026-12-15"), productType: "fund", name: "Fundo", valueText: "100,00" };
+  it("só o valor: pede a data; só a data: pede o valor; os dois ou nenhum passam", () => {
+    expect(validateInvestmentStep("terms", { ...base, appliedText: "50,00" }, { today: "2026-12-15" }).applied_on).toBe("Informe quando você aplicou.");
+    expect(validateInvestmentStep("terms", { ...base, appliedOn: "2026-12-01" }, { today: "2026-12-15" }).applied_amount).toBe("Informe quanto você aplicou.");
+    const both = validateInvestmentStep("terms", { ...base, appliedText: "50,00", appliedOn: "2026-12-01" }, { today: "2026-12-15" });
+    expect(both.applied_on).toBeUndefined();
+    expect(both.applied_amount).toBeUndefined();
+    const none = validateInvestmentStep("terms", base, { today: "2026-12-15" });
+    expect(none.applied_on).toBeUndefined();
+    expect(none.applied_amount).toBeUndefined();
+  });
+  it("cripto: o mesmo par", () => {
+    const crypto = { ...emptyInvestment("2026-12-15"), productType: "crypto", ticker: "Bitcoin", quantityText: "0,5", valueText: "100,00", appliedText: "50,00" };
+    expect(validateInvestmentStep("terms", crypto, { today: "2026-12-15" }).applied_on).toBe("Informe quando você aplicou.");
+  });
+});
+
+describe("D1 · readAmountParam aceita o número que a URL traz", () => {
+  it("número vira o texto decimal exato; “9999999999.99” faz a ida e a volta", () => {
+    expect(readAmountParam(1234.56)).toBe("1234.56");
+    expect(readAmountParam(9999999999.99)).toBe("9999999999.99");
+    expect(readAmountParam("1500.50")).toBe("1500.50");
+    expect(readAmountParam(0)).toBeNull();
+    expect(readAmountParam(-3)).toBeNull();
+    expect(readAmountParam(Number.NaN)).toBeNull();
+  });
+});

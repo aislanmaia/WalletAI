@@ -21,7 +21,7 @@ import { investmentErrorView } from "../shared/portfolioNotice.jsx";
 import { ValueOriginTag } from "../shared/ValueOriginTag.jsx";
 import { TermsStep, TypeSelect } from "./CompleteSteps.jsx";
 import {
-  INVESTMENTS_PATH, PRODUCT_TYPES, bucketOrigin, checkRequestedNotice, emptyInvestment, excessHint, formKindOf, idleFieldSlot, idleQuestion, itemMeta, newMoneyNotice,
+  INVESTMENTS_PATH, PRODUCT_TYPES, bucketOrigin, checkRequestedNotice, createFieldText, emptyInvestment, excessHint, formKindOf, idleFieldSlot, idleQuestion, itemMeta, newMoneyNotice,
   positionBody, prefilledAmount as formatPrefilledAmount, readAmount, readAmountParam, validateInvestmentStep,
 } from "./createModel.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
@@ -173,7 +173,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   const draftBody = editor && readAmount(editor.form.valueText, currency).status === "ok" ? positionBody(editor.form, { includeAccount: false, currency }) : null;
   // A prévia não leva `acknowledge_rest`: marcar “O resto está parado mesmo” não muda o que o servidor calcula, e mudar a assinatura recarregaria a prévia (a opção sumiria e o resto viraria “—”).
   const listBody = { source_bucket: bucketClass, items: itemBodies };
-  const preview = useBucketPreview({ organizationId, accountId, body: listBody, enabled: true });
+  const preview = useBucketPreview({ organizationId, accountId, body: listBody, enabled: items.length > 0 }); // sem itens o servidor recusa (items obrigatório): nada a prever
   const draftPreview = useBucketPreview({
     organizationId, accountId, enabled: Boolean(editor && draftBody),
     body: draftBody ? { source_bucket: bucketClass, items: [...items.filter((i) => i.id !== editor?.id).map((i) => positionBody(i.form, { includeAccount: false, currency })), draftBody], acknowledge_rest: false } : null,
@@ -250,9 +250,9 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
     setExcess(null); // o campo recusado precisa estar à vista, não atrás da pergunta do excesso
     const only = items.length === 1 ? items[0] : null;
     const slot = only ? idleFieldSlot(view.field, only.form.productType) : null;
-    if (!only || !slot) { setFieldError(view.text); return; }
+    if (!only || !slot) { setFieldError(createFieldText(view)); return; }
     editorSeq.current += 1;
-    setEditor({ id: only.id, step: slot.step, form: only.form, initial: only.form, errors: { [slot.key]: view.text } });
+    setEditor({ id: only.id, step: slot.step, form: only.form, initial: only.form, errors: { [slot.key]: createFieldText(view) } });
   };
 
   const sendBody = (answer) => ({ ...listBody, acknowledge_rest: acknowledge && hasRest, ...(answer ? { excess_answer: answer } : null) });
@@ -407,7 +407,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   return (
     <>
       <IdleShell isMobile={isMobile} wide busy={pending} suspended={childOpen} onClose={close} header={`${institution.name} · sem detalhe`} question={question}
-        support={isMobile ? `O total de ${shortName} continua ${fmtMoney(institution.value)}.` : <>Conte o que você fez com esse dinheiro no app. Total de {shortName} continua <span style={TYPE.supportStrong}>{fmtMoney(institution.value)}</span>.</>}
+        support={isMobile ? <>O total de {shortName} continua <span style={{ whiteSpace: "nowrap" }}>{fmtMoney(institution.value)}</span>.</> : <>Conte o que você fez com esse dinheiro no app. Total de {shortName} continua <span style={{ ...TYPE.supportStrong, whiteSpace: "nowrap" }}>{fmtMoney(institution.value)}</span>.</>}
         footer={footer} error={fieldError ?? saveError}>
         {isMobile ? <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: `${SPACE[4]}px ${SPACE[14]}px ${SPACE[12]}px` }}>{list}</div> : list}
         {hasRest ? (

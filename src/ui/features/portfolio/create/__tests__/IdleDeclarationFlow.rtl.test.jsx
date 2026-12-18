@@ -402,14 +402,36 @@ describe("review T3 #5 · marcar “O resto está parado mesmo” não recarrega
     mount();
     await screen.findByRole("dialog");
     const option = await screen.findByRole("radio", { name: /O resto está parado mesmo/ });
-    await waitFor(() => expect(http.calls.some((c) => /bucket-declarations\/preview$/.test(c.path))).toBe(true));
     fireEvent.click(option);
     expect(screen.getByRole("radio", { name: /O resto está parado mesmo/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getAllByText("R$ 5.000,00").length).toBeGreaterThan(0);
     await new Promise((r) => setTimeout(r, 450));
     const previews = http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path));
     expect(previews.every((c) => c.data.acknowledge_rest === undefined)).toBe(true);
-    expect(previews).toHaveLength(1);
+    expect(previews).toHaveLength(0); // sem itens não há o que prever (D5)
+  });
+});
+
+describe("D5 · a prévia só é pedida com pelo menos um item", () => {
+  it("abrir a janela não manda prévia com `items: []`; ao incluir o primeiro item, manda", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    await new Promise((r) => setTimeout(r, 450));
+    expect(http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path))).toHaveLength(0);
+    await addTesouro();
+    await waitFor(() => expect(http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path) && (c.data.items ?? []).length > 0).length).toBeGreaterThan(0));
+    expect(http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path) && (c.data.items ?? []).length === 0)).toHaveLength(0);
+  });
+});
+
+describe("D7 · o dinheiro do apoio não quebra no meio", () => {
+  it("o total da instituição fica numa peça só (nowrap), símbolo e número juntos", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    const total = screen.getByText("R$ 68.000,00");
+    expect(total).toHaveStyle({ whiteSpace: "nowrap" });
   });
 });
 
@@ -474,9 +496,8 @@ describe("round 3 #6 · balde coberto", () => {
     http = installCreateHttp({ over: [XP(), covered] });
     mount();
     await screen.findByRole("dialog");
-    await screen.findByText("Continua sem detalhe");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled());
-    await new Promise((r) => setTimeout(r, 500));
+    await addTesouro({ quanto: "5.000,00" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "+ Informar outro investimento" })).toBeEnabled());
     click("+ Informar outro investimento");
     await screen.findByRole("heading", { name: "Informar outro investimento" });
     expect(screen.getByLabelText("Quanto")).toHaveValue("");
@@ -604,5 +625,18 @@ describe("round 4 · idle", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Coloquei mais dinheiro em XP" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "De onde veio o resto?" })).toBeNull());
     expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+  });
+});
+
+describe("round 5 #4 · o idle nunca diz “Conferir valor”", () => {
+  it("`value` inválido do servidor mostra “Confira este campo.” (no campo e na linha geral)", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW, { method: "POST", match: /bucket-declarations$/, reply: () => fail(422, { error: "INVESTMENT_FIELD_INVALID", params: { field: "value" } }) }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    click("Salvar");
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(screen.queryByText("Para mudar o valor, use Conferir valor.")).toBeNull();
   });
 });

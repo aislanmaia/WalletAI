@@ -546,3 +546,16 @@ describe("round 4 · completo", () => {
     expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
   });
 });
+
+describe("round 5 · F43: sem origem, a instituição declarada se escolhe", () => {
+  it("digitar “xp investimentos” (declarada, vem do E1) segue com account_id em vez de “Informe onde está o dinheiro.”", async () => {
+    http = installCreateHttp({ over: [XP] });
+    mount({ accountId: null });
+    await screen.findByRole("radio", { name: /XP Investimentos/ });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "xp investimentos" } });
+    click("Continuar");
+    expect(screen.queryByText("Informe onde está o dinheiro.")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "O que é?" })).toBeInTheDocument();
+    expect(await screen.findByText("XP Investimentos")).toBeInTheDocument();
+  });
+});

@@ -396,3 +396,30 @@ describe("round 4 · rápido", () => {
     expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 });
+
+describe("round 5 · F43: o seletor junta o E4 com as instituições declaradas (E1)", () => {
+  it("a XP declarada aparece com “já está em Meus Investimentos”; o E4 sozinho não a traz", async () => {
+    http = installCreateHttp();
+    mount();
+    expect(await screen.findByRole("radio", { name: /XP Investimentos.*já está em Meus Investimentos/ })).toBeInTheDocument();
+  });
+
+  it("nome de instituição declarada (sem diferença de caixa e acento) + valor: E5 com account_id e sem new_account", async () => {
+    let body;
+    http = installCreateHttp({ over: [
+      { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) },
+      post((c) => { body = c.data; return { status: 201, data: created() }; }),
+    ] });
+    mount();
+    await screen.findByRole("radio", { name: /XP Investimentos/ });
+    type("Onde está o dinheiro?", "xp investimentos");
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em/ });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    type("Valor de hoje", "100,00");
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.account_id).toBe("acc-xp");
+    expect(body.new_account).toBeUndefined();
+  });
+});
