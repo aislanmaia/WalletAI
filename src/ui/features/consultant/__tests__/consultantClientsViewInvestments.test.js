@@ -41,6 +41,21 @@ describe("R-PC11 · ordem 'Investimentos' em Clientes", () => {
     expect(order(withInvestmentTotals(wallet, noQuote), "desc").slice(0, 2)).toEqual(["Bruno", "Diana"]);
   });
 
+  it("F46-9: a total with amount null (value unknown) goes last in both directions, never as zero", () => {
+    const unknown = {
+      ...overview,
+      clients: overview.clients.map((c) =>
+        c.client_name.startsWith("Camila") ? { ...c, invested: { ...c.invested, total: { amount: null, currency: "BRL" } } } : c,
+      ),
+    };
+    const merged = withInvestmentTotals(wallet, unknown);
+    expect(order(merged, "desc").slice(0, 2)).toEqual(["Bruno", "Diana"]);
+    expect(order(merged, "asc").slice(0, 2)).toEqual(["Diana", "Bruno"]);
+    expect(order(merged, "desc")).toContain("Camila");
+    expect(order(merged, "desc").indexOf("Camila")).toBeGreaterThanOrEqual(2);
+    expect(order(merged, "asc").indexOf("Camila")).toBeGreaterThanOrEqual(2);
+  });
+
   it("does not mutate the wallet", () => {
     const copy = JSON.parse(JSON.stringify(wallet));
     withInvestmentTotals(wallet, overview);

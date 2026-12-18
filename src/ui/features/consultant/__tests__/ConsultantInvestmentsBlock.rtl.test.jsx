@@ -149,6 +149,20 @@ describe("B12 §5 · empty, no clients, error", () => {
     expect(screen.queryByRole("heading", { name: "Investimentos dos clientes" })).toBeNull();
   });
 
+  it("F46-9: a BRL amount of null next to a known USD one shows '—' and the USD value, never R$ 0,00 or null", async () => {
+    const partial = { total: null, by_currency: [{ amount: null, currency: "BRL" }, { amount: "1741.20", currency: "USD" }], consolidation: { target_currency: "BRL", rates: [], unavailable: "value_unknown" } };
+    serve({
+      base: { ...overview.base, invested: partial, maturities_30d: { ...overview.base.maturities_30d, amount: partial } },
+      clients: overview.clients.map((c) => (c.client_name.startsWith("Camila") ? { ...c, invested: partial } : c)),
+    });
+    renderBlock();
+    await screen.findByRole("link", { name: /Camila/ });
+    const text = norm(screen.getByRole("region", { name: "Investimentos dos clientes" }));
+    expect(text).toContain("US$ 1.741,20");
+    expect(text).not.toMatch(/null|R\$\s?0,00/);
+    expect(rowOf("Camila").getAttribute("aria-label")).not.toMatch(/null|R\$\s?0,00/);
+  });
+
   it("hasClients=false (the Painel already knows the base is empty): no request, no skeleton, no card", async () => {
     let calls = 0;
     server.use(http.get("*/v1/consultant/investments", () => { calls += 1; return HttpResponse.json(overview); }));

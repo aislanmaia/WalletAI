@@ -204,3 +204,40 @@ describe("PC-M5 · phone summary", () => {
     expect(v.support).toBe("0 de 4 clientes informaram · 0 sem atualizar · 0 vencem em 30 dias");
   });
 });
+
+describe("F46-9 · a currency with an unknown amount is '—', never zero, never 'null'", () => {
+  const partial = { total: null, by_currency: [{ amount: null, currency: "BRL" }, { amount: "1741.20", currency: "USD" }], consolidation: { target_currency: "BRL", rates: [], unavailable: "value_unknown" } };
+  const bad = /null|R\$\s?0,00/;
+
+  it("base invested: the unknown primary currency is '—' and the known one still shows", () => {
+    const v = baseInvestedView({ ...overview.base, invested: partial });
+    expect(v.value).toBe("—");
+    expect(t(v.support)).toContain("+ US$ 1.741,20");
+    expect(`${v.value} ${v.support}`).not.toMatch(bad);
+  });
+  it("base invested: an unknown secondary currency is '+ —'", () => {
+    const v = baseInvestedView({ ...overview.base, invested: { ...partial, by_currency: [partial.by_currency[1], partial.by_currency[0]] } });
+    expect(t(v.value)).toBe("US$ 1.741,20");
+    expect(v.support).toContain("+ —");
+    expect(v.support).not.toMatch(bad);
+  });
+  it("client row: same rule for primary and others", () => {
+    const v = clientInvestedView({ ...byName("Camila"), invested: partial });
+    expect(v.primary).toBe("—");
+    expect(v.others.map(t)).toEqual(["+ US$ 1.741,20"]);
+  });
+  it("maturities of the base: the partial amount keeps the known currency and dashes the unknown one", () => {
+    const base = { ...overview.base, maturities_30d: { ...overview.base.maturities_30d, amount: partial } };
+    const s = t(baseMaturitiesView(base).support);
+    expect(s).toContain("— + US$ 1.741,20");
+    expect(s).not.toMatch(bad);
+  });
+  it("next maturity with unknown value: '—', not 'R$ 0,00'", () => {
+    const c = byName("Camila");
+    const v = clientMaturityView({ ...c, next_maturity: { ...c.next_maturity, more_count: 0, value: { amount: null, currency: "BRL" } } });
+    expect(v.text).toBe("CDB XP 110% do CDI · —");
+  });
+  it("mobile summary never prints null", () => {
+    expect(baseMobileSummary({ ...overview.base, invested: partial }).support).not.toMatch(bad);
+  });
+});
