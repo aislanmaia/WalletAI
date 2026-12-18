@@ -197,13 +197,22 @@ export function matchInstitution(name, institutions = []) {
   return (institutions ?? []).find((i) => normalizeText(i.name) === wanted) ?? null;
 }
 
+export const INVESTMENT_ACCOUNT_TYPES = Object.freeze(["investment", "crypto"]);
+
+/** A conta de investimento/cripto ATIVA da cliente com este nome (sem acento nem caixa), mesmo sem declaração; conta corrente não conta. */
+export function matchInvestmentAccount(name, accounts = []) {
+  const wanted = normalizeText(name);
+  if (!wanted) return null;
+  return (accounts ?? []).find((a) => a && a.is_active !== false && INVESTMENT_ACCOUNT_TYPES.includes(a.type) && normalizeText(a.name) === wanted) ?? null;
+}
+
 /**
  * Q-B14-2 (a): sugestão de nome livre (“outra”) cuja instituição a cliente ainda não tem → a opção “Criar a conta {nome}”,
  * com o nome livre da sugestão. Sugestão de instituição que ela já tem, ou nome que já é instituição declarada: sem opção.
  */
-export function createAccountOption(card, institutions = []) {
+export function createAccountOption(card, institutions = [], accounts = []) {
   const name = text(card?.institution_name);
-  if (card?.account_id || !name || matchInstitution(name, institutions)) return null;
+  if (card?.account_id || !name || matchInstitution(name, institutions) || matchInvestmentAccount(name, accounts)) return null;
   return { name, label: `Criar a conta ${name}` };
 }
 

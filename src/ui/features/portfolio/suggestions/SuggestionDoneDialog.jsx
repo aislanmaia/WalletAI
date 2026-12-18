@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createAccount } from "../../../../api/accounts";
+import { createAccount, listAccounts } from "../../../../api/accounts";
 import { fulfillSuggestion } from "../../../../api/portfolioSuggestions";
 import { previewPosition } from "../../../../api/portfolio";
 import { newIdempotencyKey } from "../../../../api/idempotency";
@@ -17,7 +17,7 @@ import { DialogFrame, moneyFieldText, toDecimal } from "../shared/CheckValueDial
 import { ExcessSourceDialog, excessPromptFromError } from "../shared/ExcessSourceDialog.jsx";
 import { investmentErrorView, showPortfolioNotice } from "../shared/portfolioNotice.jsx";
 import { LeaveConfirm } from "./SuggestFormDialog.jsx";
-import { CREATE_ACCOUNT, GONE_NOTICE, cardView, createAccountBody, createAccountOption, matchInstitution, effectView, fulfillBody, noticeText, respondFailure } from "./suggestionModel.js";
+import { CREATE_ACCOUNT, GONE_NOTICE, cardView, createAccountBody, createAccountOption, matchInstitution, matchInvestmentAccount, effectView, fulfillBody, noticeText, respondFailure } from "./suggestionModel.js";
 
 // O tipo do investimento só entra na PRÉVIA do efeito (E7 pede `product_type`); a gravação deixa o servidor completar (R-S4).
 const PREVIEW_PRODUCT = Object.freeze({ fixed_income: "other_fixed_income", equity: "stock", fund: "fund", crypto: "crypto" });
@@ -35,10 +35,29 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   const initialWhere = card?.account_id && institutions.some((i) => i.account_id === card.account_id)
     ? card.account_id
     : (card?.account_id ? "" : (matchInstitution(card?.institution_name, institutions)?.account_id ?? ""));
-  const createOption = createAccountOption(card, institutions);
+  // Contas da cliente (a consulta que o app já tem): uma conta de investimento/cripto com o nome livre, mesmo sem declaração, é a escolhida
+  // e a opção de criar some. Enquanto a consulta não volta, não se oferece criar (evita duplicar); se ela falhar, não dá para verificar e se oferece.
+  const [accounts, setAccounts] = useState(null);
+  const [baseWhere, setBaseWhere] = useState(initialWhere);
+  const known = card?.account_id ? null : matchInvestmentAccount(card?.institution_name, accounts);
+  const extra = known && !institutions.some((i) => i.account_id === known.id)
+    ? { account_id: known.id, name: known.name, currency: known.currency }
+    : null;
+  const createOption = accounts == null ? null : createAccountOption(card, institutions, accounts);
   const initialCurrency = institutions.find((i) => i.account_id === initialWhere)?.currency ?? card?.amount?.currency ?? "BRL";
   const initial = useMemo(() => ({ name: card?.name ?? "", where: initialWhere, value: moneyFieldText(card?.amount, initialCurrency), asOf: today }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [form, setForm] = useState(initial);
+  useEffect(() => {
+    if (card?.account_id) { setAccounts([]); return undefined; }
+    let alive = true;
+    listAccounts(organizationId).then((list) => { if (alive) setAccounts(list); }).catch(() => { if (alive) setAccounts([]); });
+    return () => { alive = false; };
+  }, [organizationId, card?.account_id]);
+  useEffect(() => {
+    if (!known) return;
+    setBaseWhere((prev) => (prev === "" ? known.id : prev));
+    setForm((prev) => (prev.where === "" ? { ...prev, where: known.id } : prev));
+  }, [known?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -49,9 +68,10 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   const createdRef = useRef(null); // a conta criada nesta janela: “Fiz” que falha e tenta de novo reusa, nunca cria outra
 
   const chosen = institutions.find((i) => i.account_id === form.where) ?? null;
+  const target = chosen ?? (extra && form.where === extra.account_id ? extra : null);
   const creating = form.where === CREATE_ACCOUNT && Boolean(createOption);
-  const currency = chosen?.currency ?? initialCurrency;
-  const dirty = form.name !== initial.name || form.where !== initial.where || form.value !== initial.value || form.asOf !== initial.asOf;
+  const currency = target?.currency ?? initialCurrency;
+  const dirty = form.name !== initial.name || form.where !== baseWhere || form.value !== initial.value || form.asOf !== initial.asOf;
   const decimal = toDecimal(form.value, currency);
 
   // SC27: o efeito vem do servidor (E7 com o mesmo investimento); só no computador (SC-M4 não tem a linha).
@@ -73,7 +93,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   const validate = () => {
     const found = {};
     if (!form.name.trim()) found.name = "Informe o nome.";
-    if (!chosen && !creating) found.where = "Informe onde está o dinheiro.";
+    if (!target && !creating) found.where = "Informe onde está o dinheiro.";
     if (decimal == null || !(Number(decimal) > 0)) found.value = "Informe quanto você aplicou.";
     if (form.asOf && today && form.asOf > today) found.as_of = "A data não pode ser depois de hoje.";
     return found;
@@ -103,8 +123,8 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
     if (keyRef.current.signature !== signature) keyRef.current = { signature, key: newIdempotencyKey() };
     const res = await fulfillSuggestion(organizationId, card.suggestion_id, body, { idempotencyKey: keyRef.current.key });
     keyRef.current = { signature: null, key: null };
-    notifyPortfolioChanged(organizationId, { accountId: chosen?.account_id ?? null });
-    showPortfolioNotice({ id: `suggestion-done:${card.suggestion_id}`, text: noticeText("fulfilled", { card }), undo: res?.undo ?? null, organizationId, accountId: chosen?.account_id ?? null, isMobile, router, arrivePath, onUndone });
+    notifyPortfolioChanged(organizationId, { accountId: target?.account_id ?? null });
+    showPortfolioNotice({ id: `suggestion-done:${card.suggestion_id}`, text: noticeText("fulfilled", { card }), undo: res?.undo ?? null, organizationId, accountId: target?.account_id ?? null, isMobile, router, arrivePath, onUndone });
     onDone?.(res);
     onClose?.();
   };
@@ -181,6 +201,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
           <Select id="done-where" value={form.where} disabled={saving} onChange={(e) => change({ where: e.target.value })} style={selectStyle}>
             <option value="">Escolha onde</option>
             {institutions.map((i) => <option key={i.account_id} value={i.account_id}>{i.name}</option>)}
+            {extra ? <option value={extra.account_id}>{extra.name}</option> : null}
             {createOption ? <option value={CREATE_ACCOUNT}>{createOption.label}</option> : null}
           </Select>
         </Field>

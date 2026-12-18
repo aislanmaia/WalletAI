@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import list from "../../../../../api/__fixtures__/investments/suggestions_list.json";
 import {
-  buildSuggestionBody, cardView, createAccountBody, createAccountOption, matchInstitution, effectView, fulfillBody, idleHelp, noticeText, respondFailure,
+  buildSuggestionBody, cardView, createAccountBody, createAccountOption, matchInstitution, matchInvestmentAccount, effectView, fulfillBody, idleHelp, noticeText, respondFailure,
   sectionLabel, suggestionIdFromSearch, validateSuggestionForm, withdrawFailure,
 } from "../suggestionModel.js";
 
@@ -174,6 +174,19 @@ describe("Q-B14-2 (a): “Fiz” numa instituição “outra” (nome livre)", (
     expect(createAccountOption(free, [xp, inter])).toBeNull();
     expect(createAccountOption(open, [xp])).toBeNull(); // sugestão de uma instituição que a cliente já tem
     expect(createAccountOption({ ...free, institution_name: "  " }, [xp])).toBeNull();
+    expect(createAccountOption(free, [xp], [{ id: "x", name: "Inter", type: "investment", is_active: true }])).toBeNull();
+    expect(createAccountOption(free, [xp], [{ id: "x", name: "Inter", type: "checking", is_active: true }])).toEqual({ name: "Inter", label: "Criar a conta Inter" });
+  });
+
+  it("matchInvestmentAccount: só investimento/cripto ativas, sem acento nem caixa", () => {
+    const a = (over) => ({ id: "x", name: "Inter", type: "investment", is_active: true, ...over });
+    expect(matchInvestmentAccount("ÍNTER", [a()])?.id).toBe("x");
+    expect(matchInvestmentAccount("Inter", [a({ type: "crypto" })])?.id).toBe("x");
+    expect(matchInvestmentAccount("Inter", [a({ type: "checking" })])).toBeNull();
+    expect(matchInvestmentAccount("Inter", [a({ type: "savings" })])).toBeNull();
+    expect(matchInvestmentAccount("Inter", [a({ is_active: false })])).toBeNull();
+    expect(matchInvestmentAccount("", [a()])).toBeNull();
+    expect(matchInvestmentAccount("Inter", null)).toBeNull();
   });
 
   it("createAccountBody: conta de investimento (cripto para classe cripto) na moeda da sugestão, sem saldo", () => {
