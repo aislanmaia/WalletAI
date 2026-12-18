@@ -190,6 +190,8 @@ describe("“De onde veio o resto?” (R-OT3, P5)", () => {
     click("+ Informar outro investimento");
     await screen.findByRole("heading", { name: "Informar outro investimento" });
     await waitFor(() => expect(screen.getByLabelText("Quanto")).toHaveValue("5.000,00"));
+    // Fundo: o corpo mínimo é só o “Quanto”. Renda fixa só prevê com aplicado e data (N3), então o apoio dela vem depois.
+    fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "fund" } });
     type("Quanto", "5.500,00");
     expect(await screen.findByText("R$ 500,00 a mais que o valor sem detalhe. Ao salvar, perguntamos de onde veio.")).toBeInTheDocument();
   });
@@ -683,5 +685,64 @@ describe("round 6 · idle", () => {
     await screen.findByRole("heading", { name: "Informar outro investimento" });
     expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
     void dialog;
+  });
+});
+
+describe("N2 · vírgula ambígua nos campos de dinheiro do item", () => {
+  it("“1,234,56” em “Quanto” é recusado com “Confira este campo.” e o passo não avança", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "treasury" } });
+    type("Quanto", "1,234,56");
+    type("Nome", "Tesouro Selic 2029");
+    click("Continuar");
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Conte sobre o Tesouro Direto" })).toBeNull();
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("“1,234,56” em “Quanto você aplicou” é recusado e o item não entra", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "treasury" } });
+    type("Quanto", "3.000,00");
+    type("Nome", "Tesouro Selic 2029");
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o Tesouro Direto" });
+    type("Quanto você aplicou", "1,234,56");
+    date("Quando aplicou", "01/12/2026");
+    click("Incluir");
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(screen.queryByText("Tesouro Selic 2029")).toBeNull();
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+});
+
+describe("N3 · a prévia não é chamada com renda fixa incompleta", () => {
+  it("CDB com “Quanto” mas sem aplicado/data não dispara prévia; completo, dispara", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "cdb" } });
+    type("Quanto", "3.000,00");
+    type("Nome", "CDB QA");
+    await new Promise((r) => setTimeout(r, 450));
+    click("Continuar");
+    await screen.findByRole("heading", { name: "Conte sobre o CDB" });
+    await new Promise((r) => setTimeout(r, 450));
+    expect(http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path))).toHaveLength(0);
+    type("Quanto você aplicou", "3.000,00");
+    await new Promise((r) => setTimeout(r, 450));
+    expect(http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path))).toHaveLength(0);
+    date("Quando aplicou", "01/12/2026");
+    await waitFor(() => expect(http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path)).length).toBeGreaterThan(0));
   });
 });

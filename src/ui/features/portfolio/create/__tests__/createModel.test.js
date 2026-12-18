@@ -430,3 +430,21 @@ describe("round 6 #3 · duas ou mais vírgulas sem ponto são ambíguas: recusa"
     expect(readNumber(t)).toEqual({ status: "ok", decimal: d });
   });
 });
+
+describe("N2 · readAmount em moeda de vírgula decimal recusa o que é ambíguo ou malformado", () => {
+  it.each([
+    ["1234", "1234.00"], ["1234,5", "1234.50"], ["1234,56", "1234.56"], ["1.234,56", "1234.56"], ["12.345.678,90", "12345678.90"],
+    ["R$ 1.234,56", "1234.56"], ["  1.234,56  ", "1234.56"], ["R$1234,5", "1234.50"], ["0,50", "0.50"], ["1.234", "1234.00"], ["0,00", "0.00"],
+  ])("aceita %s como %s", (text, decimal) => {
+    expect(readAmount(text, "BRL")).toEqual({ status: "ok", decimal });
+  });
+  it.each(["1,234,56", "1,2,3", "1234,567", "1.23,45", "12.34", "1.2345,00", "12,34,56", "1.234,56,7", "1,234", "1a2,30", "R$ abc", ",", "12.34.56", "1 234,56 7", "--5", "5-"])(
+    "recusa %s", (text) => {
+      expect(readAmount(text, "BRL")).toEqual({ status: "invalid", decimal: null });
+    },
+  );
+  it("respeita as casas da moeda: sem casas (CLP) a vírgula com dígitos é recusada", () => {
+    expect(readAmount("1.234", "CLP")).toEqual({ status: "ok", decimal: "1234" });
+    expect(readAmount("1234,5", "CLP").status).toBe("invalid");
+  });
+});

@@ -27,9 +27,31 @@ export function readAmount(text, currency = "BRL") {
   const raw = String(text ?? "").trim();
   if (raw === "") return { status: "empty", decimal: null };
   if (moneyInputStatus(raw, currency) !== "ok") return { status: "invalid", decimal: null };
+  if (!currencyUsesDotDecimal(currency)) return readCommaDecimalAmount(raw, currency);
   const n = parseMoneyInputFor(raw, currency);
   if (n == null || !Number.isFinite(n) || n < 0) return { status: "invalid", decimal: null };
   return { status: "ok", decimal: n.toFixed(placesOf(currency)) };
+}
+
+/**
+ * Moeda de vírgula decimal (R$ “1.234,56”). O leitor compartilhado (`parseBRL`) nunca recusa e “1,234,56” virava 1,23 em
+ * silêncio, então aqui a forma é conferida antes: tirado o símbolo, só dígitos, pontos e UMA vírgula; depois da vírgula,
+ * no máximo as casas da moeda; antes dela, dígitos soltos ou milhares certos (“1.234”, “12.345.678”). Qualquer outra forma
+ * (“1.23,45”, “12.34”, “1,234,56”) é recusada, nunca adivinhada.
+ */
+function readCommaDecimalAmount(raw, currency) {
+  const symbol = currencyInfo(currency || "BRL").symbol;
+  const unsymboled = (symbol && raw.startsWith(symbol) ? raw.slice(symbol.length) : raw).trim();
+  const invalid = { status: "invalid", decimal: null };
+  if (!/^[\d.,]+$/.test(unsymboled)) return invalid;
+  const places = placesOf(currency);
+  const parts = unsymboled.split(",");
+  if (parts.length > 2) return invalid;
+  const [intPart, frac = ""] = parts;
+  if (frac.length > places || (parts.length === 2 && places === 0)) return invalid;
+  if (intPart === "" ? frac === "" : !(/^\d+$/.test(intPart) || /^[1-9]\d{0,2}(\.\d{3})+$/.test(intPart))) return invalid;
+  const whole = intPart.split(".").join("") || "0";
+  return { status: "ok", decimal: places > 0 ? `${whole}.${frac.padEnd(places, "0")}` : whole };
 }
 
 /**

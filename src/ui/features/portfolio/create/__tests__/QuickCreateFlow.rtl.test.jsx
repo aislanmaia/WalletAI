@@ -450,3 +450,16 @@ describe("round 6 #1 · E4 falhou", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled());
   });
 });
+
+describe("N2 · vírgula ambígua no “Valor de hoje”", () => {
+  it("“1,234,56” é recusado com “Confira este campo.” e nada é enviado", async () => {
+    http = installCreateHttp({ over: [post(() => ({ status: 201, data: created() }))] });
+    const { navigate } = mount();
+    await toStepTwo();
+    type("Valor de hoje", "1,234,56");
+    click("Salvar");
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});

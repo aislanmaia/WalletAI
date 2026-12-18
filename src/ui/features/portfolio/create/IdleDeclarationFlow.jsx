@@ -188,8 +188,8 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   const { save, pending, error: saveError } = useSaveInvestment({ organizationId, isMobile, router, arrivePath: returnPath });
 
   const itemBodies = useMemo(() => items.map((i) => positionBody(i.form, { includeAccount: false, currency })), [items, currency]);
-  // Ação sem código/quantidade/preços levaria 422 a cada tecla: só prevê quando o corpo está completo (os outros tipos só leem o “Quanto”).
-  const draftBody = editor && readAmount(editor.form.valueText, currency).status === "ok" && (formKindOf(editor.form.productType) !== "equity" || previewReady(editor.form, { currency })) ? positionBody(editor.form, { includeAccount: false, currency }) : null;
+  // Ação sem código/quantidade/preços, ou renda fixa sem aplicado/data, levaria 422 (INVESTMENT_FIELD_REQUIRED) a cada tecla: só prevê quando o corpo está completo (os outros tipos só leem o “Quanto”).
+  const draftBody = editor && readAmount(editor.form.valueText, currency).status === "ok" && (!["equity", "fixed"].includes(formKindOf(editor.form.productType)) || previewReady(editor.form, { currency })) ? positionBody(editor.form, { includeAccount: false, currency }) : null;
   // A prévia não leva `acknowledge_rest`: marcar “O resto está parado mesmo” não muda o que o servidor calcula, e mudar a assinatura recarregaria a prévia (a opção sumiria e o resto viraria “—”).
   const listBody = { source_bucket: bucketClass, items: itemBodies };
   const preview = useBucketPreview({ organizationId, accountId, body: listBody, enabled: items.length > 0 }); // sem itens o servidor recusa (items obrigatório): nada a prever
