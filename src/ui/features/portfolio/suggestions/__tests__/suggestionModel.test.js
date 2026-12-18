@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import list from "../../../../../api/__fixtures__/investments/suggestions_list.json";
 import {
-  buildSuggestionBody, cardView, effectView, fulfillBody, idleHelp, noticeText, respondFailure,
+  buildSuggestionBody, cardView, createAccountBody, createAccountOption, matchInstitution, effectView, fulfillBody, idleHelp, noticeText, respondFailure,
   sectionLabel, suggestionIdFromSearch, validateSuggestionForm, withdrawFailure,
 } from "../suggestionModel.js";
 
@@ -153,5 +153,31 @@ describe("suggestionIdFromSearch (R-SC7)", () => {
     expect(suggestionIdFromSearch("")).toBeNull();
     expect(suggestionIdFromSearch(null)).toBeNull();
     expect(suggestionIdFromSearch("?suggestion=")).toBeNull();
+  });
+});
+
+describe("Q-B14-2 (a): “Fiz” numa instituição “outra” (nome livre)", () => {
+  const inter = { account_id: "a-in", name: "Inter", short_name: "Inter", currency: "BRL" };
+  const free = { ...clone(list.find((c) => c.status === "dismissed")) };
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+  it("matchInstitution: o nome livre que já é uma instituição declarada (sem acento nem caixa) escolhe aquela, nunca cria outra", () => {
+    expect(matchInstitution("  INTER ", [xp, inter])).toEqual(inter);
+    expect(matchInstitution("Banco Inter", [xp, inter])).toBeNull();
+    expect(matchInstitution("", [xp])).toBeNull();
+    expect(matchInstitution(null, [xp])).toBeNull();
+    expect(matchInstitution("Xp Investimentos", [xp])).toEqual(xp);
+  });
+
+  it("createAccountOption: só para sugestão de nome livre que não é instituição declarada; o rótulo leva o nome", () => {
+    expect(createAccountOption(free, [xp])).toEqual({ name: "Inter", label: "Criar a conta Inter" });
+    expect(createAccountOption(free, [xp, inter])).toBeNull();
+    expect(createAccountOption(open, [xp])).toBeNull(); // sugestão de uma instituição que a cliente já tem
+    expect(createAccountOption({ ...free, institution_name: "  " }, [xp])).toBeNull();
+  });
+
+  it("createAccountBody: conta de investimento (cripto para classe cripto) na moeda da sugestão, sem saldo", () => {
+    expect(createAccountBody({ name: "Inter", assetClass: "fixed_income", currency: "BRL" })).toEqual({ name: "Inter", type: "investment", currency: "BRL" });
+    expect(createAccountBody({ name: "Binance", assetClass: "crypto", currency: "USD" })).toEqual({ name: "Binance", type: "crypto", currency: "USD" });
   });
 });

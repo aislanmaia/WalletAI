@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { createAccount } from "../../../../api/accounts";
 import { fulfillSuggestion } from "../../../../api/portfolioSuggestions";
 import { previewPosition } from "../../../../api/portfolio";
 import { newIdempotencyKey } from "../../../../api/idempotency";
@@ -16,7 +17,7 @@ import { DialogFrame, moneyFieldText, toDecimal } from "../shared/CheckValueDial
 import { ExcessSourceDialog, excessPromptFromError } from "../shared/ExcessSourceDialog.jsx";
 import { investmentErrorView, showPortfolioNotice } from "../shared/portfolioNotice.jsx";
 import { LeaveConfirm } from "./SuggestFormDialog.jsx";
-import { GONE_NOTICE, cardView, effectView, fulfillBody, noticeText, respondFailure } from "./suggestionModel.js";
+import { CREATE_ACCOUNT, GONE_NOTICE, cardView, createAccountBody, createAccountOption, matchInstitution, effectView, fulfillBody, noticeText, respondFailure } from "./suggestionModel.js";
 
 // O tipo do investimento só entra na PRÉVIA do efeito (E7 pede `product_type`); a gravação deixa o servidor completar (R-S4).
 const PREVIEW_PRODUCT = Object.freeze({ fixed_income: "other_fixed_income", equity: "stock", fund: "fund", crypto: "crypto" });
@@ -30,7 +31,11 @@ const PREVIEW_PRODUCT = Object.freeze({ fixed_income: "other_fixed_income", equi
 export function SuggestionDoneDialog({ organizationId, card, institutions = [], today, isMobile = false, router = null, arrivePath = null, onClose, onGone = null, onDone = null, onUndone = null }) {
   const clientView = useClientView();
   const view = cardView(card, { institutions, today });
-  const initialWhere = card?.account_id && institutions.some((i) => i.account_id === card.account_id) ? card.account_id : "";
+  // Instituição da sugestão que a cliente já tem (ou nome livre que já é uma instituição dela): vem escolhida. Senão “Onde” começa vazio.
+  const initialWhere = card?.account_id && institutions.some((i) => i.account_id === card.account_id)
+    ? card.account_id
+    : (card?.account_id ? "" : (matchInstitution(card?.institution_name, institutions)?.account_id ?? ""));
+  const createOption = createAccountOption(card, institutions);
   const initialCurrency = institutions.find((i) => i.account_id === initialWhere)?.currency ?? card?.amount?.currency ?? "BRL";
   const initial = useMemo(() => ({ name: card?.name ?? "", where: initialWhere, value: moneyFieldText(card?.amount, initialCurrency), asOf: today }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [form, setForm] = useState(initial);
@@ -41,8 +46,10 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   const [effect, setEffect] = useState(null);
   const keyRef = useRef({ signature: null, key: null });
   const savingRef = useRef(false);
+  const createdRef = useRef(null); // a conta criada nesta janela: “Fiz” que falha e tenta de novo reusa, nunca cria outra
 
   const chosen = institutions.find((i) => i.account_id === form.where) ?? null;
+  const creating = form.where === CREATE_ACCOUNT && Boolean(createOption);
   const currency = chosen?.currency ?? initialCurrency;
   const dirty = form.name !== initial.name || form.where !== initial.where || form.value !== initial.value || form.asOf !== initial.asOf;
   const decimal = toDecimal(form.value, currency);
@@ -66,7 +73,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   const validate = () => {
     const found = {};
     if (!form.name.trim()) found.name = "Informe o nome.";
-    if (!chosen) found.where = "Informe onde está o dinheiro.";
+    if (!chosen && !creating) found.where = "Informe onde está o dinheiro.";
     if (decimal == null || !(Number(decimal) > 0)) found.value = "Informe quanto você aplicou.";
     if (form.asOf && today && form.asOf > today) found.as_of = "A data não pode ser depois de hoje.";
     return found;
@@ -76,7 +83,21 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   const send = async (excessAnswer = null) => {
     const changes = {};
     if (form.name.trim() !== initial.name) changes.name = form.name.trim();
-    if (form.where !== initial.where) changes.account_id = form.where;
+    if (creating) {
+      if (!createdRef.current) {
+        try {
+          const account = await createAccount(organizationId, createAccountBody({ name: createOption.name, assetClass: card.asset_class, currency: initialCurrency }));
+          createdRef.current = account?.id ?? null;
+        } catch (cause) {
+          const failure = new Error("create-account");
+          failure.createAccountFailed = true;
+          failure.cause = cause;
+          throw failure;
+        }
+        if (!createdRef.current) { const failure = new Error("create-account"); failure.createAccountFailed = true; throw failure; }
+      }
+      changes.account_id = createdRef.current;
+    } else if (form.where !== initial.where) changes.account_id = form.where;
     const body = fulfillBody({ value: form.value, asOf: form.asOf, currency, changes, excessAnswer });
     const signature = JSON.stringify(body);
     if (keyRef.current.signature !== signature) keyRef.current = { signature, key: newIdempotencyKey() };
@@ -104,8 +125,9 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
     try {
       await send();
     } catch (error) {
-      const prompt = excessPromptFromError(error, { currency });
-      if (prompt) setExcess(prompt);
+      const prompt = error?.createAccountFailed ? null : excessPromptFromError(error, { currency });
+      if (error?.createAccountFailed) setErrors({ where: `Não foi possível criar a conta ${createOption?.name}. Tente de novo.` });
+      else if (prompt) setExcess(prompt);
       else if (respondFailure(error).gone) gone();
       else {
         const shown = investmentErrorView(error, { today });
@@ -159,6 +181,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
           <Select id="done-where" value={form.where} disabled={saving} onChange={(e) => change({ where: e.target.value })} style={selectStyle}>
             <option value="">Escolha onde</option>
             {institutions.map((i) => <option key={i.account_id} value={i.account_id}>{i.name}</option>)}
+            {createOption ? <option value={CREATE_ACCOUNT}>{createOption.label}</option> : null}
           </Select>
         </Field>
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: SPACE[10] }}>

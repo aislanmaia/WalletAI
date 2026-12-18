@@ -1,4 +1,4 @@
-import { CLASS_LABELS } from "../create/createModel.js";
+import { CLASS_LABELS, normalizeText } from "../create/createModel.js";
 import { amountOf, fmtDate, fmtMoney, signOf } from "../model/portfolioFormat.js";
 import { toDecimal } from "../shared/CheckValueDialog.jsx";
 
@@ -186,3 +186,30 @@ export function suggestionIdFromSearch(search) {
   return text(raw);
 }
 
+
+/** Valor da opção “Criar a conta {nome}” no campo “Onde” de “Fiz este investimento” (Q-B14-2 a). */
+export const CREATE_ACCOUNT = "__create_account__";
+
+/** A instituição já declarada com este nome (sem acento nem caixa): quem escolhe aquela nunca cria uma duplicada. */
+export function matchInstitution(name, institutions = []) {
+  const wanted = normalizeText(name);
+  if (!wanted) return null;
+  return (institutions ?? []).find((i) => normalizeText(i.name) === wanted) ?? null;
+}
+
+/**
+ * Q-B14-2 (a): sugestão de nome livre (“outra”) cuja instituição a cliente ainda não tem → a opção “Criar a conta {nome}”,
+ * com o nome livre da sugestão. Sugestão de instituição que ela já tem, ou nome que já é instituição declarada: sem opção.
+ */
+export function createAccountOption(card, institutions = []) {
+  const name = text(card?.institution_name);
+  if (card?.account_id || !name || matchInstitution(name, institutions)) return null;
+  return { name, label: `Criar a conta ${name}` };
+}
+
+/** Corpo de `POST /accounts` para a instituição nova: conta de investimento (cripto na classe cripto), sem saldo inventado. */
+export function createAccountBody({ name, assetClass, currency }) {
+  const body = { name, type: assetClass === "crypto" ? "crypto" : "investment" };
+  if (currency) body.currency = currency;
+  return body;
+}

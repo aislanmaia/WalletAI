@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+import React from "react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { installHttp, ok, fail } from "../../model/__tests__/portfolioHttpDouble.js";
+import { clearPortfolioNotice } from "../../shared/portfolioNotice.jsx";
+import { SuggestionDoneDialog } from "../SuggestionDoneDialog.jsx";
+import { DISMISSED, INSTITUTIONS, ORG, TODAY, brl, clone, flush, undoOf } from "./suggestionKit.jsx";
+
+let http;
+afterEach(async () => { http?.uninstall(); http = null; clearPortfolioNotice(); clearRequestMemory(); await flush(); cleanup(); });
+
+// A sugestão do CDB Inter: nome livre (“Inter”), sem conta; a cliente ainda não tem a Inter.
+const FREE = { ...clone(DISMISSED), status: "open", suggestion_id: "sg-inter" };
+const INTER = { account_id: "a-in", name: "Inter", short_name: "Inter", currency: "BRL", idle_cash: null, value: brl("900.00") };
+const fulfilled = { status: 201, data: { suggestion: { ...clone(FREE), status: "done" }, position: {}, institution: {}, undo: undoOf("POST", "/v1/investments/suggestions/sg-inter/reopen") } };
+
+function open({ institutions = INSTITUTIONS, createAccount = () => ({ status: 201, data: { id: "a-new", name: "Inter", type: "investment", currency: "BRL" } }), fulfill = () => fulfilled } = {}) {
+  http = installHttp([
+    { method: "POST", match: /^\/accounts$/, reply: createAccount },
+    { method: "POST", match: /\/fulfill$/, reply: fulfill },
+    { method: "POST", match: /^\/investments\/positions\/preview/, reply: () => ok({ bucket_after: null }) },
+  ]);
+  const onClose = vi.fn();
+  render(<SuggestionDoneDialog organizationId={ORG} card={FREE} institutions={institutions} today={TODAY} onClose={onClose} />);
+  return { onClose, dialog: screen.getByRole("dialog", { name: "Fiz este investimento" }) };
+}
+const accountCalls = () => http.calls.filter((c) => c.method === "POST" && c.path === "/accounts");
+const fulfillCalls = () => http.calls.filter((c) => /\/fulfill$/.test(c.path));
+const save = async (dialog) => { await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" })); }); await flush(); };
+const CREATE_LABEL = "Criar a conta Inter";
+
+describe("Q-B14-2 (a): “Onde” vazio com a opção de criar a conta", () => {
+  it("começa vazio e oferece “Criar a conta Inter” (o nome livre da sugestão)", () => {
+    const { dialog } = open();
+    expect(within(dialog).getByLabelText("Onde")).toHaveValue("");
+    expect(within(dialog).getByRole("option", { name: CREATE_LABEL })).toBeTruthy();
+  });
+
+  it("criar: cria a conta de investimento (accounts API, sem saldo) e só então grava “Fiz” com o `account_id` novo", async () => {
+    const { dialog, onClose } = open();
+    fireEvent.change(within(dialog).getByLabelText("Onde"), { target: { value: within(dialog).getByRole("option", { name: CREATE_LABEL }).value } });
+    fireEvent.change(within(dialog).getByLabelText("Quanto você aplicou?"), { target: { value: "1.900,00" } });
+    await save(dialog);
+    expect(accountCalls()).toHaveLength(1);
+    expect(accountCalls()[0].data).toEqual({ name: "Inter", type: "investment", currency: "BRL" });
+    expect(accountCalls()[0].params.organization_id).toBe(ORG);
+    expect(fulfillCalls()).toHaveLength(1);
+    expect(fulfillCalls()[0].data).toEqual({ value: "1900.00", as_of: TODAY, account_id: "a-new" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("a conta não foi criada (erro): nada é gravado, o erro aparece no campo “Onde” e o formulário continua", async () => {
+    const { dialog, onClose } = open({ createAccount: () => fail(500) });
+    fireEvent.change(within(dialog).getByLabelText("Onde"), { target: { value: within(dialog).getByRole("option", { name: CREATE_LABEL }).value } });
+    await save(dialog);
+    expect(fulfillCalls()).toHaveLength(0);
+    expect(within(dialog).getByText("Não foi possível criar a conta Inter. Tente de novo.")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeEnabled();
+  });
+
+  it("falhou e a pessoa tenta de novo: cria uma vez com sucesso e grava com a conta nova", async () => {
+    let attempt = 0;
+    const { dialog } = open({ createAccount: () => (++attempt === 1 ? fail(500) : { status: 201, data: { id: "a-new", name: "Inter", type: "investment", currency: "BRL" } }) });
+    fireEvent.change(within(dialog).getByLabelText("Onde"), { target: { value: within(dialog).getByRole("option", { name: CREATE_LABEL }).value } });
+    await save(dialog);
+    expect(fulfillCalls()).toHaveLength(0);
+    await save(dialog);
+    expect(accountCalls()).toHaveLength(2);
+    expect(fulfillCalls()).toHaveLength(1);
+    expect(fulfillCalls()[0].data.account_id).toBe("a-new");
+  });
+
+  it("a conta foi criada mas “Fiz” falhou: tentar de novo reusa a conta, nunca cria outra", async () => {
+    let attempt = 0;
+    const { dialog } = open({ fulfill: () => (++attempt === 1 ? fail(500) : fulfilled) });
+    fireEvent.change(within(dialog).getByLabelText("Onde"), { target: { value: within(dialog).getByRole("option", { name: CREATE_LABEL }).value } });
+    await save(dialog);
+    expect(within(dialog).getByText("Não foi possível salvar. Tente de novo.")).toBeTruthy();
+    await save(dialog);
+    expect(accountCalls()).toHaveLength(1);
+    expect(fulfillCalls()).toHaveLength(2);
+    expect(fulfillCalls()[1].data.account_id).toBe("a-new");
+  });
+
+  it("escolher uma instituição que a cliente já tem: grava com ela e não cria conta", async () => {
+    const { dialog } = open();
+    fireEvent.change(within(dialog).getByLabelText("Onde"), { target: { value: "a-nu" } });
+    await save(dialog);
+    expect(accountCalls()).toHaveLength(0);
+    expect(fulfillCalls()[0].data.account_id).toBe("a-nu");
+  });
+
+  it("o nome livre já é uma instituição declarada: vem escolhida, sem opção de criar, e nunca cria duplicada", async () => {
+    const { dialog } = open({ institutions: [...INSTITUTIONS, INTER] });
+    expect(within(dialog).getByLabelText("Onde")).toHaveValue("a-in");
+    expect(within(dialog).queryByRole("option", { name: CREATE_LABEL })).toBeNull();
+    await save(dialog);
+    expect(accountCalls()).toHaveLength(0);
+    expect(fulfillCalls()[0].data.account_id).toBe("a-in");
+  });
+
+  it("sem escolher nada: “Informe onde está o dinheiro.” e nenhuma chamada", async () => {
+    const { dialog } = open();
+    await save(dialog);
+    expect(within(dialog).getByText("Informe onde está o dinheiro.")).toBeTruthy();
+    expect(accountCalls()).toHaveLength(0);
+    expect(fulfillCalls()).toHaveLength(0);
+  });
+});
