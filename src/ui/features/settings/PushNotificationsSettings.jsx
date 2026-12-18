@@ -33,6 +33,8 @@ const TYPES = [
   { key: "invoice", name: "Faturas", when: "3 dias antes, no dia do vencimento e se atrasar." },
   { key: "recurring_due", name: "Contas do dia", when: "Quando uma conta fixa vence hoje e ainda não foi paga." },
   { key: "debt", name: "Dívidas", when: "3 dias antes da parcela, no dia e se não confirmar; e quando o saldo fica 2 meses sem atualizar." },
+  { key: "investment_maturity", name: "Vencimento de investimentos", when: "30 dias antes de um investimento de renda fixa vencer e no dia do vencimento." },
+  { key: "investment_check", name: "Conferir investimentos", when: "Quando uma instituição passa um mês sem você conferir o valor." },
   { key: "budget", name: "Orçamentos", when: "Ao chegar em 80% e ao estourar." },
   { key: "goal", name: "Metas", when: "7 dias antes do prazo e quando você atingir." },
   { key: "weekly_summary", name: "Resumo da semana", when: "Aos domingos: quanto gastou e a maior categoria." },
@@ -175,7 +177,7 @@ export function PushNotificationsSettings() {
             <p style={{ ...note, color: T.inkMid }}>{COPY.typesSub}</p>
           </div>
           {TYPES.map((t) => (
-            <div key={t.key} style={{ padding: "12px 24px", display: "flex", alignItems: "center", gap: SPACE[16], borderTop: `1px solid ${T.border}` }}>
+            <div key={t.key} style={{ padding: "12px 24px", display: "flex", alignItems: "center", gap: SPACE[16], background: T.surface, borderTop: `1px solid ${T.border}` }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ ...G, ...TYPE.rowName, color: T.ink }}>{t.name}</div>
                 <div style={{ ...G, ...TYPE.support, color: T.inkMid }}>{t.when}</div>

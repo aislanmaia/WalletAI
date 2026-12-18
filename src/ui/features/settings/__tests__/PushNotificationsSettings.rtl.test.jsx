@@ -159,10 +159,10 @@ describe("PushNotificationsSettings", () => {
   });
 
   describe("per-type choices", () => {
-    const ALL = { invoice: true, recurring_due: true, budget: true, goal: true, debt: true, weekly_summary: true, idle: true };
-    const NAMES = ["Faturas", "Contas do dia", "Dívidas", "Orçamentos", "Metas", "Resumo da semana", "Lembrete de registrar"];
+    const ALL = { invoice: true, recurring_due: true, budget: true, goal: true, debt: true, weekly_summary: true, idle: true, investment_maturity: true, investment_check: true };
+    const NAMES = ["Faturas", "Contas do dia", "Dívidas", "Vencimento de investimentos", "Conferir investimentos", "Orçamentos", "Metas", "Resumo da semana", "Lembrete de registrar"];
 
-    it("renders the seven switches in order from the GET values, with Ana's avatar and the footer", async () => {
+    it("renders the nine switches in order from the GET values, with Ana's avatar and the footer", async () => {
       setup();
       vi.mocked(getPushPreferences).mockResolvedValue({ ...ALL, budget: false });
       const { container } = render(<PushNotificationsSettings />);
@@ -174,6 +174,43 @@ describe("PushNotificationsSettings", () => {
       expect(screen.getByText("Vale para todos os seus aparelhos.")).toBeTruthy();
       expect(screen.getByText("Chegam às 9h, no máximo 2 por dia.")).toBeTruthy();
       expect(container.querySelector('img[src="/push-icons/ana-192.png"]')).toBeTruthy();
+    });
+
+    it("shows the two portfolio rows with the SPEC texts, right after Dívidas, on the surface background (no blue)", async () => {
+      setup();
+      vi.mocked(getPushPreferences).mockResolvedValue({ ...ALL, investment_check: false });
+      render(<PushNotificationsSettings />);
+      expect(await screen.findByText("30 dias antes de um investimento de renda fixa vencer e no dia do vencimento.")).toBeTruthy();
+      expect(screen.getByText("Quando uma instituição passa um mês sem você conferir o valor.")).toBeTruthy();
+      expect(screen.getByRole("switch", { name: "Vencimento de investimentos" })).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByRole("switch", { name: "Conferir investimentos" })).toHaveAttribute("aria-checked", "false");
+      const row = screen.getByRole("switch", { name: "Vencimento de investimentos" }).parentElement;
+      expect(row.style.background).toBe("rgb(255, 255, 255)");
+      expect(screen.queryByText(/Sugestões de quem acompanha/)).toBeNull();
+    });
+
+    it("toggling the maturity row PUTs only investment_maturity, both ways", async () => {
+      setup();
+      vi.mocked(getPushPreferences).mockResolvedValue(ALL);
+      vi.mocked(updatePushPreferences).mockResolvedValueOnce({ ...ALL, investment_maturity: false }).mockResolvedValueOnce(ALL);
+      render(<PushNotificationsSettings />);
+      const sw = await screen.findByRole("switch", { name: "Vencimento de investimentos" });
+      fireEvent.click(sw);
+      await waitFor(() => expect(updatePushPreferences).toHaveBeenLastCalledWith({ investment_maturity: false }));
+      await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
+      fireEvent.click(sw);
+      await waitFor(() => expect(updatePushPreferences).toHaveBeenLastCalledWith({ investment_maturity: true }));
+      expect(updatePushPreferences).toHaveBeenCalledTimes(2);
+    });
+
+    it("a failed save of the check row puts the switch back and shows the production message", async () => {
+      setup();
+      vi.mocked(getPushPreferences).mockResolvedValue(ALL);
+      vi.mocked(updatePushPreferences).mockRejectedValue(new Error("500"));
+      render(<PushNotificationsSettings />);
+      fireEvent.click(await screen.findByRole("switch", { name: "Conferir investimentos" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar essa escolha agora. Tente de novo.");
+      expect(screen.getByRole("switch", { name: "Conferir investimentos" })).toHaveAttribute("aria-checked", "true");
     });
 
     it("is visible while the device switch is off and when the browser cannot receive push", async () => {

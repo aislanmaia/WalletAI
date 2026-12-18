@@ -12,7 +12,7 @@
       "priority": "high",
       "evidence": [
         { "metric": "income_commitment", "value": 0.61, "source_tool": "get_client_overview" },
-        { "metric": "card_debt_total", "value": 18500.0, "source_tool": "get_client_cards" }
+        { "metric": "total", "value": 18500.0, "source_tool": "list_credit_cards" }
       ]
     },
     {

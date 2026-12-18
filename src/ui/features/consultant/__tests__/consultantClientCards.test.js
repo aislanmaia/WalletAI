@@ -60,11 +60,23 @@ describe("toCardView", () => {
     expect(v.items[1].installments).toBe(" · 2/12x");
   });
 
-  it("é robusto a campos ausentes (sem fatura, sem itens, limite zero)", () => {
-    const v = toCardView({ id: 1, nome: "X", dig: "0000", limite: 0, disponivel: 0, analytics: null });
+  it("é robusto a campos ausentes (sem fatura, sem itens, sem limite)", () => {
+    const v = toCardView({ id: 1, nome: "X", dig: "0000", limite: null, disponivel: null, analytics: null });
     expect(v.invoiceTotal).toBe(0);
-    expect(v.usagePct).toBe(0);
     expect(v.items).toEqual([]);
+  });
+
+  it.each([null, undefined, 0])("limite não informado (%s): limite, disponível e uso nulos, nunca 0", (limite) => {
+    const v = toCardView({ id: 1, nome: "X", dig: "0000", limite, disponivel: limite, analytics: null });
+    expect(v.limit).toBeNull();
+    expect(v.available).toBeNull();
+    expect(v.usagePct).toBeNull();
+  });
+
+  it("limite esgotado é zero de verdade: disponível 0 e 100% usado", () => {
+    const v = toCardView({ id: 1, nome: "X", dig: "0000", limite: 3000, disponivel: 0, analytics: null });
+    expect(v.available).toBe(0);
+    expect(v.usagePct).toBe(100);
   });
 });
 
