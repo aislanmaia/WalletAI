@@ -22,6 +22,7 @@ import { ConsultantClientTransactionsTab } from "../../features/consultant/Consu
 import { ConsultantClientCardsTab } from "../../features/consultant/ConsultantClientCardsTab";
 import { ConsultantClientCategoriesTab } from "../../features/consultant/ConsultantClientCategoriesTab";
 import { ConsultantClientDebtsTab } from "../../features/consultant/ConsultantClientDebtsTab";
+import { ConsultantClientInvestmentsTab } from "../../features/consultant/ConsultantClientInvestmentsTab";
 import { Icon, useIsNarrow } from "../../features/consultant/consultantUi";
 import { resolveClientReportState } from "../../features/consultant/consultantClientReport";
 import { DEFAULT_CLIENT_REPORT_TAB, isClientReportTab } from "../../features/consultant/consultantReportTabs";
@@ -195,6 +196,10 @@ export function ConsultantClientReportPage() {
               narrow={narrow}
               onOpenCards={() => setTab("cards")}
             />
+          )}
+          {/* Investimentos (B13): lê e grava a carteira do cliente com autoria; o "hoje" é o da organização do cliente. */}
+          {tab === "investments" && (
+            <ConsultantClientInvestmentsTab organizationId={id} clientName={client?.client_name} today={clientToday} narrow={narrow} />
           )}
         </>
       )}

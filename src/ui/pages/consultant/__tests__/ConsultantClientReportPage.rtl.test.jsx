@@ -10,6 +10,7 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   useParams: () => currentParams,
   useSearch: () => currentSearch,
+  useRouter: () => undefined,
 }));
 
 vi.mock("../../../../api/consultant", () => ({
@@ -43,6 +44,8 @@ import { getByCategory } from "../../../../api/analytics";
 import { listGoalsForUi } from "../../../data/goalsAdapter.js";
 import { listCreditCardsForUi } from "../../../data/creditCardsAdapter.js";
 import { listDebts } from "../../../../api/debts";
+import apiClient from "../../../../api/client";
+import investmentsBase from "../../../../api/__fixtures__/investments/investments_portfolio_base.json";
 import debtFixtures from "../../../../api/__fixtures__/debt_family.example.json";
 import { ConsultantClientReportPage } from "../ConsultantClientReportPage.jsx";
 import { rangeForDashboardPreset } from "../../../features/dashboard/dashboardDateRange.js";
@@ -126,6 +129,43 @@ describe("ConsultantClientReportPage", () => {
     const tab = await screen.findByRole("tab", { name: "Dívidas" });
     expect(tab).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Parcelas ÷ renda")).toBeInTheDocument(); // the tab writes now (K8): no read-only badge
+  });
+
+  it("?tab=investments abre a aba Investimentos com a carteira DO CLIENTE, no hoje dele, sem período", async () => {
+    currentSearch = { tab: "investments" };
+    const calls = [];
+    const original = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = async (config) => {
+      calls.push({ url: String(config.url), params: config.params });
+      return { status: 200, statusText: "", data: JSON.parse(JSON.stringify(investmentsBase)), headers: {}, config };
+    };
+    try {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
+      renderPage();
+      const tab = await screen.findByRole("tab", { name: "Investimentos" });
+      expect(tab).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByText("Por instituição")).toBeInTheDocument();
+      expect(screen.getByText("Visto em 28/06/2026 · não muda com o período")).toBeInTheDocument();
+      const reads = calls.filter((c) => /\/investments$/.test(c.url));
+      expect(reads.length).toBeGreaterThan(0);
+      expect(reads.every((c) => c.params.organization_id === "a")).toBe(true);
+    } finally {
+      apiClient.defaults.adapter = original;
+    }
+  });
+
+  it("a carteira de investimentos só é lida com a aba aberta", async () => {
+    const calls = [];
+    const original = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = async (config) => { calls.push(String(config.url)); return { status: 200, statusText: "", data: {}, headers: {}, config }; };
+    try {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
+      renderPage();
+      await waitFor(() => expect(screen.getByText("3 de 5")).toBeInTheDocument());
+      expect(calls.some((u) => /\/investments/.test(u))).toBe(false);
+    } finally {
+      apiClient.defaults.adapter = original;
+    }
   });
 
   it("aba Dívidas: aparece, só busca quando ativa e usa a renda do card Renda mensal", async () => {
