@@ -19,5 +19,9 @@ export function InvestmentDetailPage({ isMobile = false, organizationId, positio
     else router?.navigate?.({ to: "/investments" });
   }, [organizationId, onNavigate, router]);
   if (changed) return null;
-  return <InvestmentDetailScreen key={`${organizationId}:${positionId}`} organizationId={organizationId} positionId={positionId} isMobile={isMobile} onNavigate={onNavigate} />;
+  return (
+    <div data-page="investment-detail" data-position-id={positionId} style={{ display: "contents" }}>
+      <InvestmentDetailScreen key={`${organizationId}:${positionId}`} organizationId={organizationId} positionId={positionId} isMobile={isMobile} onNavigate={onNavigate} />
+    </div>
+  );
 }
