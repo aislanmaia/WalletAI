@@ -199,7 +199,14 @@ describe("B4 · instituição da carteira", () => {
   it("'Informar um investimento' abre o cadastro com a instituição", async () => {
     render(page(XP));
     await userEvent.click(await screen.findByRole("button", { name: "+ Informar um investimento" }));
-    expect(navigate).toHaveBeenCalledWith({ to: "/investments/new/quick", search: { account: XP } });
+    expect(navigate).toHaveBeenCalledWith({ to: "/investments/new/quick", search: { account: XP, from: "account" } });
+  });
+
+  it("'O que tem aqui?' abre a declaração da conta e volta para a conta (from=account)", async () => {
+    render(page(XP));
+    const list = (await screen.findByText(/Investimentos · 4/)).closest("section");
+    await userEvent.click(within(list).getByText("O que tem aqui?"));
+    expect(navigate).toHaveBeenCalledWith({ to: `/investments/idle/${encodeURIComponent(XP)}`, search: { from: "account" } });
   });
 });
 
