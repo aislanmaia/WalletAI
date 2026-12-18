@@ -92,7 +92,8 @@ describe("ConsultantEvaluationDrawer — fidelidade ao contrato do backend", () 
     // Evidência é o que separa análise de chute — precisa aparecer.
     // `income_commitment` aparece 2x de propósito: como evidência e como watch_point.
     expect(screen.getAllByText(/income_commitment/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/card_debt_total/)).toBeInTheDocument();
+    // Card debt evidence now comes from the unified `list_credit_cards` tool (metric `total`).
+    expect(screen.getByTitle("Fonte: list_credit_cards")).toHaveTextContent("total: 18.500");
   });
 
   it("renders one chart per ChartSpec, picking the renderer from `type`", () => {
