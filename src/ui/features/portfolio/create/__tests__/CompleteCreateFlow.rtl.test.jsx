@@ -559,3 +559,24 @@ describe("round 5 · F43: sem origem, a instituição declarada se escolhe", () 
     expect(await screen.findByText("XP Investimentos")).toBeInTheDocument();
   });
 });
+
+describe("round 6 · completo", () => {
+  it("#1 com o E4 fora, escolher a XP (do E1) segue com account_id", async () => {
+    http = installCreateHttp({ over: [XP, { method: "GET", match: /^\/investments\/institution-suggestions$/, reply: () => fail(500) }] });
+    mount({ accountId: null });
+    fireEvent.click(await screen.findByRole("radio", { name: /XP Investimentos/ }));
+    click("Continuar");
+    expect(await screen.findByRole("heading", { name: "O que é?" })).toBeInTheDocument();
+    expect(screen.queryByText("Informe onde está o dinheiro.")).toBeNull();
+  });
+  it("#4 em “trocar”, Fechar volta ao passo anterior em vez de sair do fluxo", async () => {
+    http = installCreateHttp({ over: [XP] });
+    const { navigate } = mount();
+    await screen.findByText("XP Investimentos");
+    click("trocar");
+    await screen.findByRole("heading", { name: "Onde está o dinheiro?" });
+    click("Fechar");
+    expect(await screen.findByRole("heading", { name: "O que é?" })).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});

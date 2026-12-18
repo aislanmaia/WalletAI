@@ -640,3 +640,48 @@ describe("round 5 #4 · o idle nunca diz “Conferir valor”", () => {
     expect(screen.queryByText("Para mudar o valor, use Conferir valor.")).toBeNull();
   });
 });
+
+describe("round 6 · idle", () => {
+  const previewDown = { method: "POST", match: /bucket-declarations\/preview$/, reply: (c) => ((c.data.items ?? []).length ? fail(500) : previewReply(c)) };
+  it("#2 prévia falhou com itens: “O resto está parado mesmo” continua e a escolha vai no corpo", async () => {
+    let body;
+    http = installCreateHttp({ over: [XP(), previewDown, { method: "POST", match: /bucket-declarations$/, reply: (c) => { body = c.data; return { status: 201, data: declared() }; } }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await new Promise((r) => setTimeout(r, 500));
+    fireEvent.click(await screen.findByRole("radio", { name: /O resto está parado mesmo/ }));
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.acknowledge_rest).toBe(true);
+  });
+  it("#5 total do aviso vem das posições gravadas, mesmo com a prévia fora", async () => {
+    const two = declared({ positions: [{ position_id: "p1", name: "A", value: money("3000.00") }, { position_id: "p2", name: "B", value: money("1000.00") }] });
+    http = installCreateHttp({ over: [XP(), previewDown, { method: "POST", match: /bucket-declarations$/, reply: () => ({ status: 201, data: two }) }] });
+    mount();
+    await screen.findByRole("dialog");
+    await addTesouro();
+    await new Promise((r) => setTimeout(r, 500));
+    click("Salvar");
+    expect(await screen.findByText("2 investimentos entraram em Meus Investimentos: R$ 4.000,00")).toBeInTheDocument();
+  });
+  it("#6 ação sem código na bolsa não dispara prévia do rascunho", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "stock" } });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(http.calls.filter((c) => /bucket-declarations\/preview$/.test(c.path))).toHaveLength(0);
+  });
+  it("#7 ao trocar lista ↔ editor o foco fica dentro da janela", async () => {
+    http = installCreateHttp({ over: [XP(), PREVIEW] });
+    mount();
+    const dialog = await screen.findByRole("dialog");
+    click("+ Informar outro investimento");
+    await screen.findByRole("heading", { name: "Informar outro investimento" });
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    void dialog;
+  });
+});

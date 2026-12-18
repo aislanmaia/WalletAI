@@ -53,8 +53,10 @@ export function readNumber(text) {
     const decimalMark = lastComma > lastDot ? "," : ".";
     const thousandsMark = decimalMark === "," ? "." : ",";
     normalized = raw.split(thousandsMark).join("").replace(decimalMark, ".");
+  } else if (commas > 1) {
+    return { status: "invalid", decimal: null }; // “1,500,000”, “0,00,52”: ambíguo, não adivinha
   } else if (lastComma >= 0) {
-    normalized = commas > 1 ? raw.split(",").join("") : raw.replace(",", ".");
+    normalized = raw.replace(",", ".");
   } else if (thousandsDots) {
     normalized = raw.split(".").join("");
   } else if (dots > 1) {

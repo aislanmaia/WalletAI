@@ -45,6 +45,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   const [form, setForm] = useState({ name: "", selectedKey: null, placeKind: "bank_or_broker", suggestions: [] });
   const [value, setValue] = useState({ valueText: "", asOf: today, divide: false, fixedText: "", equityText: "" });
   const [errors, setErrors] = useState({});
+  const [listReady, setListReady] = useState(false);
   const [touched, setTouched] = useState(false); // a pessoa mexeu no “onde” (o nome que veio de ?account= não conta)
   const [serverSplit, setServerSplit] = useState(null);
   const [leaving, setLeaving] = useState(false);
@@ -123,13 +124,13 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
 
   const isStep1 = step === 1;
   const question = isStep1 ? askWhere : askHowMuch(shortName || "este lugar", isMobile);
-  const primary = isStep1 ? { label: "Continuar", onClick: next } : { label: pending ? "Salvando…" : "Salvar", onClick: submit, disabled: pending || currencyPending || Boolean(splitError) };
+  const primary = isStep1 ? { label: "Continuar", onClick: next, disabled: !listReady } : { label: pending ? "Salvando…" : "Salvar", onClick: submit, disabled: pending || currencyPending || Boolean(splitError) };
 
   return (
     <>
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={step} total={2} question={question} onBack={back} onClose={close} primary={primary} busy={pending} error={isStep1 ? null : saveError}>
         {isStep1 ? (
-          <InstitutionStep organizationId={organizationId} isMobile={isMobile} state={form} onChange={patchForm} errors={errors} onSuggestions={onSuggestions} />
+          <InstitutionStep organizationId={organizationId} isMobile={isMobile} state={form} onChange={patchForm} errors={errors} onSuggestions={onSuggestions} onSettled={setListReady} />
         ) : (
           <ValueStep isMobile={isMobile} value={value} onChange={patchValue} errors={errors} today={today} currency={currency ?? "BRL"} rest={rest} splitError={splitError} currencyError={currencyError} currencyKnown={!currencyPending} />
         )}

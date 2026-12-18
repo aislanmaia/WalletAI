@@ -423,3 +423,30 @@ describe("round 5 · F43: o seletor junta o E4 com as instituições declaradas 
     expect(body.new_account).toBeUndefined();
   });
 });
+
+describe("round 6 #1 · E4 falhou", () => {
+  const e4Down = { method: "GET", match: /^\/investments\/institution-suggestions$/, reply: () => fail(500) };
+  it("a XP declarada (do E1) escolhida com o E4 fora grava com account_id, sem criar conta duplicada", async () => {
+    let body;
+    http = installCreateHttp({ over: [e4Down, { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) }, post((c) => { body = c.data; return { status: 201, data: created() }; })] });
+    mount();
+    fireEvent.click(await screen.findByRole("radio", { name: /XP Investimentos/ }));
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em/ });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    type("Valor de hoje", "100,00");
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.account_id).toBe("acc-xp");
+    expect(body.new_account).toBeUndefined();
+  });
+  it("Continuar espera as sugestões chegarem", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/investments\/institution-suggestions$/, reply: gate.reply }] });
+    mount();
+    type("Onde está o dinheiro?", "XP Investimentos");
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    gate.release(ok(SUGGESTIONS));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled());
+  });
+});

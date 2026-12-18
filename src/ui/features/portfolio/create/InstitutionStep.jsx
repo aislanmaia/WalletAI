@@ -69,7 +69,7 @@ export function OptionGrid({ options, value, onChange, ariaLabel, columns = 2, d
  * tipo de lugar. `existingOnly` (passo da instituição do cadastro completo, Q-B5-1): só contas que já existem e a opção
  * “Sem instituição”, sem tipo de lugar (E6 não cria conta). `state` = `{ name, selectedKey, placeKind }`.
  */
-export function InstitutionStep({ organizationId, isMobile = false, state, onChange, errors = {}, existingOnly = false, onSuggestions = null }) {
+export function InstitutionStep({ organizationId, isMobile = false, state, onChange, errors = {}, existingOnly = false, onSuggestions = null, onSettled = null }) {
   const suggestions = useKeyedResource({
     key: portfolioRequestKey("institution-suggestions", organizationId),
     load: () => listInstitutionSuggestions(organizationId),
@@ -81,7 +81,12 @@ export function InstitutionStep({ organizationId, isMobile = false, state, onCha
   const onSuggestionsRef = React.useRef(onSuggestions);
   onSuggestionsRef.current = onSuggestions;
   const portfolioSettled = portfolio.status === "ready" || portfolio.status === "error";
-  React.useEffect(() => { if (suggestions.status === "ready" && portfolioSettled) onSuggestionsRef.current?.(joined); }, [suggestions.status, portfolioSettled, joined]);
+  // A lista junta vai ao pai a cada mudança (inclusive com o E4 fora: a declarada do E1 ainda se resolve).
+  React.useEffect(() => { onSuggestionsRef.current?.(joined); }, [joined]);
+  const e4Settled = suggestions.status === "ready" || suggestions.status === "error";
+  const onSettledRef = React.useRef(onSettled);
+  onSettledRef.current = onSettled;
+  React.useEffect(() => { onSettledRef.current?.(e4Settled && portfolioSettled); }, [e4Settled, portfolioSettled]);
   const options = suggestionOptions(known, state.name);
   const tail = existingOnly ? { key: NONE_INSTITUTION_KEY, label: "Sem instituição", hint: "o investimento fica sem conta" } : OTHER_INSTITUTION;
   const list = [...options, tail];

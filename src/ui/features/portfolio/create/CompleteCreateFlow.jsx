@@ -55,6 +55,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const [chosen, setChosen] = useState({ accountId: originAccountId, none: false });
   const [institutionForm, setInstitutionForm] = useState({ name: "", selectedKey: null, placeKind: "bank_or_broker" });
   const [suggestions, setSuggestions] = useState([]);
+  const [listReady, setListReady] = useState(false);
   const [form, setForm] = useState(() => emptyInvestment(today));
   const [stepKey, setStepKey] = useState(originAccountId ? "type" : "institution");
   const [errors, setErrors] = useState({});
@@ -108,7 +109,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const previewLoading = Boolean(previewBody) && preview.status === "loading";
 
   const dirty = Boolean(form.appliedText || form.valueText || form.ticker || form.name || institutionForm.name);
-  const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
+  const close = useCallback(() => { if (changing) setChanging(false); else if (dirty) setLeaving(true); else navigate(returnPath); }, [changing, dirty, navigate, returnPath]);
   const back = useCallback(() => { if (changing) setChanging(false); else if (index <= 0) close(); else setStepKey(steps[index - 1]); }, [changing, index, steps, close]);
 
   // Os passos de campos leem dinheiro: sem a moeda não há como ler (Continuar espera, nunca um “BRL” por falta).
@@ -217,7 +218,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const question = current === "terms" ? termsTitle(form.productType) : TITLES[current];
   const primary = isLast
     ? { label: pending ? "Salvando…" : "Salvar investimento", onClick: submit, disabled: pending || previewLoading || !currencyKnown }
-    : { label: "Continuar", onClick: next, disabled: needsCurrency && !currencyKnown };
+    : { label: "Continuar", onClick: next, disabled: (needsCurrency && !currencyKnown) || (current === "institution" && !listReady) };
 
   const currencyAlert = !currencyKnown && base.status === "error" && (current === "terms" || current === "value") ? (
     <div role="alert" style={{ ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start" }}>
@@ -228,7 +229,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   let body = null;
   if (current === "institution") {
     body = <InstitutionStep organizationId={organizationId} isMobile={isMobile} existingOnly state={institutionForm} errors={errors}
-      onChange={(c) => { setInstitutionForm((f) => ({ ...f, ...c })); setErrors({}); }} onSuggestions={setSuggestions} />;
+      onChange={(c) => { setInstitutionForm((f) => ({ ...f, ...c })); setErrors({}); }} onSuggestions={setSuggestions} onSettled={setListReady} />;
   } else if (current === "type") {
     body = (
       <>

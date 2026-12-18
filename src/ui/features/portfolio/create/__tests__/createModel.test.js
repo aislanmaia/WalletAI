@@ -421,3 +421,12 @@ describe("D1 · readAmountParam aceita o número que a URL traz", () => {
     expect(readAmountParam(Number.NaN)).toBeNull();
   });
 });
+
+describe("round 6 #3 · duas ou mais vírgulas sem ponto são ambíguas: recusa", () => {
+  it.each(["0,00,52", "1,500,000", "1,2,3"])("%s é recusado", (t) => {
+    expect(readNumber(t)).toEqual({ status: "invalid", decimal: null });
+  });
+  it.each([["1,5", "1.5"], ["1,234.56", "1234.56"], ["1.234.567,89", "1234567.89"]])("%s continua valendo", (t, d) => {
+    expect(readNumber(t)).toEqual({ status: "ok", decimal: d });
+  });
+});
