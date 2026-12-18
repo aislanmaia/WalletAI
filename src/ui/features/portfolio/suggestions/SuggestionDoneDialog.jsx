@@ -97,7 +97,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
         if (!createdRef.current) { const failure = new Error("create-account"); failure.createAccountFailed = true; throw failure; }
       }
       changes.account_id = createdRef.current;
-    } else if (form.where !== initial.where) changes.account_id = form.where;
+    } else if (form.where !== (card?.account_id ?? "")) changes.account_id = form.where; // o que a sugestão já traz fica com o servidor
     const body = fulfillBody({ value: form.value, asOf: form.asOf, currency, changes, excessAnswer });
     const signature = JSON.stringify(body);
     if (keyRef.current.signature !== signature) keyRef.current = { signature, key: newIdempotencyKey() };
