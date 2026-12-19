@@ -44,12 +44,15 @@ export interface IncomeConversionPreview {
 
 export type ConversionDecision = 'convert' | 'keep';
 
-/** O `undo` do §4.1: a tela chama E20c pelo `review_id`, não reenvia este objeto. */
+/**
+ * O `undo` do §4.1. No E20 o servidor só devolve `POST` + o caminho fixo do E20c (`_undo` no router), sem corpo: por isso o tipo
+ * é estreito e a tela chama `undoIncomeConversion` pelo `review_id` (rota documentada no FRONTEND_API_GUIDE), não reenvia este objeto.
+ */
 export interface IncomeConversionDecided {
   review_id: string;
   transaction_id: number;
   decision: ConversionDecision;
-  undo: { method: 'POST' | 'DELETE'; path: string; body: Record<string, unknown> | null };
+  undo: { method: 'POST'; path: string; body: null };
 }
 
 export interface IncomeConversionUndone {

@@ -138,7 +138,7 @@ export const DebtBadge = ({ label, debtId, spec, onOpenDebt = null, block = fals
    As props aguentam a comparação rasa: os callbacks são `useCallback`,
    `quickActions` é `useMemo`, e `anchorCovering` devolve a âncora existente ou
    `null`, nunca um objeto novo. */
-export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
+export const TxRow = memo(({ tx, displayTx = null, isMobile, isSelected, onSelect, coveringAnchor,
   rowHeight = 48, showDate = true, dateLabel = "", quickActions = null,
   readOnly = false, displayValue = null,
   /* Dívidas (B7): o selo é link para a dívida quando a página passa isto. */
@@ -175,6 +175,9 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
   /* §28: esta linha está esperando o servidor terminar uma ação dela. */
   busy = false,
   born = false }) => {
+  /* `tx` é o lançamento de verdade (vai a todo callback); `displayTx` só muda o que se DESENHA (descrição e meta da linha
+     convertida, B7 CV8). Nada que a pessoa edite, duplique ou exclua pode ler a descrição de exibição. */
+  const view = displayTx ?? tx;
   const isRefund   = tx.type === "refund";
   /* Movimentação de dívida (TX13/TX14/TX16): "Empréstimo recebido" entra na conta (+, verde); o abatimento sai (−). */
   const isMovement = tx.kind === "debtMovement";
@@ -203,7 +206,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
   // carrega os 4 dígitos, que só fazem sentido colados nele.
   const methodLine = isCredito
     ? `Crédito${tx.parcela?.cartao ? " ●● " + (tx.parcela.cartao.split("••")[1] || "").trim() : ""}`
-    : tx.method;
+    : view.method;
 
   const iconPx = dense ? 22 : rowHeight <= 50 ? 28 : 30;
   const accountLabel = tx.accountLabel || tx.contaLabel || "";
@@ -305,7 +308,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
               <button type="button"
                 tabIndex={swipeOpen ? 0 : -1}
                 onClick={(e) => { e.stopPropagation(); swipe.close(); quickActions?.onSettle(tx); }}
-                aria-label={tx.settled ? settleCopy.undoAria(tx.desc) : settleCopy.markAria(tx.desc)}
+                aria-label={tx.settled ? settleCopy.undoAria(view.desc) : settleCopy.markAria(view.desc)}
                 style={{ ...G, flex:1, display:"flex", flexDirection:"column", alignItems:"center",
                   justifyContent:"center", gap:3, border:"none", background:T.green, color:"#fff",
                   fontSize:11, fontWeight:700, cursor:"pointer" }}>
@@ -316,7 +319,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
             <button type="button"
               tabIndex={swipeOpen ? 0 : -1}
               onClick={(e) => { e.stopPropagation(); swipe.close(); quickActions?.onDelete(tx); }}
-              aria-label={`Excluir ${tx.desc}`}
+              aria-label={`Excluir ${view.desc}`}
               style={{ ...G, flex:1, display:"flex", flexDirection:"column", alignItems:"center",
                 justifyContent:"center", gap:3, border:"none", background:T.red, color:"#fff",
                 fontSize:11, fontWeight:700, cursor:"pointer" }}>
@@ -357,7 +360,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
         data-tx-row={tx.id}
         aria-busy={busy || undefined}
         aria-expanded={readOnly ? undefined : isSelected}
-        aria-label={readOnly ? `${tx.desc}, ${isRefund ? "estorno" : "compra"} de ${shownValue} em ${tx.date}` : `${tx.desc}, ${kindLabel} de ${shownValue} em ${tx.date}`}
+        aria-label={readOnly ? `${view.desc}, ${isRefund ? "estorno" : "compra"} de ${shownValue} em ${tx.date}` : `${view.desc}, ${kindLabel} de ${shownValue} em ${tx.date}`}
         style={{ display:"grid", gridTemplateColumns:"28px minmax(0,1fr) auto",
           alignItems:"center", gap:10,
           /* `minHeight` e não `height`: com a terceira linha a altura cresce e um
@@ -390,7 +393,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
         <div style={{ minWidth:0 }}>
           <div style={{ ...G, fontSize:12.5, fontWeight:600, color:T.ink, lineHeight:1.3,
             overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-            {tx.desc}
+            {view.desc}
           </div>
           <div style={{ ...G, fontSize:MICRO_PX, color:T.inkGhost, lineHeight:1.35,
             display:"flex", gap:5, overflow:"hidden", whiteSpace:"nowrap" }}>
@@ -485,7 +488,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
       tabIndex={readOnly ? undefined : isRovingStop ? 0 : -1}
       aria-busy={busy || undefined}
       aria-expanded={readOnly ? undefined : isSelected}
-      aria-label={readOnly ? `${tx.desc}, ${isRefund ? "estorno" : "compra"} de ${shownValue} em ${tx.date}` : `${tx.desc}, ${kindLabel} de ${shownValue} em ${tx.date}`}
+      aria-label={readOnly ? `${view.desc}, ${isRefund ? "estorno" : "compra"} de ${shownValue} em ${tx.date}` : `${view.desc}, ${kindLabel} de ${shownValue} em ${tx.date}`}
       style={{ display:"grid", gridTemplateColumns: columns,
         alignItems:"center", gap: dense ? 9 : 11,
         /* Carteira (B7): com a etiqueta da oferta a célula da categoria pode quebrar em duas linhas; só esta linha cresce. */
@@ -522,7 +525,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           lineHeight:1.25, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
           display:"flex", alignItems:"center", gap:6 }}>
           <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-            {tx.desc}
+            {view.desc}
           </span>
           {hasRefundsLinked && !isRefund && (
             <Tip label={`${tx.refundsSummary.count} estorno${tx.refundsSummary.count !== 1 ? "s" : ""} relacionado${tx.refundsSummary.count !== 1 ? "s" : ""} · ${fmtValorDaLinha(tx.refundsSummary.totalValue, tx.currency)} abatido${tx.refundsSummary.totalValue !== 1 ? "s" : ""}`}>
@@ -700,7 +703,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           <div className="fincla-quick">
             {tx.settleable && (
               <QuickAction
-                label={tx.settled ? settleCopy.undoAria(tx.desc) : settleCopy.markAria(tx.desc)}
+                label={tx.settled ? settleCopy.undoAria(view.desc) : settleCopy.markAria(view.desc)}
                 text={tx.settled ? "Desfazer" : settleCopy.markShort}
                 tone="green"
                 showText={showActionLabels}
@@ -710,7 +713,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
               </QuickAction>
             )}
             <QuickAction
-              label={`Editar ${tx.desc}`}
+              label={`Editar ${view.desc}`}
               text="Editar"
               showText={showActionLabels}
               onClick={(e) => { e.stopPropagation(); quickActions.onEdit(tx); }}
@@ -719,7 +722,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
             </QuickAction>
             {quickActions.onDuplicate && (
               <QuickAction
-                label={`Duplicar ${tx.desc}`}
+                label={`Duplicar ${view.desc}`}
                 text="Duplicar"
                 showText={showActionLabels}
                 onClick={(e) => { e.stopPropagation(); quickActions.onDuplicate(tx); }}
@@ -728,7 +731,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
               </QuickAction>
             )}
             <QuickAction
-              label={`Excluir ${tx.desc}`}
+              label={`Excluir ${view.desc}`}
               text="Excluir"
               tone="red"
               showText={showActionLabels}

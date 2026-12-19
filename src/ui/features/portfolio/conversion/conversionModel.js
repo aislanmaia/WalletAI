@@ -10,6 +10,8 @@ const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "jul
 
 /** Falha de qualquer escrita do convite (B7 §5 Erro). */
 export const CONVERSION_ERROR_TEXT = "Não foi possível converter. Tente de novo.";
+/** O preview não carregou (derivado, novo; rodada 3): o convite não pode prometer o que não tem. */
+export const LOAD_ERROR_TEXT = "Não foi possível carregar o convite. Tente de novo.";
 /** Falha ao desfazer pelo aviso (derivado, novo): o aviso fica e o Desfazer tenta de novo. */
 export const UNDO_FAILED_TEXT = "Não foi possível desfazer. Tente de novo.";
 /** Aviso de "Deixar como receita" (CV; Q-B7-2 / Q-C3). */
@@ -34,11 +36,14 @@ export const isYieldConverted = (tx) => tx?.investmentYield?.status === "convert
  */
 export function buildEffect(preview, txDateYmd) {
   const inst = preview.institution_name;
+  // Mês desconhecido: a parte "de {mês}" sai; nunca se imprime "null".
+  const of = (m) => (m ? ` de ${m}` : "");
+  const em = (m) => (m ? ` em ${m}` : "");
   const incomeMonth = monthName(preview.income_month);
   const gainMonth = monthName(txDateYmd) ?? incomeMonth;
   const parts = {
-    income: [`Receitas de ${incomeMonth}: ${fmtMoney(preview.income_before)} → `, fmtMoney(preview.income_after)],
-    gain: preview.institution_month_gain == null ? null : [`${inst} rendeu em ${gainMonth}: `, fmtSignedMoney(preview.institution_month_gain)],
+    income: [`Receitas${of(incomeMonth)}: ${fmtMoney(preview.income_before)} → `, fmtMoney(preview.income_after)],
+    gain: preview.institution_month_gain == null ? null : [`${inst} rendeu${em(gainMonth)}: `, fmtSignedMoney(preview.institution_month_gain)],
     value: preview.institution_value == null ? null : [`${inst}: valor continua `, fmtMoney(preview.institution_value)],
   };
   const text = (p) => (p ? p.join("") : null);
@@ -73,5 +78,7 @@ export function rowViewOf(tx) {
 }
 
 /** CV10 / CV-M7: o aviso depois de converter. O mês é o `income_month` do servidor (R-CV5). */
-export const convertedNoticeText = (institutionName, incomeMonth) =>
-  `Agora conta como rendimento: ${institutionName}. Saiu das receitas de ${monthName(incomeMonth)}.`;
+export const convertedNoticeText = (institutionName, incomeMonth) => {
+  const month = monthName(incomeMonth);
+  return `Agora conta como rendimento: ${institutionName}. Saiu das receitas${month ? ` de ${month}` : ""}.`;
+};

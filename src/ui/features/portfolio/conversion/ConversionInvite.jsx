@@ -3,7 +3,7 @@ import { MOTION, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { CollapsibleSection } from "../../../components/primitives.jsx";
 import { G, TYPE } from "../../../typography";
 import { decideIncomeConversion, getIncomeConversionPreview, undoIncomeConversion } from "../../../../api/incomeConversions";
-import { UNDO_FAILED_TEXT, buildEffect, CONVERSION_ERROR_TEXT, convertedNoticeText, isYieldCandidate, isYieldConverted, KEEP_NOTICE_TEXT } from "./conversionModel.js";
+import { LOAD_ERROR_TEXT, UNDO_FAILED_TEXT, buildEffect, CONVERSION_ERROR_TEXT, convertedNoticeText, isYieldCandidate, isYieldConverted, KEEP_NOTICE_TEXT } from "./conversionModel.js";
 
 /**
  * Convite de conversão em Transações (SPEC-telas B7). Entra na sanfona da linha entre os 6 campos e a fila de botões.
@@ -74,33 +74,56 @@ const wireStatus = (error) => error?.response?.status ?? null;
  * `onDecided({ decision, reviewId, text })`: a escrita deu certo (a página mostra o aviso com Desfazer e refaz a lista).
  * `onStale()`: 409, a oferta já foi decidida em outra aba ou pela consultora (a página refaz a lista).
  */
-export function ConversionInvite({ tx, organizationId, isMobile = false, inline = true, onDecided, onStale }) {
+export function ConversionInvite({ tx, organizationId, isMobile = false, inline = true, onDecided, onExited, onStale }) {
   const candidate = isYieldCandidate(tx);
+  // A identidade da oferta, nunca a do objeto: a lista recarregada traz um objeto novo para a MESMA oferta (revisão #523, 2 e 3).
+  const offerKey = `${organizationId}:${tx?.id}:${tx?.investmentYield?.status}:${tx?.investmentYield?.review_id ?? ""}`;
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(false);
   const [gone, setGone] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const exitTimer = useRef(null);
+  // Ofertas que o servidor já disse vencidas (409): não se pergunta nem se avisa de novo enquanto a lista ainda as mostrar.
+  const staleOffers = useRef(new Set());
+  useEffect(() => { alive.current = true; return () => { alive.current = false; clearTimeout(exitTimer.current); }; }, []);
 
-  // Uma nova leitura da lista (Desfazer, recarga) traz o lançamento de novo: o convite volta ao começo.
-  useEffect(() => { setGone(false); setLeaving(false); setBusy(null); setError(false); }, [tx]);
+  // Só uma OFERTA diferente leva o convite ao começo; uma recarga da mesma oferta não zera o "gravando".
+  useEffect(() => { setGone(staleOffers.current.has(offerKey)); setLeaving(false); setBusy(null); setError(false); setLoadFailed(false); }, [offerKey]);
+
+  const markStale = () => { staleOffers.current.add(offerKey); setGone(true); onStale?.(); };
 
   // O efeito vem do servidor antes do botão (R-CV2); a prévia antiga fica enquanto a nova chega.
   useEffect(() => {
-    if (!candidate || !organizationId) return undefined;
+    if (!candidate || !organizationId || staleOffers.current.has(offerKey)) return undefined;
     const controller = new AbortController();
     getIncomeConversionPreview(organizationId, tx.id, { signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setPreview(data); })
-      // Preview que falha por outro motivo que não 409: o convite não aparece. A SPEC (B7 §5) não define este caso; a Receita
-      // segue como está e a pessoa pode tentar de novo reabrindo a linha.
-      .catch((e) => { if (!controller.signal.aborted && wireStatus(e) === 409) { setGone(true); onStale?.(); } });
+      .then((data) => { if (!controller.signal.aborted) { setPreview(data); setLoadFailed(false); } })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        if (wireStatus(e) === 409) markStale();
+        // A SPEC (B7 §5) não define a falha do preview que não seja 409. Decisão do orquestrador (rodada 3): uma linha curta
+        // no lugar do convite, com "Tentar de novo"; a Receita segue como está.
+        else setLoadFailed(true);
+      });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candidate, organizationId, tx]);
+  }, [candidate, offerKey, attempt]);
 
-  if (!candidate || gone || !preview) return null;
+  if (!candidate || gone) return null;
+  if (!preview && loadFailed) {
+    return (
+      <div role="alert" data-spec="CV3-LOAD-ERROR"
+        style={{ ...G, ...TYPE.support, color: T.redDeep, margin: slotMargin(inline, isMobile), display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8] }}>
+        <span>{LOAD_ERROR_TEXT}</span>
+        <Button primary isMobile={isMobile} onClick={() => { setLoadFailed(false); setAttempt((n) => n + 1); }}>Tentar de novo</Button>
+      </div>
+    );
+  }
+  if (!preview) return null;
   const effect = buildEffect(preview, tx.paidOn ?? tx.dateIsoForEdit);
 
   const decide = async (decision) => {
@@ -110,18 +133,18 @@ export function ConversionInvite({ tx, organizationId, isMobile = false, inline 
     try {
       const done = await decideIncomeConversion(organizationId, tx.id, decision);
       if (!alive.current) return;
+      const result = { decision, reviewId: done.review_id, organizationId, text: decision === "convert" ? convertedNoticeText(preview.institution_name, preview.income_month) : KEEP_NOTICE_TEXT };
       const exit = conversionExitMs();
-      if (exit === 0) setGone(true);
-      else { setLeaving(true); setTimeout(() => { if (alive.current) setGone(true); }, exit); }
-      onDecided?.({
-        decision,
-        reviewId: done.review_id,
-        text: decision === "convert" ? convertedNoticeText(preview.institution_name, preview.income_month) : KEEP_NOTICE_TEXT,
-      });
+      if (exit === 0) { setGone(true); onExited?.(result); }
+      else {
+        setLeaving(true);
+        exitTimer.current = setTimeout(() => { if (alive.current) { setGone(true); onExited?.(result); } }, exit);
+      }
+      onDecided?.(result);
     } catch (e) {
       if (!alive.current) return;
       setBusy(null);
-      if (wireStatus(e) === 409) { setGone(true); onStale?.(); } else setError(true);
+      if (wireStatus(e) === 409) markStale(); else setError(true);
     }
   };
 
@@ -174,8 +197,10 @@ export function ConvertedUndo({ tx, organizationId, isMobile = false, inline = t
     try {
       await undoIncomeConversion(organizationId, reviewId);
       onUndone?.();
-    } catch {
-      setError(true);
+    } catch (e) {
+      // 404 REVIEW_NOT_FOUND / 409: a conversão já não existe (desfeita em outra aba ou pela consultora). A lista é que está velha.
+      if ([404, 409].includes(wireStatus(e))) onUndone?.();
+      else setError(true);
     } finally {
       setBusy(false);
     }
@@ -198,13 +223,17 @@ export function ConvertedUndo({ tx, organizationId, isMobile = false, inline = t
  */
 export function useConversionNotice({ organizationId, setUndoToast, reload }) {
   const previous = useRef(organizationId);
+  // A organização de AGORA: o que termina depois da troca é da anterior e não pode reabrir aviso nem recarregar a lista nova.
+  const current = useRef(organizationId);
+  current.current = organizationId;
   useEffect(() => {
     if (previous.current !== organizationId) setUndoToast((t) => (t?.conversion ? null : t));
     previous.current = organizationId;
   }, [organizationId, setUndoToast]);
 
-  const onDecided = ({ reviewId, text }) => {
-    setUndoToast({ id: `conversion:${reviewId}`, label: text, nota: null, conversion: { reviewId, organizationId, text } });
+  const onDecided = ({ reviewId, text, organizationId: org = organizationId }) => {
+    if (org !== current.current) return;
+    setUndoToast({ id: `conversion:${reviewId}`, label: text, nota: null, conversion: { reviewId, organizationId: org, text } });
     reload?.();
   };
   const undo = async (toast) => {
@@ -212,8 +241,9 @@ export function useConversionNotice({ organizationId, setUndoToast, reload }) {
     setUndoToast(null);
     try {
       await undoIncomeConversion(org, reviewId);
-      reload?.();
+      if (org === current.current) reload?.();
     } catch {
+      if (org !== current.current) return;
       setUndoToast({ id: `conversion:${reviewId}:failed`, label: UNDO_FAILED_TEXT, nota: null, conversion: { reviewId, organizationId: org, text } });
     }
   };

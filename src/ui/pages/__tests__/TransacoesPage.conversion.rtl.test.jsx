@@ -308,3 +308,47 @@ describe("coluna de categoria (CV1)", () => {
     expect(tag.style.overflow).toBe("hidden");
   });
 });
+
+describe("linha convertida: os callbacks recebem o lançamento original (revisão #523, 1)", () => {
+  beforeEach(() => { transactionsList = [CONVERTED, PLAIN]; });
+  it("Editar, pela ação rápida e pela tecla E, recebe a descrição REAL, nunca 'Rendimento · Nubank'", async () => {
+    const onEditTx = vi.fn();
+    const { container } = renderPage({ onEditTx, onDuplicateTx: vi.fn() });
+    await waitFor(() => expect(container.querySelector('[data-tx-row="201"]')).not.toBeNull());
+    const row = container.querySelector('[data-tx-row="201"]');
+    await userEvent.click(within(row).getByRole("button", { name: /^Editar / }));
+    expect(onEditTx).toHaveBeenLastCalledWith(expect.objectContaining({ id: 201, desc: "Rendimento" }));
+    onEditTx.mockClear();
+    await userEvent.click(row);
+    await screen.findByRole("region", { name: /Detalhes de/ });
+    await userEvent.keyboard("e");
+    expect(onEditTx).toHaveBeenCalledTimes(1);
+    expect(onEditTx.mock.calls[0][0].desc).toBe("Rendimento");
+  });
+  it("Duplicar copia a descrição real", async () => {
+    const onDuplicateTx = vi.fn();
+    const { container } = renderPage({ onDuplicateTx });
+    await waitFor(() => expect(container.querySelector('[data-tx-row="201"]')).not.toBeNull());
+    await userEvent.click(within(container.querySelector('[data-tx-row="201"]')).getByRole("button", { name: /^Duplicar / }));
+    expect(onDuplicateTx.mock.calls[0][0]).toMatchObject({ id: 201, desc: "Rendimento" });
+  });
+  it("a pergunta de excluir mostra a descrição real", async () => {
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector('[data-tx-row="201"]')).not.toBeNull());
+    await userEvent.click(within(container.querySelector('[data-tx-row="201"]')).getByRole("button", { name: /^Excluir / }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toContain("Rendimento");
+    expect(dialog.textContent).not.toContain("Nubank");
+  });
+});
+
+describe("a sanfona não fecha outra linha (revisão #523, 4)", () => {
+  it("abrir outra linha dentro dos 220 ms depois de converter mantém a nova aberta", async () => {
+    const { container } = renderPage();
+    await openRow(container, "201");
+    await userEvent.click(await screen.findByRole("button", { name: "Contar como rendimento" }));
+    await userEvent.click(container.querySelector('[data-tx-row="202"]'));
+    await new Promise((r) => setTimeout(r, 450));
+    expect(screen.getByRole("region", { name: /Detalhes de Salário/ })).toBeTruthy();
+  });
+});

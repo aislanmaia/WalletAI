@@ -13,7 +13,8 @@ vi.mock("../../../../../api/incomeConversions", () => ({
   undoIncomeConversion: (...a) => undoMock(...a),
 }));
 
-import { ConversionInvite, ConvertedUndo, YieldTag } from "../ConversionInvite.jsx";
+import { renderHook } from "@testing-library/react";
+import { ConversionInvite, ConvertedUndo, YieldTag, useConversionNotice } from "../ConversionInvite.jsx";
 import preview from "../../../../../api/__fixtures__/investments/income_conversion_preview.json";
 
 const CAND = { status: "candidate", review_id: null, institution_name: "Nubank", author_label: null };
@@ -96,7 +97,7 @@ describe("convite: escrever (E20b)", () => {
     const { container } = show({ onDecided });
     await userEvent.click(await screen.findByRole("button", { name: "Contar como rendimento" }));
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith({
-      decision: "convert", reviewId: "rev-1", text: "Agora conta como rendimento: Nubank. Saiu das receitas de outubro.",
+      decision: "convert", reviewId: "rev-1", organizationId: "org-1", text: "Agora conta como rendimento: Nubank. Saiu das receitas de outubro.",
     }));
     // O convite recolhe (CollapsibleSection) e só então sai do DOM; nunca depende de onAnimationEnd.
     await waitFor(() => expect(container.innerHTML).toBe(""));
@@ -121,7 +122,7 @@ describe("convite: escrever (E20b)", () => {
     show({ onDecided });
     await userEvent.click(await screen.findByRole("button", { name: "Deixar como receita" }));
     expect(decideMock).toHaveBeenCalledWith("org-1", 101, "keep");
-    await waitFor(() => expect(onDecided).toHaveBeenCalledWith({ decision: "keep", reviewId: "rev-1", text: "Convite dispensado." }));
+    await waitFor(() => expect(onDecided).toHaveBeenCalledWith({ decision: "keep", reviewId: "rev-1", organizationId: "org-1", text: "Convite dispensado." }));
   });
   it("erro 5xx: linha em T.redDeep, botões voltam, convite continua", async () => {
     decideMock.mockRejectedValue(wireError(500));
@@ -196,5 +197,87 @@ describe("Desfazer conversão (CV8, E20c)", () => {
   it("candidata ou sem oferta: nada", () => {
     const { container } = render(<ConvertedUndo tx={tx()} organizationId="org-1" />);
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("lista recarregada com o mesmo lançamento (revisão #523, 2 e 3)", () => {
+  it("409 no preview com a lista ainda dizendo 'candidate': pergunta e avisa UMA vez, sem laço", async () => {
+    previewMock.mockRejectedValue(wireError(409));
+    const onStale = vi.fn();
+    const view = show({ onStale });
+    await waitFor(() => expect(onStale).toHaveBeenCalledTimes(1));
+    for (let i = 0; i < 3; i++) { view.rerender(<ConversionInvite tx={tx()} organizationId="org-1" onDecided={vi.fn()} onStale={onStale} />); await new Promise((r) => setTimeout(r, 20)); }
+    expect(previewMock).toHaveBeenCalledTimes(1);
+    expect(onStale).toHaveBeenCalledTimes(1);
+  });
+  it("uma recarga no meio da gravação não zera o 'gravando' nem libera clique duplo", async () => {
+    let finish;
+    decideMock.mockReturnValue(new Promise((r) => { finish = r; }));
+    const props = { organizationId: "org-1", onDecided: vi.fn(), onStale: vi.fn() };
+    const view = render(<ConversionInvite tx={tx()} {...props} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Contar como rendimento" }));
+    view.rerender(<ConversionInvite tx={tx()} {...props} />);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.every((b) => b.disabled)).toBe(true);
+    await userEvent.click(buttons[0]);
+    expect(decideMock).toHaveBeenCalledTimes(1);
+    expect(previewMock).toHaveBeenCalledTimes(1);
+    finish({ review_id: "rev-1" });
+  });
+  it("uma oferta que volta (outro review/status) refaz o preview", async () => {
+    const props = { organizationId: "org-1", onDecided: vi.fn(), onStale: vi.fn() };
+    const view = render(<ConversionInvite tx={tx()} {...props} />);
+    await screen.findByRole("note");
+    view.rerender(<ConversionInvite tx={tx({ id: 102 })} {...props} />);
+    await waitFor(() => expect(previewMock).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("preview que falha sem ser 409 (revisão #523, 6)", () => {
+  it("mostra a linha curta com 'Tentar de novo', que refaz o preview e traz o convite", async () => {
+    previewMock.mockRejectedValueOnce(wireError(500));
+    show();
+    expect(await screen.findByText("Não foi possível carregar o convite. Tente de novo.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Contar como rendimento" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("button", { name: "Contar como rendimento" })).toBeTruthy();
+    expect(previewMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Desfazer conversão com a conversão já desfeita (revisão #523, 7)", () => {
+  const converted = tx({ investmentYield: { ...CAND, status: "converted", review_id: "rev-9" } });
+  it.each([404, 409])("%i: recarrega a lista e não diz 'Tente de novo'", async (status) => {
+    undoMock.mockRejectedValue(wireError(status));
+    const onUndone = vi.fn();
+    render(<ConvertedUndo tx={converted} organizationId="org-1" onUndone={onUndone} />);
+    await userEvent.click(screen.getByRole("button", { name: "Desfazer conversão" }));
+    await waitFor(() => expect(onUndone).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Tente de novo/)).toBeNull();
+  });
+});
+
+describe("troca de organização com escrita em voo (revisão #523, 5)", () => {
+  const toast = (org) => ({ id: "t", label: "x", conversion: { reviewId: "r1", organizationId: org, text: "x" } });
+  it("um Desfazer que falha depois da troca não reabre aviso da organização antiga", async () => {
+    let fail;
+    undoMock.mockReturnValue(new Promise((_, rej) => { fail = rej; }));
+    const setUndoToast = vi.fn();
+    const hook = renderHook(({ org }) => useConversionNotice({ organizationId: org, setUndoToast, reload: vi.fn() }), { initialProps: { org: "org-1" } });
+    const running = hook.result.current.undo(toast("org-1"));
+    hook.rerender({ org: "org-2" });
+    setUndoToast.mockClear();
+    fail(wireError(500));
+    await running;
+    expect(setUndoToast).not.toHaveBeenCalled();
+  });
+  it("uma decisão que termina depois da troca não põe aviso nem recarrega", () => {
+    const setUndoToast = vi.fn(); const reload = vi.fn();
+    const hook = renderHook(({ org }) => useConversionNotice({ organizationId: org, setUndoToast, reload }), { initialProps: { org: "org-1" } });
+    hook.rerender({ org: "org-2" });
+    setUndoToast.mockClear();
+    hook.result.current.onDecided({ decision: "convert", reviewId: "r", text: "t", organizationId: "org-1" });
+    expect(setUndoToast).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
   });
 });

@@ -47,7 +47,7 @@ import { TransactionsStats } from "../features/transactions/TransactionsStats.js
 import { TransactionsSummarySheet } from "../features/transactions/TransactionsSummarySheet.jsx";
 import { useSwipeActions } from "../features/transactions/useSwipeActions.js";
 import { UndoToast } from "../features/transactions/UndoToast.jsx";
-import { ConversionInvite, ConvertedUndo, useConversionNotice, conversionExitMs } from "../features/portfolio/conversion/ConversionInvite.jsx";
+import { ConversionInvite, ConvertedUndo, useConversionNotice } from "../features/portfolio/conversion/ConversionInvite.jsx";
 import { rowViewOf } from "../features/portfolio/conversion/conversionModel.js";
 import { TransactionsFilterChips } from "../features/transactions/filters/TransactionsFilterChips.jsx";
 import { Tip } from "../components/Tip.jsx";
@@ -643,11 +643,9 @@ const DetailPanel = ({
       {conversion && (
         <>
           <ConversionInvite tx={tx} organizationId={organizationId} isMobile={isMobileDetail} inline={inline}
-            onDecided={(done) => {
-              conversion.onDecided(done);
-              /* A sanfona fecha depois de o convite recolher (B7 §2 Movimento); sem animação, na hora. */
-              if (done.decision === "convert") setTimeout(() => onClose?.(), conversionExitMs());
-            }} onStale={conversion.onStale} />
+            onDecided={(done) => conversion.onDecided(done)}
+            /* A sanfona fecha depois de o convite recolher (B7 §2 Movimento), e só se ESTA linha ainda é a aberta. */
+            onExited={(done) => { if (done.decision === "convert") setSelected((cur) => (cur?.id === tx.id ? null : cur)); }} onStale={conversion.onStale} />
           <ConvertedUndo tx={tx} organizationId={organizationId} isMobile={isMobileDetail} inline={inline} onUndone={conversion.onUndone} />
         </>
       )}
@@ -4169,7 +4167,8 @@ function TransacoesPageBody({
                   ) : null}
                   <div style={{ flex: 1, minWidth: 0 }}>
                   <TxRow
-                    tx={rowViewOf(tx)}
+                    tx={tx}
+                    displayTx={rowViewOf(tx)}
                     isMobile={isMobile}
                     isSelected={selected?.id === tx.id}
                     onSelect={handleSelectTx}

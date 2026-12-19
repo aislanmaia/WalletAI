@@ -85,3 +85,13 @@ describe("aviso (CV10)", () => {
     expect(convertedNoticeText("Nubank", "2026-10")).toBe("Agora conta como rendimento: Nubank. Saiu das receitas de outubro.");
   });
 });
+
+describe("mês desconhecido (revisão #523, 8)", () => {
+  it("nunca imprime 'null': a parte 'de {mês}' sai", () => {
+    const e = buildEffect({ ...preview, income_month: null }, null);
+    expect(e.incomeLine).toBe("Receitas: R$ 6.296,15 → R$ 6.200,00");
+    expect(e.gainLine).toBe("Nubank rendeu: +R$ 96,15");
+    expect(convertedNoticeText("Nubank", null)).toBe("Agora conta como rendimento: Nubank. Saiu das receitas.");
+    expect(JSON.stringify([e, convertedNoticeText("Nubank", "x")])).not.toContain("null");
+  });
+});
