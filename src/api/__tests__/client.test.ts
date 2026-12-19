@@ -271,6 +271,49 @@ describe('interceptor de retry — só GET/HEAD, nunca writes', () => {
     expect(adapter.callCount).toBe(1);
   });
 
+  it.each(['ECONNABORTED', 'ETIMEDOUT'])('GET com tempo esgotado (%s) não se repete: o servidor segue trabalhando no primeiro', async (code) => {
+    const adapter = scriptAdapter([
+      (config) => networkFailure(config, code),
+      (config) => respondWithStatus(config, 200, { ok: true }),
+    ]);
+    apiClient.defaults.adapter = adapter as any;
+
+    const promise = apiClient.get('/credit-cards/1/future-commitments');
+    const settled = promise.catch((error) => error);
+    await vi.runAllTimersAsync();
+
+    expect((await settled).code).toBe(code);
+    expect(adapter.callCount).toBe(1);
+  });
+
+  it('a espera antes de repetir é sorteada (entre metade e uma vez e meia da base)', async () => {
+    const waits: number[] = [];
+    const realSetTimeout = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: any, ms?: number) => {
+      waits.push(ms ?? 0);
+      return realSetTimeout(fn, 0);
+    }) as any);
+    const random = vi.spyOn(Math, 'random');
+    try {
+      for (const r of [0, 0.999]) {
+        random.mockReturnValue(r);
+        const adapter = scriptAdapter([
+          (config) => networkFailure(config),
+          (config) => respondWithStatus(config, 200, { ok: true }),
+        ]);
+        apiClient.defaults.adapter = adapter as any;
+        const promise = apiClient.get('/ping');
+        await vi.runAllTimersAsync();
+        await promise;
+      }
+    } finally {
+      spy.mockRestore();
+      random.mockRestore();
+    }
+    expect(waits[0]).toBeCloseTo(175);
+    expect(waits[1]).toBeCloseTo(524.65, 1);
+  });
+
   it('GET com ERR_NETWORK persistente: para em 3 tentativas (1 inicial + 2 retries)', async () => {
     const adapter = scriptAdapter([
       (config) => networkFailure(config),
