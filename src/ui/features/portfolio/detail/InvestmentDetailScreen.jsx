@@ -102,7 +102,7 @@ function PageSkeleton({ isMobile, back, onBack }) {
  * organização volta para `/investments` sem mostrar nada da anterior (A5). Estados: carregando, revisita (cache, atualiza
  * em silêncio), 404, erro (números “—” + “Tentar de novo”; conferências com `BlockError`).
  */
-export function InvestmentDetailScreen({ organizationId, positionId, isMobile = false, onNavigate = null }) {
+export function InvestmentDetailScreen({ organizationId, positionId, isMobile = false, onNavigate = null, hideNotifyLink = false }) {
   const router = useRouter({ warn: false });
   const go = useCallback((to, search) => {
     if (onNavigate) return search ? onNavigate(to, search) : onNavigate(to);
@@ -168,7 +168,7 @@ export function InvestmentDetailScreen({ organizationId, positionId, isMobile = 
   return (
     <div data-page="investment-detail" data-position-id={positionId} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[14] : SPACE[20], minWidth: 0 }}>
       <InvestmentHeader position={position} today={today} isMobile={isMobile} onBack={goBack} onEdit={edit} onCheck={() => setSheet(true)} onDelete={() => setConfirming(true)} />
-      <InvestmentKpis position={position} today={today} isMobile={isMobile} onNavigate={go} />
+      <InvestmentKpis position={position} today={today} isMobile={isMobile} onNavigate={go} hideNotifyLink={hideNotifyLink} />
       <ChartBlock position={position} today={today} isMobile={isMobile} organizationId={organizationId} />
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1.2fr", gap: isMobile ? SPACE[14] : SPACE[16], alignItems: "start" }}>
         <InvestmentConditions position={position} today={today} isMobile={isMobile} onNavigate={go} />

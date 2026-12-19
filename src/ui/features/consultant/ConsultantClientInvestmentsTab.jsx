@@ -445,7 +445,7 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
 
   const common = { organizationId, isMobile: narrow, navigate: go };
   if (view.view === "check") return <PortfolioCheckPage {...common} onDirtyChange={onDirtyChange} />;
-  if (view.view === "position") return <InvestmentDetailPage isMobile={narrow} organizationId={organizationId} positionId={view.positionId} onNavigate={go} />;
+  if (view.view === "position") return <InvestmentDetailPage isMobile={narrow} organizationId={organizationId} positionId={view.positionId} onNavigate={go} hideNotifyLink />;
   if (view.view === "institution") {
     return <InstitutionDetail organizationId={organizationId} accountId={view.accountId} narrow={narrow} onBack={toList} onOpenPosition={(row) => go(`/investments/${row?.position_id ?? row?.id ?? row}`)} onWhatsHere={(accountId) => go(`/investments/idle/${accountId ?? view.accountId}?from=account`)} onInform={() => go(`/investments/new/quick?account=${view.accountId}&from=account`)} />;
   }

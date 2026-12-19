@@ -7,6 +7,7 @@ import base from "../../../../api/__fixtures__/investments/investments_portfolio
 import xp from "../../../../api/__fixtures__/investments/investments_institution_xp.json";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { fail, installHttp, ok } from "../../portfolio/model/__tests__/portfolioHttpDouble.js";
+import { cdb } from "../../portfolio/detail/__tests__/detailFixtures.js";
 import { positionDetail } from "../../portfolio/create/__tests__/harness.js";
 import { clearPortfolioNotice } from "../../portfolio/shared/portfolioNotice.jsx";
 import { ACCESS_LOST_MESSAGE } from "../../clientView/viewedAccount.js";
@@ -142,5 +143,16 @@ describe("7 e 8. textos dos números", () => {
     const yearCard = document.querySelector("[data-spec='AI7']");
     expect(yearCard.textContent).not.toMatch(/:\s*$/);
     expect(yearCard.textContent).toMatch(/Camila colocou ou tirou dinheiro\?/);
+  });
+});
+
+describe("round 3: link “o que avisar ›”", () => {
+  it("a aba do consultor não mostra o link (Perfil é da cliente)", async () => {
+    const withNotice = { method: "GET", match: /^\/investments\/positions\/[^/]+$/, reply: (c) => ok({ ...clone(cdb()), position_id: decodeURIComponent(c.path.split("/").pop()) }) };
+    http = installHttp([e1(), inst, withNotice, suggestions, org]);
+    mount();
+    await openPosition();
+    await screen.findByText(/aviso enviado em 10\/12/);
+    expect(screen.queryByRole("button", { name: "o que avisar ›" })).toBeNull();
   });
 });
