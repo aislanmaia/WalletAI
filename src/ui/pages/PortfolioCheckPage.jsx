@@ -44,7 +44,7 @@ function LoadError({ onRetry }) {
   );
 }
 
-function LeaveDialog({ isMobile, onStay, onLeave }) {
+export function LeaveDialog({ isMobile, onStay, onLeave }) {
   return (
     <DialogFrame
       title="Sair sem salvar?" isMobile={isMobile} mobile="sheet" width={SIZE.dialog} onClose={onStay}
@@ -55,7 +55,7 @@ function LeaveDialog({ isMobile, onStay, onLeave }) {
   );
 }
 
-function CheckBatch({ isMobile, organizationId, go, router }) {
+function CheckBatch({ isMobile, organizationId, go, router, onDirtyChange = null }) {
   const clientView = useClientView();
   const audience = clientView.isClientView ? "consultant" : "self";
   const today = useUserToday();
@@ -70,6 +70,14 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
 
   // Acesso direto sem nenhuma instituição: volta para a lista (B8 §5 Vazio).
   useEffect(() => { if (resource.status === "ready" && (draft?.rows ?? []).length === 0) go(HOME); }, [resource.status, draft, go]);
+
+  // O relatório do consultor guarda a troca de aba enquanto há valor digitado (ele não passa pelo histórico do roteador).
+  const unsaved = Boolean(form.dirty || form.saving);
+  useEffect(() => {
+    if (!onDirtyChange) return undefined;
+    onDirtyChange(unsaved);
+    return () => onDirtyChange(false);
+  }, [unsaved, onDirtyChange]);
 
   const requestLeave = useCallback(() => {
     if (form.saving) return;
@@ -186,7 +194,7 @@ function CheckBatch({ isMobile, organizationId, go, router }) {
  * contagem e resumo do E12; grava por E13 com Desfazer (E14). A organização é a chave do formulário: trocar de
  * organização descarta tudo e volta para a lista (§5). `navigate(path)` vem de quem monta (testes) ou do roteador.
  */
-export function PortfolioCheckPage({ isMobile = false, organizationId, navigate: navigateProp = null }) {
+export function PortfolioCheckPage({ isMobile = false, organizationId, navigate: navigateProp = null, onDirtyChange = null }) {
   const router = useRouter({ warn: false });
   const go = useCallback((path) => {
     if (navigateProp) navigateProp(path);
@@ -200,5 +208,5 @@ export function PortfolioCheckPage({ isMobile = false, organizationId, navigate:
     go(HOME);
   }, [organizationId, go]);
   if (!organizationId) return null;
-  return <CheckBatch key={organizationId} isMobile={isMobile} organizationId={organizationId} go={go} router={router} />;
+  return <CheckBatch key={organizationId} isMobile={isMobile} organizationId={organizationId} go={go} router={router} onDirtyChange={onDirtyChange} />;
 }

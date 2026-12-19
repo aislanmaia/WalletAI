@@ -60,7 +60,8 @@ describe("caminhos da carteira que viram estado da aba", () => {
   ])("%s", (path, expected) => {
     expect(parseInvestmentsPath(path)).toEqual(expected);
   });
-  it("caminho desconhecido volta à lista (nunca sai do relatório)", () => {
-    expect(parseInvestmentsPath("/dashboard")).toEqual({ view: "list" });
+  it("caminho desconhecido não vira lista: é ignorado (nunca sai do relatório)", () => {
+    expect(parseInvestmentsPath("/dashboard")).toBeNull();
+    expect(parseInvestmentsPath("/investments")).toEqual({ view: "list" });
   });
 });
