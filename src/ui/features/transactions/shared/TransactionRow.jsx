@@ -8,6 +8,7 @@ import { debtBadgeLabel, settlementSplitLine } from "../debtMovementRows.js";
 import { SWIPE_WIDTH } from "../useSwipeActions.js";
 import { catBg, catColor, fmtValorDaLinha } from "./transactionFormat.js";
 import { settlementCopy } from "../settlementCopy.js";
+import { YieldTag } from "../../portfolio/conversion/ConversionInvite.jsx";
 
 /* O corpo dos micro-rótulos da linha (pílula de categoria, chips de tag,
    metadado). Constante e não literal porque ele aparece em DOIS lugares que
@@ -178,6 +179,8 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
   /* Movimentação de dívida (TX13/TX14/TX16): "Empréstimo recebido" entra na conta (+, verde); o abatimento sai (−). */
   const isMovement = tx.kind === "debtMovement";
   const isReceita  = tx.type === "income" || isRefund || (isMovement && tx.val > 0);
+  /* Carteira (B8/CV8): a Receita já contada como rendimento sai do verde e do sinal; o valor segue o da conta. */
+  const isYieldConverted = tx.investmentYield?.status === "converted";
   const debtBadge  = tx.debtBadge ?? debtBadgeLabel(tx.debtLink);
   const debtBadgeId = tx.debtId ?? tx.debtLink?.debt_id ?? null;
   const debtBadgeSpec = isMovement ? "TX13" : tx.debtLink?.role === "payroll_offset" ? "K7-PAYROLL-BADGE" : "TX12";
@@ -187,7 +190,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
      não é nenhuma das duas. */
   const isTransfer  = tx.type === "transfer";
   const transferIn  = isTransfer && tx.val > 0;
-  const kindLabel   = isTransfer ? (transferIn ? "transferência recebida" : "transferência enviada") : isMovement ? String(tx.movementKind ?? tx.cat).toLowerCase() : (isReceita ? "receita" : "despesa");
+  const kindLabel   = isTransfer ? (transferIn ? "transferência recebida" : "transferência enviada") : isMovement ? String(tx.movementKind ?? tx.cat).toLowerCase() : (isYieldConverted ? "rendimento" : isReceita ? "receita" : "despesa");
   const hasParcela = !!tx.parcela && !isRefund;
   const isCredito  = tx.paymentMethodKey === "credito" || tx.method === "Crédito";
   const hasRefundsLinked = tx.refundsSummary && tx.refundsSummary.count > 0;
@@ -280,7 +283,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
   const statusRing = !readOnly && tx.settleable && !tx.settled;
   const settleCopy = settlementCopy(tx.type);
   const shownValue = readOnly ? (displayValue ?? "—") : fmtValorDaLinha(tx.val, tx.currency);
-  const valuePrefix = readOnly ? (isRefund ? "− " : "") : isTransfer ? (transferIn ? "+" : "−") : (isReceita ? "+" : "−");
+  const valuePrefix = readOnly ? (isRefund ? "− " : "") : isYieldConverted ? "" : isTransfer ? (transferIn ? "+" : "−") : (isReceita ? "+" : "−");
 
   /* MOBILE tem grade própria: três colunas (ícone · descrição sobre
      data·categoria·método · valor). A grade do desktop tem nove — em 390 px
@@ -396,6 +399,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
                 flex:"none" }}>{dateLabel.top}</span>
             )}
             {movementTag ?? <span style={{ fontWeight:600, color:catCol, flex:"none" }}>{tx.cat}</span>}
+            <YieldTag tx={tx} />
             <span style={{ overflow:"hidden", textOverflow:"ellipsis" }}>
               {isMovement ? metaText : methodLine}
               {!isMovement && accountLabel ? ` · ${accountLabel}` : ""}
@@ -426,7 +430,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
         </div>
         <div data-spec={isMovement && isReceita ? "TX16" : undefined} style={{ ...G, fontFamily:"'Geist Mono',monospace", fontSize:12.5, fontWeight:700,
           whiteSpace:"nowrap", display:"flex", alignItems:"center", gap:5,
-          color: isTransfer ? T.blue : isRefund ? T.green : (isReceita ? T.green : T.ink) }}>
+          color: isTransfer ? T.blue : isRefund ? T.green : (isReceita && !isYieldConverted ? T.green : T.ink) }}>
           {/* §28: o indicador ocupa o LUGAR DO VALOR porque é justamente o
               número que a ação vai mudar. A linha não apaga nem se move — ela é
               a única coisa na tela que ainda vale olhar. */}
@@ -554,6 +558,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
                 textOverflow:"ellipsis", whiteSpace:"nowrap", lineHeight:1.4 }}>{tx.cat}</span>
             )
           )}
+          {catNaLinhaDeMeta && <YieldTag tx={tx} />}
           <span style={{ overflow:"hidden", textOverflow:"ellipsis" }}>
             {isMovement ? metaText : methodLine}
             {!isMovement && accountLabel ? ` · ${accountLabel}` : ""}
@@ -600,7 +605,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           No desktop estreito a coluna some e a pílula desce para a linha de
           metadados, acima. */}
       {!catNaLinhaDeMeta && (
-      <div style={{ minWidth:0, display:"flex", justifyContent:"flex-start" }}>
+      <div style={{ minWidth:0, display:"flex", justifyContent:"flex-start", ...(tx.investmentYield ? { alignItems:"center", gap:SPACE[6] } : null) }}>
         {movementTag ? movementTag : onFilterByCategory ? (
           <Tip label={`Filtrar por ${tx.cat}`}>
             <button
@@ -627,6 +632,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
             maxWidth:"100%", overflow:"hidden", textOverflow:"ellipsis",
             whiteSpace:"nowrap", lineHeight:1.4 }}>{tx.cat}</span>
         )}
+        <YieldTag tx={tx} />
       </div>
       )}
 
@@ -741,7 +747,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           seja qual for a largura das colunas. */}
       <div data-spec={isMovement && isReceita ? "TX16" : undefined} style={{ ...G, fontFamily:"'Geist Mono',monospace",
         fontSize: dense ? 12 : 13.5, fontWeight:700, textAlign:"right",
-        color: isTransfer ? T.blue : isRefund ? T.green : (isReceita ? T.green : T.ink),
+        color: isTransfer ? T.blue : isRefund ? T.green : (isReceita && !isYieldConverted ? T.green : T.ink),
         /* Com a divisão da quitação (TX15) embaixo: coluna alinhada à direita, e a frase, mais larga que a célula,
            invade o vão (à esquerda) em vez de empurrar a grade. */
         ...(splitLine ? { display:"flex", flexDirection:"column", alignItems:"flex-end" } : null) }}>

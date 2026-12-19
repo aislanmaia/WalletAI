@@ -47,6 +47,8 @@ import { TransactionsStats } from "../features/transactions/TransactionsStats.js
 import { TransactionsSummarySheet } from "../features/transactions/TransactionsSummarySheet.jsx";
 import { useSwipeActions } from "../features/transactions/useSwipeActions.js";
 import { UndoToast } from "../features/transactions/UndoToast.jsx";
+import { ConversionInvite, ConvertedUndo, useConversionNotice } from "../features/portfolio/conversion/ConversionInvite.jsx";
+import { rowViewOf } from "../features/portfolio/conversion/conversionModel.js";
 import { TransactionsFilterChips } from "../features/transactions/filters/TransactionsFilterChips.jsx";
 import { Tip } from "../components/Tip.jsx";
 import { TransactionsFilterPanel } from "../features/transactions/filters/TransactionsFilterPanel.jsx";
@@ -447,6 +449,8 @@ const DetailPanel = ({
   onOpenDebt,
   /* Dívidas (K7): “É dinheiro de um empréstimo” / “É pagamento de uma dívida” precisam da organização. */
   organizationId = null,
+  /* Carteira (B7): a ligação do convite de conversão ao aviso e à lista. */
+  conversion = null,
 }) => {
   /* A sanfona CRESCE quando a pergunta entra — e perto do fim da lista ela
      cresce para fora da tela: a confirmação nasce escondida, com os botões
@@ -633,6 +637,15 @@ const DetailPanel = ({
           padding:"7px 10px" }}>
           {settleError}
         </div>
+      )}
+
+      {/* Carteira (B7): o convite entre os campos e os botões; sem `investment_yield` não renderiza nada. */}
+      {conversion && (
+        <>
+          <ConversionInvite tx={tx} organizationId={organizationId} isMobile={isMobileDetail} inline={inline}
+            onDecided={(done) => { conversion.onDecided(done); if (done.decision === "convert") onClose?.(); }} onStale={conversion.onStale} />
+          <ConvertedUndo tx={tx} organizationId={organizationId} isMobile={isMobileDetail} inline={inline} onUndone={conversion.onUndone} />
+        </>
       )}
 
       {/* Ações — UMA linha de botões do mesmo tamanho, como no artefato.
@@ -1143,6 +1156,7 @@ function TransacoesPageBody({
   // Id em liquidação — trava o botão para o clique duplo não disparar settle + unsettle.
   const [settlingId,  setSettlingId]  = useState(null);
   const [undoToast,   setUndoToast]   = useState(null);
+  const conversion = useConversionNotice({ organizationId, setUndoToast, reload: () => onTransactionsInvalidate?.() });
   /** Erro da liquidação, mostrado ao lado do botão (a faixa global fica coberta
       pelo bottom sheet no mobile, onde essa ação vive). */
   const [settleError, setSettleError] = useState("");
@@ -3428,6 +3442,7 @@ function TransacoesPageBody({
    */
   const undoLastAction = useCallback(async () => {
     if (!undoToast) return;
+    if (undoToast.conversion) { conversion.undo(undoToast); return; }
     const { id, revert } = undoToast;
     setUndoToast(null);
     try {
@@ -3441,7 +3456,7 @@ function TransacoesPageBody({
     } catch (e) {
       setSettleError(e?.message || "Não foi possível desfazer.");
     }
-  }, [undoToast, shouldUseRealData, transactionsData, onTransactionsInvalidate, flashSettled]);
+  }, [undoToast, shouldUseRealData, transactionsData, onTransactionsInvalidate, flashSettled, conversion]);
 
   const quickActionsRef = useRef(null);
 
@@ -4150,7 +4165,7 @@ function TransacoesPageBody({
                   ) : null}
                   <div style={{ flex: 1, minWidth: 0 }}>
                   <TxRow
-                    tx={tx}
+                    tx={rowViewOf(tx)}
                     isMobile={isMobile}
                     isSelected={selected?.id === tx.id}
                     onSelect={handleSelectTx}
@@ -4233,6 +4248,7 @@ function TransacoesPageBody({
                         onConfirmInline={responderConfirmInline}
                         onOpenDebt={openDebt}
                         organizationId={organizationId}
+                        conversion={conversion}
                         onRowLeave={startRowLeave}
                         onDuplicateTx={onDuplicateTx}
                         onFilterByCategory={filterByCategoryFromRow}
