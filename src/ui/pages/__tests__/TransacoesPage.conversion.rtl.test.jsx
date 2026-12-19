@@ -277,3 +277,20 @@ describe("celular (CV-M1, CV-M3)", () => {
     for (const b of within(note).getAllByRole("button")) expect(b.style.height).toBe("44px");
   });
 });
+
+describe("coluna de categoria (CV1)", () => {
+  it("com oferta na página, a coluna da categoria ganha o lugar da etiqueta; sem oferta, fica como hoje", async () => {
+    const colunas = async (lista) => {
+      transactionsList = lista;
+      const view = renderPage();
+      await waitFor(() => expect(view.container.querySelector(`[data-tx-row="${lista[0].id}"]`)).not.toBeNull());
+      const grid = view.container.querySelector(`[data-tx-row="${lista[0].id}"]`).style.gridTemplateColumns;
+      view.unmount();
+      return grid;
+    };
+    const sem = await colunas([tx(301, "Rendimento", 96.15)]);
+    const com = await colunas([OFFER]);
+    const px = (grid) => grid.split(" ").map((c) => Number.parseFloat(c)).filter(Number.isFinite);
+    expect(px(com).reduce((a, b) => a + b, 0) - px(sem).reduce((a, b) => a + b, 0)).toBe(124);
+  });
+});

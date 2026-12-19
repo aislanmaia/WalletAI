@@ -47,7 +47,7 @@ import { TransactionsStats } from "../features/transactions/TransactionsStats.js
 import { TransactionsSummarySheet } from "../features/transactions/TransactionsSummarySheet.jsx";
 import { useSwipeActions } from "../features/transactions/useSwipeActions.js";
 import { UndoToast } from "../features/transactions/UndoToast.jsx";
-import { ConversionInvite, ConvertedUndo, useConversionNotice } from "../features/portfolio/conversion/ConversionInvite.jsx";
+import { ConversionInvite, ConvertedUndo, useConversionNotice, YIELD_TAG_COLUMN_PX } from "../features/portfolio/conversion/ConversionInvite.jsx";
 import { rowViewOf } from "../features/portfolio/conversion/conversionModel.js";
 import { TransactionsFilterChips } from "../features/transactions/filters/TransactionsFilterChips.jsx";
 import { Tip } from "../components/Tip.jsx";
@@ -2341,7 +2341,8 @@ function TransacoesPageBody({
     [isMobile, larguraDasLinhas, viewportWidth, pageRows],
   );
   const catColPx = useMemo(
-    () => (isMobile ? 0 : larguraColunaCategoria(pageRows)),
+    /* Carteira (B7): a etiqueta da oferta entra na mesma coluna, ao lado da pílula da categoria. */
+    () => (isMobile ? 0 : larguraColunaCategoria(pageRows) + (pageRows.some((r) => r.investmentYield) ? YIELD_TAG_COLUMN_PX : 0)),
     [isMobile, pageRows],
   );
   /* Primeira da ORDEM DE SACRIFÍCIO: quando a linha aperta, a coluna de

@@ -15,6 +15,9 @@ const ACTION_H = 30; // tokens-ok: CV6, altura do AccButton de produção
 const ACTION_WEIGHT = 700; // tokens-ok: CV6, peso do AccButton de produção
 const ACTION_FONT = 11.5; // tokens-ok: CV6, corpo do AccButton de produção
 
+/** Largura que a etiqueta mais larga ("parece rendimento", 11/600 + padding 8) e o vão de 6 somam à coluna de categoria. */
+export const YIELD_TAG_COLUMN_PX = 124; // tokens-ok: medida da etiqueta CV1 (texto + padding + vão), a coluna da categoria é medida em px
+
 /** A margem do convite e do "Desfazer conversão": alinhada aos campos (B7 §2 CV3 / CV-M3 nota). */
 const slotMargin = (inline, isMobile) =>
   !inline ? `${SPACE[12]}px ${SPACE[20]}px 0` : isMobile ? `${SPACE[12]}px ${SPACE[12]}px 0` : `${SPACE[12]}px ${SPACE[14]}px 0 ${FIELDS_LEFT}px`;
