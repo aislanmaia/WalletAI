@@ -3,6 +3,12 @@ import { FC, FC_MODAL } from "../searchContract.js";
 import { parseFinclaRootSearch } from "../finclaRootSearchSchema.js";
 
 describe("finclaRootSearchSchema", () => {
+  it("round 4: `suggestion` (deep link da notificação de sugestão) é um id público; o resto é descartado", () => {
+    const id = "00000000-0000-4000-8000-000000000009";
+    expect(parseFinclaRootSearch({ suggestion: id }).suggestion).toBe(id);
+    for (const bad of ["x", "", "7", null]) expect(parseFinclaRootSearch({ suggestion: bad }).suggestion).toBeUndefined();
+  });
+
   it("aceita somente modalidade de fatura suportada no deep link", () => {
     expect(parseFinclaRootSearch({ fc_invoice_modality: "refund" }).fc_invoice_modality).toBe("refund");
     expect(parseFinclaRootSearch({ fc_invoice_modality: "installment" }).fc_invoice_modality).toBe("installment");

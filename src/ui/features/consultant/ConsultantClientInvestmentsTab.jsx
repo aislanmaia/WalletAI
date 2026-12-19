@@ -113,7 +113,7 @@ const strong = { fontWeight: TYPE.stateTag.fontWeight, color: T.inkMid };
 const card = (narrow) => ({ padding: narrow ? CARD_PAD.mobile : CARD_PAD.desktop, borderRadius: RADIUS.card, boxShadow: "none", display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 });
 const label = (narrow) => ({ ...(narrow ? TYPE.kpiLabelMobile : TYPE.kpiLabel), color: T.inkLight });
 
-function Actions({ narrow, disabled, onCreate, onCheck, onSuggest }) {
+function Actions({ narrow, disabled, onCreate, onCheck, onSuggest, suggestDisabled = false }) {
   if (narrow) {
     return (
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[8] }}>
@@ -126,7 +126,7 @@ function Actions({ narrow, disabled, onCreate, onCheck, onSuggest }) {
     <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap" }}>
       <Btn variant="dark" size="md" disabled={disabled} onClick={onCreate}>+ Informar um investimento</Btn>
       <Btn variant="outGray" size="md" disabled={disabled} onClick={onCheck}>Conferir valores do mês</Btn>
-      {onSuggest ? <Btn variant="outGray" size="md" disabled={disabled} onClick={onSuggest}>Sugerir investimento</Btn> : null}
+      {onSuggest ? <Btn variant="outGray" size="md" disabled={disabled || suggestDisabled} onClick={onSuggest}>Sugerir investimento</Btn> : null}
     </div>
   );
 }
@@ -393,6 +393,7 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
   const check = () => go("/investments/check");
   const forbidden = resource.status === "error" && resource.error?.forbidden;
   const busy = state === "loading";
+  const suggestible = state === "active" || state === "empty";
   const openSuggest = () => setSuggestOpen(true);
 
   const common = { organizationId, isMobile: narrow, navigate: go };
@@ -406,10 +407,10 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
 
   const seen = today ? seenText(today) : null;
   const top = narrow ? (
-    <Actions narrow disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest ?? openSuggest} />
+    <Actions narrow disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest ?? openSuggest} suggestDisabled={!suggestible} />
   ) : (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
-      <Actions narrow={false} disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest ?? openSuggest} />
+      <Actions narrow={false} disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest ?? openSuggest} suggestDisabled={!suggestible} />
       {seen ? <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{seen}</span> : null}
     </div>
   );

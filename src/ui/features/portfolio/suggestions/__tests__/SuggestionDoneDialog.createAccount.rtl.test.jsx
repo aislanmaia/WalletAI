@@ -17,21 +17,24 @@ const FREE = { ...clone(DISMISSED), status: "open", suggestion_id: "sg-inter" };
 const INTER = { account_id: "a-in", name: "Inter", short_name: "Inter", currency: "BRL", idle_cash: null, value: brl("900.00") };
 const fulfilled = { status: 201, data: { suggestion: { ...clone(FREE), status: "done" }, position: {}, institution: {}, undo: undoOf("POST", "/v1/investments/suggestions/sg-inter/reopen") } };
 
-async function open({ accounts = [], institutions = INSTITUTIONS, createAccount = () => ({ status: 201, data: { id: "a-new", name: "Inter", type: "investment", currency: "BRL" } }), fulfill = () => fulfilled } = {}) {
+async function open({ today = TODAY, accounts = [], institutions = INSTITUTIONS, createAccount = () => ({ status: 201, data: { id: "a-new", name: "Inter", type: "investment", currency: "BRL" } }), fulfill = () => fulfilled, remove = () => ok({}) } = {}) {
   http = installHttp([
     { method: "GET", match: /^\/accounts$/, reply: () => (typeof accounts === "function" ? accounts() : ok(accounts)) },
     { method: "POST", match: /^\/accounts$/, reply: createAccount },
+    { method: "DELETE", match: /^\/accounts\//, reply: remove },
     { method: "POST", match: /\/fulfill$/, reply: fulfill },
     { method: "POST", match: /^\/investments\/positions\/preview/, reply: () => ok({ bucket_after: null }) },
   ]);
   const onClose = vi.fn();
-  render(<SuggestionDoneDialog organizationId={ORG} card={FREE} institutions={institutions} today={TODAY} onClose={onClose} />);
+  const view = render(<SuggestionDoneDialog organizationId={ORG} card={FREE} institutions={institutions} today={today} onClose={onClose} />);
   await flush();
-  return { onClose, dialog: screen.getByRole("dialog", { name: "Fiz este investimento" }) };
+  return { onClose, rerender: (next) => view.rerender(<SuggestionDoneDialog organizationId={ORG} card={FREE} institutions={institutions} today={next} onClose={onClose} />), dialog: screen.getByRole("dialog", { name: "Fiz este investimento" }) };
 }
 const accountCalls = () => http.calls.filter((c) => c.method === "POST" && c.path === "/accounts");
 const fulfillCalls = () => http.calls.filter((c) => /\/fulfill$/.test(c.path));
 const save = async (dialog) => { await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" })); }); await flush(); };
+const deleteCalls = () => http.calls.filter((c) => c.method === "DELETE" && /^\/accounts\//.test(c.path));
+const pickCreate = (dialog) => fireEvent.change(within(dialog).getByLabelText("Onde"), { target: { value: within(dialog).getByRole("option", { name: CREATE_LABEL }).value } });
 const CREATE_LABEL = "Criar a conta Inter";
 
 describe("Q-B14-2 (a): “Onde” vazio com a opção de criar a conta", () => {
@@ -146,5 +149,111 @@ describe("conta de investimento que a cliente já tem mas não declarou (round 3
   it("a consulta das contas falhou: não dá para verificar, a opção de criar continua", async () => {
     const { dialog } = await open({ accounts: () => fail(500) });
     expect(within(dialog).getByRole("option", { name: CREATE_LABEL })).toBeTruthy();
+  });
+});
+
+describe("round 4: a conta criada não fica para trás quando o “Fiz” não acontece", () => {
+  it("a sugestão foi retirada (409): a conta criada por esta janela é apagada", async () => {
+    const { dialog, onClose } = await open({ fulfill: () => fail(409, { error: "SUGGESTION_NOT_OPEN", params: {} }) });
+    pickCreate(dialog);
+    await save(dialog);
+    expect(onClose).toHaveBeenCalled();
+    expect(deleteCalls()).toHaveLength(1);
+    expect(deleteCalls()[0].path).toBe("/accounts/a-new");
+    expect(deleteCalls()[0].params.organization_id).toBe(ORG);
+  });
+
+  it("a sugestão não existe mais (404): a conta criada é apagada", async () => {
+    const { dialog } = await open({ fulfill: () => fail(404) });
+    pickCreate(dialog);
+    await save(dialog);
+    expect(deleteCalls().map((c) => c.path)).toEqual(["/accounts/a-new"]);
+  });
+
+  it("erro no “Fiz” e a pessoa cancela e sai: a conta criada é apagada; “Continuar editando” não apaga", async () => {
+    const { dialog, onClose } = await open({ fulfill: () => fail(500) });
+    pickCreate(dialog);
+    await save(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar editando" }));
+    await flush();
+    expect(deleteCalls()).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Sair" })); });
+    await flush();
+    expect(onClose).toHaveBeenCalled();
+    expect(deleteCalls().map((c) => c.path)).toEqual(["/accounts/a-new"]);
+  });
+
+  it("deu certo: a conta criada fica", async () => {
+    const { dialog } = await open();
+    pickCreate(dialog);
+    await save(dialog);
+    expect(fulfillCalls()).toHaveLength(1);
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
+  it("erro e depois deu certo na nova tentativa: a conta fica", async () => {
+    let attempt = 0;
+    const { dialog } = await open({ fulfill: () => (++attempt === 1 ? fail(500) : fulfilled) });
+    pickCreate(dialog);
+    await save(dialog);
+    await save(dialog);
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
+  it("a conta que a cliente já tinha (escolhida ou pré-escolhida) nunca é apagada, mesmo com o “Fiz” falhando", async () => {
+    const { dialog } = await open({ accounts: [acct({ id: "ac-inter" })], fulfill: () => fail(409, { error: "SUGGESTION_NOT_OPEN", params: {} }) });
+    await save(dialog);
+    expect(fulfillCalls()).toHaveLength(1);
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
+  it("apagar falhou: nada de alarme na tela", async () => {
+    const { dialog, onClose } = await open({ fulfill: () => fail(409, { error: "SUGGESTION_NOT_OPEN", params: {} }), remove: () => fail(500) });
+    pickCreate(dialog);
+    await save(dialog);
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("round 4: data obrigatória e hoje que chega tarde", () => {
+  it("sem `today` (leitura ainda não voltou) e sem data: “Informe a data.”, nada é criado nem gravado", async () => {
+    const { dialog } = await open({ today: null });
+    pickCreate(dialog);
+    await save(dialog);
+    expect(within(dialog).getByText("Informe a data.")).toBeTruthy();
+    expect(accountCalls()).toHaveLength(0);
+    expect(fulfillCalls()).toHaveLength(0);
+  });
+
+  it("`today` chega depois da abertura: a data da janela passa a ser hoje e o “Fiz” grava com ela", async () => {
+    const { dialog, rerender } = await open({ today: null, accounts: [acct({ id: "ac-inter" })] });
+    rerender(TODAY);
+    await flush();
+    expect(within(dialog).queryByText("Informe a data.")).toBeNull();
+    await save(dialog);
+    expect(fulfillCalls()[0].data.as_of).toBe(TODAY);
+  });
+});
+
+describe("round 4: a pergunta do excesso diz o nome da instituição", () => {
+  const excess = () => fail(422, { error: "EXCESS_ANSWER_REQUIRED", params: { source_bucket: "idle_cash", available: "0.00", value: "900.00", excess: "900.00" } });
+  it("conta que a cliente já tinha, sem declaração: usa o nome da conta, nunca “esta instituição”", async () => {
+    const { dialog } = await open({ accounts: [acct({ id: "ac-inter" })], fulfill: excess });
+    await save(dialog);
+    const question = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    expect(question.textContent).toContain("Inter");
+    expect(question.textContent).not.toContain("esta instituição");
+  });
+
+  it("conta criada agora: usa o nome criado", async () => {
+    const { dialog } = await open({ fulfill: excess });
+    pickCreate(dialog);
+    await save(dialog);
+    const question = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
+    expect(question.textContent).not.toContain("esta instituição");
+    expect(question.textContent).toContain("Inter");
   });
 });

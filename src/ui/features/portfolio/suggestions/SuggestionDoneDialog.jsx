@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createAccount, listAccounts } from "../../../../api/accounts";
+import { createAccount, deactivateAccount, listAccounts } from "../../../../api/accounts";
 import { fulfillSuggestion } from "../../../../api/portfolioSuggestions";
 import { previewPosition } from "../../../../api/portfolio";
 import { newIdempotencyKey } from "../../../../api/idempotency";
@@ -39,6 +39,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   // e a opção de criar some. Enquanto a consulta não volta, não se oferece criar (evita duplicar); se ela falhar, não dá para verificar e se oferece.
   const [accounts, setAccounts] = useState(null);
   const [baseWhere, setBaseWhere] = useState(initialWhere);
+  const [baseAsOf, setBaseAsOf] = useState(today ?? null);
   const known = card?.account_id ? null : matchInvestmentAccount(card?.institution_name, accounts);
   const extra = known && !institutions.some((i) => i.account_id === known.id)
     ? { account_id: known.id, name: known.name, currency: known.currency }
@@ -53,6 +54,12 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
     listAccounts(organizationId).then((list) => { if (alive) setAccounts(list); }).catch(() => { if (alive) setAccounts([]); });
     return () => { alive = false; };
   }, [organizationId, card?.account_id]);
+  // `today` pode chegar depois da abertura (a leitura da tela ainda estava vindo): a data da janela passa a ser hoje, se ninguém mexeu nela.
+  useEffect(() => {
+    if (!today) return;
+    setBaseAsOf((prev) => prev ?? today);
+    setForm((prev) => (prev.asOf ? prev : { ...prev, asOf: today }));
+  }, [today]);
   useEffect(() => {
     if (!known) return;
     setBaseWhere((prev) => (prev === "" ? known.id : prev));
@@ -71,7 +78,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   const target = chosen ?? (extra && form.where === extra.account_id ? extra : null);
   const creating = form.where === CREATE_ACCOUNT && Boolean(createOption);
   const currency = target?.currency ?? initialCurrency;
-  const dirty = form.name !== initial.name || form.where !== baseWhere || form.value !== initial.value || form.asOf !== initial.asOf;
+  const dirty = form.name !== initial.name || form.where !== baseWhere || form.value !== initial.value || form.asOf !== baseAsOf;
   const decimal = toDecimal(form.value, currency);
 
   // SC27: o efeito vem do servidor (E7 com o mesmo investimento); só no computador (SC-M4 não tem a linha).
@@ -88,19 +95,29 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   }, [isMobile, chosen?.account_id, decimal, form.asOf, form.name, organizationId, card?.asset_class]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = useCallback((patch) => { setErrors({}); setForm((prev) => ({ ...prev, ...patch })); }, []);
-  const requestClose = () => { if (dirty) setLeaving(true); else onClose?.(); };
+  // A conta que ESTA janela criou e que não chegou a receber o “Fiz” (retirada, erro e saiu): sai junto. Nunca uma conta que já existia.
+  const releaseCreated = () => {
+    const id = createdRef.current;
+    createdRef.current = null;
+    if (id) deactivateAccount(id, organizationId).catch(() => {});
+  };
+  const leave = () => { releaseCreated(); onClose?.(); };
+  const requestClose = () => { if (dirty) setLeaving(true); else leave(); };
 
   const validate = () => {
     const found = {};
     if (!form.name.trim()) found.name = "Informe o nome.";
     if (!target && !creating) found.where = "Informe onde está o dinheiro.";
     if (decimal == null || !(Number(decimal) > 0)) found.value = "Informe quanto você aplicou.";
-    if (form.asOf && today && form.asOf > today) found.as_of = "A data não pode ser depois de hoje.";
+    if (!form.asOf) found.as_of = "Informe a data.";
+    else if (today && form.asOf > today) found.as_of = "A data não pode ser depois de hoje.";
     return found;
   };
 
   /** Envia; `excessAnswer` vem da pergunta “De onde veio o resto?”. Lança o erro para quem chamou mostrar onde couber. */
   const send = async (excessAnswer = null) => {
+    // Nada é criado nem enviado sem um corpo válido (valor e data): a conta nova só nasce se o “Fiz” pode seguir.
+    if (!fulfillBody({ value: form.value, asOf: form.asOf, currency, changes: {}, excessAnswer })) { const failure = new Error("invalid"); failure.invalidBody = true; throw failure; }
     const changes = {};
     if (form.name.trim() !== initial.name) changes.name = form.name.trim();
     if (creating) {
@@ -119,6 +136,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
       changes.account_id = createdRef.current;
     } else if (form.where !== (card?.account_id ?? "")) changes.account_id = form.where; // o que a sugestão já traz fica com o servidor
     const body = fulfillBody({ value: form.value, asOf: form.asOf, currency, changes, excessAnswer });
+    if (!body) { const failure = new Error("invalid"); failure.invalidBody = true; throw failure; }
     const signature = JSON.stringify(body);
     if (keyRef.current.signature !== signature) keyRef.current = { signature, key: newIdempotencyKey() };
     const res = await fulfillSuggestion(organizationId, card.suggestion_id, body, { idempotencyKey: keyRef.current.key });
@@ -130,6 +148,7 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
   };
 
   const gone = () => {
+    releaseCreated();
     notifyPortfolioChanged(organizationId, {});
     showPortfolioNotice({ id: `suggestion-gone:${card.suggestion_id}`, text: GONE_NOTICE, isMobile, router, arrivePath });
     onGone?.();
@@ -146,7 +165,8 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
       await send();
     } catch (error) {
       const prompt = error?.createAccountFailed ? null : excessPromptFromError(error, { currency });
-      if (error?.createAccountFailed) setErrors({ where: `Não foi possível criar a conta ${createOption?.name}. Tente de novo.` });
+      if (error?.invalidBody) setErrors({ general: "Confira o valor e a data." });
+      else if (error?.createAccountFailed) setErrors({ where: `Não foi possível criar a conta ${createOption?.name}. Tente de novo.` });
       else if (prompt) setExcess(prompt);
       else if (respondFailure(error).gone) gone();
       else {
@@ -224,11 +244,11 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
           </div>
         ) : null}
         {errors.general ? <div role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{errors.general}</div> : null}
-        {leaving ? <LeaveConfirm onStay={() => setLeaving(false)} onLeave={() => onClose?.()} stay="Continuar editando" /> : null}
+        {leaving ? <LeaveConfirm onStay={() => setLeaving(false)} onLeave={leave} stay="Continuar editando" /> : null}
       </DialogFrame>
       {excess ? (
         <ExcessSourceDialog
-          institutionShortName={chosen?.short_name ?? null} available={excess.available} value={excess.value} excess={excess.excess} currency={currency}
+          institutionShortName={target?.short_name ?? target?.name ?? (creating ? createOption?.name : null) ?? null} available={excess.available} value={excess.value} excess={excess.excess} currency={currency}
           audience={clientView.isClientView ? "consultant" : "self"} clientName={clientView.clientFirstName ?? null} isMobile={isMobile}
           onAnswer={answerExcess} onCancel={() => setExcess(null)}
         />

@@ -3,7 +3,7 @@ import React from "react";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { base, clone, install, mount, setupHarness } from "../../home/__tests__/homeHarness.jsx";
+import { EMPTY, base, clone, install, mount, setupHarness, useHttp } from "../../home/__tests__/homeHarness.jsx";
 import { OPEN } from "./suggestionKit.jsx";
 
 setupHarness();
@@ -37,5 +37,21 @@ describe("R-S2 / R-SC1 em Meus Investimentos: sugestão aberta de R$ 5.000,00 n�
     mount();
     await screen.findByText("R$ 112.540,00");
     expect(screen.queryByRole("region", { name: /Sugest/ })).toBeNull();
+  });
+});
+
+describe("round 4: sugestão com a carteira vazia", () => {
+  it("cliente sem nenhuma instituição vê o cartão que o consultor mandou", async () => {
+    install({ ...clone(EMPTY), suggestions: [{ ...clone(OPEN), account_id: null, institution_name: "Inter" }] });
+    mount();
+    const card = await screen.findByRole("region", { name: "Sugestão de Ricardo" });
+    expect(within(card).getByText(/Tesouro Selic 2029/)).toBeTruthy();
+  });
+
+  it("a seção usa a leitura da tela: nenhuma segunda leitura do resumo", async () => {
+    install(withSuggestion());
+    mount();
+    await screen.findByRole("region", { name: "Sugestão de Ricardo" });
+    expect(useHttp().calls.filter((c) => c.method === "GET" && c.path === "/investments")).toHaveLength(1);
   });
 });

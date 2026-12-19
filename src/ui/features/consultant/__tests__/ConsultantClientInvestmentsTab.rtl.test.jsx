@@ -102,6 +102,19 @@ describe("B13 §5: estados da aba", () => {
     await screen.findByText("XP Investimentos");
   });
 
+  it("round 4: erro e vínculo revogado deixam “Sugerir investimento” desabilitado; com a carteira lida, habilitado", async () => {
+    http = installHttp([e1(() => fail(500))]);
+    const first = mount();
+    await screen.findByText("Não foi possível carregar os investimentos da Camila.");
+    expect(screen.getByRole("button", { name: "Sugerir investimento" })).toBeDisabled();
+    first.unmount();
+    http.uninstall();
+    http = installHttp([e1(() => fail(403, { error: "ACCESS_DENIED", params: {} }))]);
+    mount();
+    await screen.findByText(ACCESS_LOST_MESSAGE);
+    expect(screen.getByRole("button", { name: "Sugerir investimento" })).toBeDisabled();
+  });
+
   it("vínculo revogado (403): a mensagem de produção, sem Tentar de novo, sem dado", async () => {
     http = installHttp([e1(() => fail(403, { error: "ACCESS_DENIED", params: {} }))]);
     mount();

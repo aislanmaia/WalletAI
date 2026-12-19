@@ -106,7 +106,10 @@ export function validateSuggestionForm(form, { institutions = [], baseCurrency =
   else if (name.length > NAME_MAX) errors.name = "O nome vai até 80 caracteres.";
   const known = institutionOf(form, institutions);
   const free = form?.where === OTHER_WHERE ? text(form?.otherName) : null;
-  if (!known && !free) errors.where = "Escolha onde.";
+  if (!known && !free) {
+    if (form?.where === OTHER_WHERE) errors.otherName = "Informe o nome da instituição.";
+    else errors.where = "Escolha onde.";
+  }
   const amount = toDecimal(form?.amount ?? "", formCurrency(form, institutions, baseCurrency));
   if (amount == null || !(Number(amount) > 0)) errors.amount = "Informe um valor maior que zero.";
   if ((form?.message ?? "").trim().length > MESSAGE_MAX) errors.message = "A mensagem vai até 280 caracteres.";

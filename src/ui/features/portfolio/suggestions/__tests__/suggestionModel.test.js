@@ -68,7 +68,8 @@ describe("validateSuggestionForm (B14 §6)", () => {
     expect(validateSuggestionForm({ ...good, name: "  " }, { institutions: [xp] }).name).toBe("Informe o nome do investimento.");
     expect(validateSuggestionForm({ ...good, name: "x".repeat(81) }, { institutions: [xp] }).name).toBe("O nome vai até 80 caracteres.");
     expect(validateSuggestionForm({ ...good, where: null }, { institutions: [xp] }).where).toBe("Escolha onde.");
-    expect(validateSuggestionForm({ ...good, where: "other", otherName: " " }, { institutions: [xp] }).where).toBe("Escolha onde.");
+    expect(validateSuggestionForm({ ...good, where: "other", otherName: " " }, { institutions: [xp] })).toEqual(expect.objectContaining({ otherName: "Informe o nome da instituição." }));
+    expect(validateSuggestionForm({ ...good, where: "other", otherName: " " }, { institutions: [xp] }).where).toBeUndefined();
   });
   it("valor vazio, ilegível, zero e negativo são erro; nunca viram zero", () => {
     for (const amount of ["", "abc", "0,00", "-5,00"]) {

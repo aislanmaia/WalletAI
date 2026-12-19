@@ -175,8 +175,8 @@ export function SuggestFormDialog({ organizationId, clientName = "", institution
         </div>
       ) : null}
       {form.where === OTHER_WHERE ? (
-        <Field label="Nome da instituição" htmlFor="suggest-other" error={errors.where}>
-          <TextField id="suggest-other" value={form.otherName} isMobile={isMobile} disabled={sending} invalid={Boolean(errors.where)} placeholder="Inter" onChange={(otherName) => change({ otherName })} />
+        <Field label="Nome da instituição" htmlFor="suggest-other" error={errors.otherName}>
+          <TextField id="suggest-other" value={form.otherName} isMobile={isMobile} disabled={sending} invalid={Boolean(errors.otherName)} placeholder="Inter" onChange={(otherName) => change({ otherName })} />
         </Field>
       ) : null}
       <Field label="Valor sugerido" htmlFor="suggest-amount" help={help} error={errors.amount}>

@@ -212,3 +212,16 @@ describe("B14 §6: fechar", () => {
     expect(second.onClose).toHaveBeenCalled();
   });
 });
+
+describe("round 4: “Outra” sem nome", () => {
+  it("diz “Informe o nome da instituição.” só sob o campo do nome e “Escolha onde.” não repete", async () => {
+    open();
+    await fillValid();
+    type("Onde", "other");
+    fireEvent.click(send());
+    await flush();
+    expect(screen.getAllByText("Informe o nome da instituição.")).toHaveLength(1);
+    expect(screen.queryByText("Escolha onde.")).toBeNull();
+    expect(posts()).toHaveLength(0);
+  });
+});
