@@ -98,7 +98,23 @@ describe("convite: escrever (E20b)", () => {
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith({
       decision: "convert", reviewId: "rev-1", text: "Agora conta como rendimento: Nubank. Saiu das receitas de outubro.",
     }));
+    // O convite recolhe (CollapsibleSection) e só então sai do DOM; nunca depende de onAnimationEnd.
+    await waitFor(() => expect(container.innerHTML).toBe(""));
+  });
+  it("sucesso: o convite fica recolhido (invisível) enquanto sai e some por tempo", async () => {
+    const { container } = show();
+    await userEvent.click(await screen.findByRole("button", { name: "Contar como rendimento" }));
+    await waitFor(() => expect(container.querySelector('[data-spec="CV3"]').parentElement.style.visibility).toBe("hidden"));
+    expect(container.querySelector('[data-spec="CV3"]').parentElement.parentElement.style.gridTemplateRows).toBe("0fr");
+    await waitFor(() => expect(container.innerHTML).toBe(""));
+  });
+  it("movimento reduzido: o convite some na hora, sem recolher", async () => {
+    vi.stubGlobal("matchMedia", (q) => ({ matches: /reduce/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    const { container } = show();
+    await userEvent.click(await screen.findByRole("button", { name: "Deixar como receita" }));
+    await waitFor(() => expect(decideMock).toHaveBeenCalled());
     expect(container.innerHTML).toBe("");
+    vi.unstubAllGlobals();
   });
   it("Deixar como receita: manda keep e avisa 'Convite dispensado.'", async () => {
     const onDecided = vi.fn();
@@ -173,7 +189,8 @@ describe("Desfazer conversão (CV8, E20c)", () => {
     const onUndone = vi.fn();
     render(<ConvertedUndo tx={converted} organizationId="org-1" onUndone={onUndone} />);
     await userEvent.click(screen.getByRole("button", { name: "Desfazer conversão" }));
-    expect(await screen.findByText("Não foi possível converter. Tente de novo.")).toBeTruthy();
+    expect(await screen.findByText("Não foi possível desfazer. Tente de novo.")).toBeTruthy();
+    expect(screen.queryByText(/converter\. Tente/)).toBeNull();
     expect(onUndone).not.toHaveBeenCalled();
   });
   it("candidata ou sem oferta: nada", () => {

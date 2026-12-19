@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
+import { MOTION, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
+import { CollapsibleSection } from "../../../components/primitives.jsx";
 import { G, TYPE } from "../../../typography";
 import { decideIncomeConversion, getIncomeConversionPreview, undoIncomeConversion } from "../../../../api/incomeConversions";
 import { UNDO_FAILED_TEXT, buildEffect, CONVERSION_ERROR_TEXT, convertedNoticeText, isYieldCandidate, isYieldConverted, KEEP_NOTICE_TEXT } from "./conversionModel.js";
@@ -15,12 +16,18 @@ const ACTION_H = 30; // tokens-ok: CV6, altura do AccButton de produção
 const ACTION_WEIGHT = 700; // tokens-ok: CV6, peso do AccButton de produção
 const ACTION_FONT = 11.5; // tokens-ok: CV6, corpo do AccButton de produção
 
-/** Largura que a etiqueta mais larga ("parece rendimento", 11/600 + padding 8) e o vão de 6 somam à coluna de categoria. */
-export const YIELD_TAG_COLUMN_PX = 124; // tokens-ok: medida da etiqueta CV1 (texto + padding + vão), a coluna da categoria é medida em px
-
 /** A margem do convite e do "Desfazer conversão": alinhada aos campos (B7 §2 CV3 / CV-M3 nota). */
 const slotMargin = (inline, isMobile) =>
   !inline ? `${SPACE[12]}px ${SPACE[20]}px 0` : isMobile ? `${SPACE[12]}px ${SPACE[12]}px 0` : `${SPACE[12]}px ${SPACE[14]}px 0 ${FIELDS_LEFT}px`;
+
+const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Quanto o convite leva para recolher (B7 §2 Movimento): a duração do `CollapsibleSection` (220 ms); com movimento reduzido
+ * ele só some (0). É um tempo, não um evento: o estado "saindo" nunca depende de `onAnimationEnd` (que jsdom e movimento
+ * reduzido não disparam), então o `setTimeout` é quem o limpa.
+ */
+export const conversionExitMs = () => (reducedMotion() ? 0 : MOTION.duration.d220);
 
 /** Anel de foco só por teclado: 2px `T.blue` (B7 §2 Hover/foco). */
 const focusRing = (e) => {
@@ -38,7 +45,7 @@ export function YieldTag({ tx }) {
   if (!candidate && !isYieldConverted(tx)) return null;
   return (
     <span data-spec={candidate ? "CV1" : "CV8-TAG"}
-      style={{ ...G, ...TYPE.captionStrong, whiteSpace: "nowrap", flex: "none",
+      style={{ ...G, ...TYPE.captionStrong, whiteSpace: "nowrap", flex: "0 1 auto", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis",
         display: "inline-flex", alignItems: "center", height: PILL_H, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill,
         background: candidate ? T.blueLight : T.grayLight, color: candidate ? T.blueDeep : T.inkMid }}>
       {candidate ? "parece rendimento" : "investimento"}
@@ -73,11 +80,12 @@ export function ConversionInvite({ tx, organizationId, isMobile = false, inline 
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(false);
   const [gone, setGone] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   // Uma nova leitura da lista (Desfazer, recarga) traz o lançamento de novo: o convite volta ao começo.
-  useEffect(() => { setGone(false); setBusy(null); setError(false); }, [tx]);
+  useEffect(() => { setGone(false); setLeaving(false); setBusy(null); setError(false); }, [tx]);
 
   // O efeito vem do servidor antes do botão (R-CV2); a prévia antiga fica enquanto a nova chega.
   useEffect(() => {
@@ -85,6 +93,8 @@ export function ConversionInvite({ tx, organizationId, isMobile = false, inline 
     const controller = new AbortController();
     getIncomeConversionPreview(organizationId, tx.id, { signal: controller.signal })
       .then((data) => { if (!controller.signal.aborted) setPreview(data); })
+      // Preview que falha por outro motivo que não 409: o convite não aparece. A SPEC (B7 §5) não define este caso; a Receita
+      // segue como está e a pessoa pode tentar de novo reabrindo a linha.
       .catch((e) => { if (!controller.signal.aborted && wireStatus(e) === 409) { setGone(true); onStale?.(); } });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,7 +110,9 @@ export function ConversionInvite({ tx, organizationId, isMobile = false, inline 
     try {
       const done = await decideIncomeConversion(organizationId, tx.id, decision);
       if (!alive.current) return;
-      setGone(true);
+      const exit = conversionExitMs();
+      if (exit === 0) setGone(true);
+      else { setLeaving(true); setTimeout(() => { if (alive.current) setGone(true); }, exit); }
       onDecided?.({
         decision,
         reviewId: done.review_id,
@@ -115,6 +127,7 @@ export function ConversionInvite({ tx, organizationId, isMobile = false, inline 
 
   const strong = (parts) => (parts ? <>{parts[0]}<b style={TYPE.supportStrong}>{parts[1]}</b></> : null);
   return (
+    <CollapsibleSection open={!leaving}>
     <div role="note" aria-label="Convite para converter em rendimento" data-spec="CV3"
       style={{ ...G, ...TYPE.support, color: T.blueDeep, background: T.blueLight, borderRadius: RADIUS.control,
         padding: `${SPACE[12]}px ${SPACE[14]}px`, boxSizing: "border-box",
@@ -141,6 +154,7 @@ export function ConversionInvite({ tx, organizationId, isMobile = false, inline 
         <div role="alert" style={{ color: T.redDeep, ...(isMobile ? null : { gridColumn: "1 / -1" }) }}>{CONVERSION_ERROR_TEXT}</div>
       )}
     </div>
+    </CollapsibleSection>
   );
 }
 
@@ -171,7 +185,7 @@ export function ConvertedUndo({ tx, organizationId, isMobile = false, inline = t
       style={{ ...G, ...TYPE.support, margin: slotMargin(inline, isMobile),
         display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "stretch" : "center", gap: SPACE[8] }}>
       <Button primary isMobile={isMobile} disabled={busy} onClick={run}>{busy ? "…" : "Desfazer conversão"}</Button>
-      {error && <div role="alert" style={{ color: T.redDeep }}>{CONVERSION_ERROR_TEXT}</div>}
+      {error && <div role="alert" style={{ color: T.redDeep }}>{UNDO_FAILED_TEXT}</div>}
     </div>
   );
 }

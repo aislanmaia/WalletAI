@@ -488,7 +488,8 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
       aria-label={readOnly ? `${tx.desc}, ${isRefund ? "estorno" : "compra"} de ${shownValue} em ${tx.date}` : `${tx.desc}, ${kindLabel} de ${shownValue} em ${tx.date}`}
       style={{ display:"grid", gridTemplateColumns: columns,
         alignItems:"center", gap: dense ? 9 : 11,
-        height: rowHeight,
+        /* Carteira (B7): com a etiqueta da oferta a célula da categoria pode quebrar em duas linhas; só esta linha cresce. */
+        ...(tx.investmentYield ? { minHeight: rowHeight } : { height: rowHeight }),
         padding:"0 14px",
         background: isSelected ? `${catCol}08` : "transparent",
         borderLeft: isSelected ? `3px solid ${catCol}` : "3px solid transparent",
@@ -605,7 +606,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           No desktop estreito a coluna some e a pílula desce para a linha de
           metadados, acima. */}
       {!catNaLinhaDeMeta && (
-      <div style={{ minWidth:0, display:"flex", justifyContent:"flex-start", ...(tx.investmentYield ? { alignItems:"center", gap:SPACE[6] } : null) }}>
+      <div style={{ minWidth:0, display:"flex", justifyContent:"flex-start", ...(tx.investmentYield ? { alignItems:"center", flexWrap:"wrap", gap:SPACE[6], padding:`${SPACE[4]}px 0` } : null) }}>
         {movementTag ? movementTag : onFilterByCategory ? (
           <Tip label={`Filtrar por ${tx.cat}`}>
             <button

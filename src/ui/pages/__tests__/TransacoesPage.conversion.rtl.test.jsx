@@ -150,7 +150,7 @@ describe("Contar como rendimento (B7 §6, CV10)", () => {
     const status = await findNotice();
     expect(status.textContent).toContain("Agora conta como rendimento: Nubank. Saiu das receitas de outubro.");
     expect(within(status).getByRole("button", { name: "Desfazer" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: /Detalhes de/ })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("region", { name: /Detalhes de/ })).toBeNull());
     expect(invalidate).toHaveBeenCalled();
   });
   it("Desfazer pelo aviso chama o E20c com o review_id e recarrega; o aviso sai", async () => {
@@ -279,18 +279,32 @@ describe("celular (CV-M1, CV-M3)", () => {
 });
 
 describe("coluna de categoria (CV1)", () => {
-  it("com oferta na página, a coluna da categoria ganha o lugar da etiqueta; sem oferta, fica como hoje", async () => {
-    const colunas = async (lista) => {
-      transactionsList = lista;
-      const view = renderPage();
-      await waitFor(() => expect(view.container.querySelector(`[data-tx-row="${lista[0].id}"]`)).not.toBeNull());
-      const grid = view.container.querySelector(`[data-tx-row="${lista[0].id}"]`).style.gridTemplateColumns;
-      view.unmount();
-      return grid;
-    };
-    const sem = await colunas([tx(301, "Rendimento", 96.15)]);
-    const com = await colunas([OFFER]);
-    const px = (grid) => grid.split(" ").map((c) => Number.parseFloat(c)).filter(Number.isFinite);
-    expect(px(com).reduce((a, b) => a + b, 0) - px(sem).reduce((a, b) => a + b, 0)).toBe(124);
+  const abrir = async (lista) => {
+    transactionsList = lista;
+    const view = renderPage();
+    await waitFor(() => expect(view.container.querySelector(`[data-tx-row="${lista[0].id}"]`)).not.toBeNull());
+    const row = view.container.querySelector(`[data-tx-row="${lista[0].id}"]`);
+    return { view, row, grid: row.style.gridTemplateColumns };
+  };
+  it("a oferta não muda a largura de nenhuma coluna; só a linha da oferta pode crescer", async () => {
+    const sem = await abrir([tx(301, "Rendimento", 96.15)]);
+    sem.view.unmount();
+    const com = await abrir([OFFER]);
+    expect(com.grid).toBe(sem.grid);
+    expect(com.row.style.minHeight).not.toBe("");
+    expect(com.row.style.height).toBe("");
+    com.view.unmount();
+    const outra = await abrir([PLAIN]);
+    expect(outra.row.style.height).not.toBe("");
+    expect(outra.row.style.minHeight).toBe("");
+  });
+  it("a pílula e a etiqueta ficam na mesma célula, que quebra em vez de vazar; a etiqueta nunca passa da célula", async () => {
+    const { row } = await abrir([OFFER]);
+    const tag = within(row).getByText("parece rendimento");
+    const cell = tag.parentElement;
+    expect(cell.style.flexWrap).toBe("wrap");
+    expect(cell.contains(within(row).getByText("Rendimentos"))).toBe(true);
+    expect(tag.style.maxWidth).toBe("100%");
+    expect(tag.style.overflow).toBe("hidden");
   });
 });
