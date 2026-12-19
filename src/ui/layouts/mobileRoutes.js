@@ -46,7 +46,7 @@ export function mobileTopConfig(pathname) {
     return { kind: "inner", title: "", back: { label: "Minhas Contas", to: "/accounts" }, largeTitle: true };
   }
   if (seg === "accounts" && id) {
-    return { kind: "inner", title: third === "reconcile" && parts[4] === "undo" ? "Desfazer importação" : "Conciliar extrato", back: { label: "Contas", to: "/accounts" } };
+    return { kind: "inner", title: third === "reconcile" && parts[4] === "undo" ? "Desfazer importação" : "Conciliar extrato", back: { label: "Minhas Contas", to: "/accounts" } };
   }
   if (seg === "debts" && id) {
     const back = { label: "Dívidas", to: "/debts" };

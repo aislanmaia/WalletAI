@@ -154,6 +154,34 @@ describe("ConsultantClientReportPage", () => {
     }
   });
 
+  it("valores digitados na conferência do lote não se perdem ao trocar de aba: pergunta antes", async () => {
+    currentSearch = { tab: "investments" };
+    const xpId = investmentsBase.institutions.find((i) => i.name === "XP Investimentos").account_id;
+    const draft = { today: "2026-06-28", client_first_name: "Mariana", rows: [{ account_id: xpId, name: "XP Investimentos", short_name: "XP", currency: "BRL", last_check: null, stale: false, stale_alert: null, question_since: null, prefill: null, pending_answers: [] }] };
+    const original = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = async (config) => {
+      const url = String(config.url);
+      const data = /checks\/draft/.test(url) ? draft : /checks\/preview/.test(url) ? { rows: [], complete_count: 0, total_count: 1, gain_by_currency: [], value_of_complete_by_currency: [] } : JSON.parse(JSON.stringify(investmentsBase));
+      return { status: 200, statusText: "", data, headers: {}, config };
+    };
+    try {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: "Conferir valores do mês" }));
+      fireEvent.change(await screen.findByLabelText("Valor de hoje, XP Investimentos"), { target: { value: "70.000,00" } });
+      fireEvent.click(screen.getByRole("tab", { name: "Visão geral" }));
+      expect(await screen.findByText("Sair sem salvar?")).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Investimentos" })).toHaveAttribute("aria-selected", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Continuar conferindo" }));
+      expect(screen.getByLabelText("Valor de hoje, XP Investimentos")).toHaveValue("70.000,00");
+      fireEvent.click(screen.getByRole("tab", { name: "Visão geral" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+      await waitFor(() => expect(screen.getByRole("tab", { name: "Visão geral" })).toHaveAttribute("aria-selected", "true"));
+    } finally {
+      apiClient.defaults.adapter = original;
+    }
+  });
+
   it("a carteira de investimentos só é lida com a aba aberta", async () => {
     const calls = [];
     const original = apiClient.defaults.adapter;

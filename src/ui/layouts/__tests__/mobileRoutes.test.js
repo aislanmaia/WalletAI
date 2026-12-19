@@ -45,7 +45,7 @@ describe("mobileTopConfig (what the phone top shows per route)", () => {
   });
 
   it("an account reconciliation is an inner screen", () => {
-    expect(mobileTopConfig("/accounts/a1/reconcile")).toMatchObject({ kind: "inner", title: "Conciliar extrato", back: { label: "Contas", to: "/accounts" } });
+    expect(mobileTopConfig("/accounts/a1/reconcile")).toMatchObject({ kind: "inner", title: "Conciliar extrato", back: { label: "Minhas Contas", to: "/accounts" } });
   });
 });
 

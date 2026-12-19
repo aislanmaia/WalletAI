@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 
+import { MobileChromeContext, useMobileChromeStore } from "../../layouts/mobileChrome.js";
+
 import { Btn, Card } from "../../components/primitives.jsx";
 import { SkelBlock, SkelText } from "../../components/Skeleton.jsx";
 import { CARD_PAD, CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
@@ -61,6 +63,16 @@ export const emptyText = (clientName) => `${clientWord(clientName) || "O cliente
 /** Erro do bloco da carteira (B13 §5), `thirdPerson`. */
 export const loadErrorText = (clientName) => `Não foi possível carregar os investimentos ${clientWord(clientName) ? `da ${clientWord(clientName)}` : "do cliente"}.`;
 
+/** O que falta no ano, em 3ª pessoa, montado dos dados da pergunta (nunca por troca de texto da cópia da cliente). */
+export function yearQuestionText(year, firstName) {
+  const queue = year?.button?.queue ?? [];
+  if (queue.length === 1) {
+    const [only] = queue;
+    return `Falta uma resposta — ${only.short_name ?? only.name}, ${monthName(only.month) ?? ""}: ${firstName || "o cliente"} colocou ou tirou dinheiro?`;
+  }
+  return year?.question?.strong ?? "";
+}
+
 /**
  * O que as telas da carteira (cadastro, conferência, janelas) leem de `useClientView()`: aqui o relatório é a visão do
  * cliente já escolhida, então a faixa roxa “Alterando a conta de {nome}” e a voz do consultor vêm sozinhas (R-AI6).
@@ -88,11 +100,12 @@ export function clientViewValue({ organizationId, clientName }) {
 
 /**
  * Os caminhos que as telas da carteira abririam por rota (`/investments/...`, `/accounts/{id}`) viram o estado da aba:
- * a consultora nunca sai do relatório. Caminho desconhecido volta à lista.
+ * a consultora nunca sai do relatório. Caminho desconhecido (fora da aba) dá `null` e é ignorado por quem navega.
  */
-export function parseInvestmentsPath(path) {
+export function parseInvestmentsPath(path, search = null) {
   const [to, query = ""] = String(path ?? "").split("?");
   const q = new URLSearchParams(query);
+  for (const [key, value] of Object.entries(search ?? {})) if (value != null) q.set(key, String(value));
   const pick = (key) => q.get(key) || null;
   if (to === "/investments/new/quick") return { view: "create", mode: "quick", accountId: pick("account"), from: pick("from"), editId: null };
   if (to === "/investments/new/complete") return { view: "create", mode: "complete", accountId: pick("account"), from: pick("from"), editId: pick("edit") };
@@ -103,7 +116,8 @@ export function parseInvestmentsPath(path) {
   if (account) return { view: "institution", accountId: decodeURIComponent(account[1]) };
   const position = /^\/investments\/([^/]+)$/.exec(to);
   if (position) return { view: "position", positionId: decodeURIComponent(position[1]) };
-  return { view: "list" };
+  if (to === "/investments") return { view: "list" };
+  return null;
 }
 
 // ------------------------------------------------------------------ peças da tela
@@ -159,7 +173,8 @@ function Notice({ role = "alert", title, children, action }) {
 }
 
 /** Os três números (AI5–AI7): Investido, Rendeu em {mês}, Rendeu no ano; o celular tem um cartão só (Q-C1). */
-function Numbers({ data, narrow }) {
+function Numbers({ data, narrow, clientName }) {
+  const firstName = clientWord(clientName);
   const month = monthBlock(data);
   const year = yearBlock(data, data.institutions);
   const monthName2 = month.month ? monthName(month.month) : null;
@@ -177,7 +192,7 @@ function Numbers({ data, narrow }) {
   const yearValue = year.kind === "known"
     ? <GainText amount={year.gain} pct={year.percent} size="kpi" />
     : <div style={{ display: "flex", alignItems: "center", gap: SPACE[10], flexWrap: "wrap" }}><span style={{ ...MONEY_SIZES.kpi, color: T.ink }}>—</span><ValueOriginTag kind="missing_answer" label={NO_DATA_TEXT} /></div>;
-  const yearNote = year.kind === "unknown" && year.question ? <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`${year.question.lead}${year.question.strong}`.replace("você colocou ou tirou dinheiro?", "")}</div> : null;
+  const yearNote = year.kind === "unknown" && year.question ? <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{yearQuestionText(year, firstName)}</div> : null;
 
   if (narrow) {
     return (
@@ -194,7 +209,7 @@ function Numbers({ data, narrow }) {
     <div data-spec="AI4" style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr", gap: SPACE[14] }}>
       <Card data-spec="AI5" style={card(false)}>{invested}</Card>
       <Card data-spec="AI6" data-block="month" style={card(false)}>
-        <span style={label(false)}>{month.label}</span>
+        <span style={label(false)}>{month.label ?? "Rendeu no mês"}</span>
         {monthValue}
         {others}
       </Card>
@@ -332,7 +347,7 @@ function InstitutionTable({ data, narrow, onOpen }) {
  * O detalhe da instituição aberto DENTRO da aba (R-AI7, molde `DebtDetailScreen embedded`): o mesmo E2 da cliente, com as
  * listas de B4 e o “Conferir valor” do consultor. A leitura é sempre da organização do cliente.
  */
-function InstitutionDetail({ organizationId, accountId, narrow, onBack, onOpenPosition, onWhatsHere }) {
+function InstitutionDetail({ organizationId, accountId, narrow, onBack, onOpenPosition, onWhatsHere, onInform }) {
   const res = useInstitution({ organizationId, accountId, chartRange: "all" });
   const [modal, setModal] = useState(null); // "check" | { answer: checkId }
   const detail = res.status === "ready" ? res.data : null;
@@ -358,7 +373,7 @@ function InstitutionDetail({ organizationId, accountId, narrow, onBack, onOpenPo
           </div>
         </div>
       ) : <SkelBlock height={CONTROL_H.lg} width="40%" />}
-      <InstitutionHoldingsList resource={detail ? { status: "ready" } : res} institution={detail} today={today} isMobile={narrow} onOpenPosition={onOpenPosition} onWhatsHere={onWhatsHere} onInform={() => onWhatsHere?.(accountId)} />
+      <InstitutionHoldingsList resource={detail ? { status: "ready" } : res} institution={detail} today={today} isMobile={narrow} onOpenPosition={onOpenPosition} onWhatsHere={onWhatsHere} onInform={onInform} />
       <InstitutionChecksTable resource={detail ? { status: "ready" } : res} institution={detail} today={today} isMobile={narrow} onCheck={() => setModal("check")} onAnswer={(id) => setModal({ answer: id })} />
       {modal === "check" ? <CheckValueDialog organizationId={organizationId} accountId={accountId} isMobile={narrow} onClose={() => setModal(null)} /> : null}
       {modal?.answer && answerCheck ? (
@@ -371,8 +386,39 @@ function InstitutionDetail({ organizationId, accountId, narrow, onBack, onOpenPo
   );
 }
 
+/**
+ * O relatório do consultor não tem o topo nativo do celular (`MobileChromeContext`): as telas de dentro da carteira pedem
+ * “voltar”, “Cancelar” e o “⋯” por esse contexto e nada apareceria. Aqui a aba tem o seu contexto e desenha esse pedido
+ * numa faixa própria, só no celular.
+ */
+function TabChrome({ narrow, children }) {
+  const chrome = useMobileChromeStore();
+  const { top, menu } = chrome;
+  const items = Array.isArray(menu) ? menu : [];
+  const bar = narrow && (top || items.length) ? (
+    <div data-testid="consultant-tab-top" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], minHeight: TOUCH_TARGET }}>
+      {top?.back ? (
+        <button type="button" aria-label={top.back.label || "Voltar"} onClick={() => top.back.run?.()} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, textAlign: "left" }}>{`‹ ${top.back.label ?? ""}`.trim()}</button>
+      ) : <span />}
+      {!items.length && top?.title ? <span style={{ ...TYPE.cardTitleMobile, color: T.ink }}>{top.title}</span> : null}
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE[12] }}>
+        {items.map((item) => (
+          <button key={item.key} type="button" disabled={item.disabled} onClick={() => item.onRun?.()} style={{ ...TYPE.rowText, color: item.danger ? T.red : T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", minHeight: TOUCH_TARGET }}>{item.label}</button>
+        ))}
+        {top?.action ? <button type="button" onClick={() => top.action.run?.()} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", minHeight: TOUCH_TARGET }}>{top.action.label}</button> : null}
+      </div>
+    </div>
+  ) : null;
+  return (
+    <MobileChromeContext.Provider value={narrow ? chrome.api : null}>
+      {bar}
+      {children}
+    </MobileChromeContext.Provider>
+  );
+}
+
 /** Estado da tela de UM cliente: troca de cliente remonta tudo (a chave é a organização), então nada vaza de um para o outro. */
-function Scoped({ organizationId, clientName, today: todayProp, narrow, onSuggest }) {
+function Scoped({ organizationId, clientName, today: todayProp, narrow, onSuggest, onDirtyChange }) {
   const [view, setView] = useState({ view: "list" });
   const [dialog, setDialog] = useState(null);
   const [snoozedOpen, setSnoozedOpen] = useState(false);
@@ -387,20 +433,25 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
   useClearPortfolioNoticeOnOrganizationChange(organizationId);
   useEffect(() => () => clearPortfolioNotice(), []);
 
-  const go = useCallback((path) => { setDialog(null); setView(parseInvestmentsPath(path)); }, []);
+  const go = useCallback((path, search = null) => {
+    const next = parseInvestmentsPath(path, search);
+    if (!next) return; // fora da aba (ex.: Perfil): o consultor nunca sai do relatório
+    setDialog(null);
+    setView(next);
+  }, []);
   const toList = useCallback(() => go("/investments"), [go]);
   const create = () => go("/investments/new/quick");
   const check = () => go("/investments/check");
   const forbidden = resource.status === "error" && resource.error?.forbidden;
-  const busy = state === "loading";
+  const busy = state === "loading" || state === "error" || Boolean(forbidden);
   const suggestible = state === "active" || state === "empty";
   const openSuggest = () => setSuggestOpen(true);
 
   const common = { organizationId, isMobile: narrow, navigate: go };
-  if (view.view === "check") return <PortfolioCheckPage {...common} />;
-  if (view.view === "position") return <InvestmentDetailPage isMobile={narrow} organizationId={organizationId} positionId={view.positionId} onNavigate={go} />;
+  if (view.view === "check") return <PortfolioCheckPage {...common} onDirtyChange={onDirtyChange} />;
+  if (view.view === "position") return <InvestmentDetailPage isMobile={narrow} organizationId={organizationId} positionId={view.positionId} onNavigate={go} hideNotifyLink />;
   if (view.view === "institution") {
-    return <InstitutionDetail organizationId={organizationId} accountId={view.accountId} narrow={narrow} onBack={toList} onOpenPosition={(row) => go(`/investments/${row?.position_id ?? row?.id ?? row}`)} onWhatsHere={(accountId) => go(`/investments/idle/${accountId ?? view.accountId}?from=account`)} />;
+    return <InstitutionDetail organizationId={organizationId} accountId={view.accountId} narrow={narrow} onBack={toList} onOpenPosition={(row) => go(`/investments/${row?.position_id ?? row?.id ?? row}`)} onWhatsHere={(accountId) => go(`/investments/idle/${accountId ?? view.accountId}?from=account`)} onInform={() => go(`/investments/new/quick?account=${view.accountId}&from=account`)} />;
   }
   if (view.view === "create" && narrow) return <InvestmentCreatePage {...common} today={today} mode={view.mode} accountId={view.accountId} from={view.from} editId={view.editId} />;
   if (view.view === "idle" && narrow) return <IdleDeclarationPage {...common} accountId={view.accountId} from={view.from} amount={view.amount} />;
@@ -441,7 +492,7 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
             <SnoozedAlertsLine snoozed={data.alerts.snoozed} today={data.today} onSee={() => setSnoozedOpen(true)} />
           </div>
         ) : null}
-        <Numbers data={data} narrow={narrow} />
+        <Numbers data={data} narrow={narrow} clientName={clientName} />
         <InstitutionTable data={data} narrow={narrow} onOpen={(accountId) => go(`/accounts/${accountId}`)} />
         {narrow && seen ? <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{seen}</span> : null}
       </>
@@ -467,12 +518,14 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
  * devolve `author_label`. Nada navega para fora do relatório (`parseInvestmentsPath`). Os números não dependem do período do
  * relatório (por isso o “Visto em”). `today` = o dia da organização do cliente. `onSuggest` abre B14 (T10 liga).
  */
-export function ConsultantClientInvestmentsTab({ organizationId, clientName = "", today = null, narrow = false, onSuggest = null }) {
+export function ConsultantClientInvestmentsTab({ organizationId, clientName = "", today = null, narrow = false, onSuggest = null, onDirtyChange = null }) {
   const view = useMemo(() => clientViewValue({ organizationId, clientName }), [organizationId, clientName]);
   if (!organizationId) return null;
   return (
     <ClientViewContext.Provider value={view}>
-      <Scoped key={organizationId} organizationId={organizationId} clientName={clientName} today={today} narrow={narrow} onSuggest={onSuggest} />
+      <TabChrome narrow={narrow}>
+        <Scoped key={organizationId} organizationId={organizationId} clientName={clientName} today={today} narrow={narrow} onSuggest={onSuggest} onDirtyChange={onDirtyChange} />
+      </TabChrome>
     </ClientViewContext.Provider>
   );
 }
