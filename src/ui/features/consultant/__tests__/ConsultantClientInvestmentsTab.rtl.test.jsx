@@ -105,7 +105,7 @@ describe("B13 §5: estados da aba", () => {
   it("round 4: erro e vínculo revogado deixam “Sugerir investimento” desabilitado; com a carteira lida, habilitado", async () => {
     http = installHttp([e1(() => fail(500))]);
     const first = mount();
-    await screen.findByText("Não foi possível carregar os investimentos da Camila.");
+    await screen.findByText("Não foi possível carregar os investimentos de Camila.");
     expect(screen.getByRole("button", { name: "Sugerir investimento" })).toBeDisabled();
     first.unmount();
     http.uninstall();
