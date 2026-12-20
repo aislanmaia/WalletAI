@@ -21,28 +21,48 @@ import { investmentErrorView } from "../shared/portfolioNotice.jsx";
 import { ValueOriginTag } from "../shared/ValueOriginTag.jsx";
 import { TermsStep, TypeSelect } from "./CompleteSteps.jsx";
 import {
-  INVESTMENTS_PATH, PRODUCT_TYPES, bucketOrigin, checkRequestedNotice, emptyInvestment, excessHint, fieldSlot, formKindOf, idleQuestion, itemMeta, newMoneyNotice,
+  INVESTMENTS_PATH, PRODUCT_TYPES, bucketOrigin, checkRequestedNotice, createFieldText, emptyInvestment, excessHint, formKindOf, idleFieldSlot, previewReady, idleQuestion, itemMeta, newMoneyNotice,
   positionBody, prefilledAmount as formatPrefilledAmount, readAmount, readAmountParam, validateInvestmentStep,
 } from "./createModel.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
 import { useReportUnsaved } from "../shared/unsavedGuard.js";
 
 const DIALOG_Z = 400; // tokens-ok: a mesma camada das janelas de Cartões e Dívidas (CreateShell)
+/** Soma de `value` por moeda única, em unidades inteiras (sem float); moedas misturadas ou valor ausente: `null` (nunca zero). */
+function sumValues(positions) {
+  const values = (positions ?? []).map((p) => p?.value);
+  if (!values.length || values.some((v) => amountOf(v) == null)) return null;
+  const currencies = new Set(values.map((v) => v.currency));
+  if (currencies.size !== 1) return null;
+  const SCALE = 8;
+  const units = values.reduce((sum, v) => {
+    const neg = String(amountOf(v)).startsWith("-");
+    const [whole, frac = ""] = String(amountOf(v)).replace("-", "").split(".");
+    const n = BigInt(whole + frac.padEnd(SCALE, "0").slice(0, SCALE));
+    return sum + (neg ? -n : n);
+  }, 0n);
+  const abs = (units < 0n ? -units : units).toString().padStart(SCALE + 1, "0");
+  const text = `${units < 0n ? "-" : ""}${abs.slice(0, -SCALE)}.${abs.slice(-SCALE)}`;
+  return { amount: text, currency: [...currencies][0] };
+}
 const FIELD_CODES = new Set(["INVESTMENT_FIELD_INVALID", "INVESTMENT_FIELD_REQUIRED", "INVESTMENT_DATE_IN_FUTURE"]);
 const positive = (money) => { const a = amountOf(money); return a != null && Number(a) > 0; };
 
 /** Casca do “O que tem aqui?” (OT1, OT12): janela sem progresso no computador, página no celular (barra “‹ … Cancelar”). */
-function IdleShell({ isMobile, header, question, support = null, wide, busy, onClose, onBack = null, footer, error = null, children }) {
+function IdleShell({ isMobile, header, question, support = null, wide, busy, suspended = false, focusKey = null, onClose, onBack = null, footer, error = null, children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const suspendedRef = useRef(suspended); // uma janela por cima (excesso, descartar, sair) é quem responde ao Esc
+  suspendedRef.current = suspended;
   useMobileTop(isMobile ? { title: "", back: { label: "", run: onBack ?? onClose }, action: { label: "Cancelar", run: onClose } } : null);
   useFocusTrap(ref, !isMobile);
   // O foco entra uma vez, ao abrir; o “ocupado” muda a cada gravação e não pode puxar o foco de volta.
-  useEffect(() => { if (!isMobile) ref.current?.focus(); }, [isMobile]);
+  // Ao trocar lista ↔ editor o botão focado some: o foco volta para a janela (um campo focado aqui apagaria o erro que o servidor acabou de mostrar).
+  useEffect(() => { if (!isMobile) ref.current?.focus(); }, [isMobile, focusKey]);
   useEffect(() => {
     if (isMobile) return undefined;
-    const onKey = (event) => { if (event.key === "Escape" && !busy) closeRef.current?.(); };
+    const onKey = (event) => { if (event.key === "Escape" && !busy && !suspendedRef.current) closeRef.current?.(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [busy, isMobile]);
@@ -170,10 +190,11 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   const { save, pending, error: saveError } = useSaveInvestment({ organizationId, isMobile, router, arrivePath: returnPath });
 
   const itemBodies = useMemo(() => items.map((i) => positionBody(i.form, { includeAccount: false, currency })), [items, currency]);
-  const draftBody = editor && readAmount(editor.form.valueText, currency).status === "ok" ? positionBody(editor.form, { includeAccount: false, currency }) : null;
+  // Ação sem código/quantidade/preços, ou renda fixa sem aplicado/data, levaria 422 (INVESTMENT_FIELD_REQUIRED) a cada tecla: só prevê quando o corpo está completo (os outros tipos só leem o “Quanto”).
+  const draftBody = editor && readAmount(editor.form.valueText, currency).status === "ok" && (!["equity", "fixed"].includes(formKindOf(editor.form.productType)) || previewReady(editor.form, { currency })) ? positionBody(editor.form, { includeAccount: false, currency }) : null;
   // A prévia não leva `acknowledge_rest`: marcar “O resto está parado mesmo” não muda o que o servidor calcula, e mudar a assinatura recarregaria a prévia (a opção sumiria e o resto viraria “—”).
   const listBody = { source_bucket: bucketClass, items: itemBodies };
-  const preview = useBucketPreview({ organizationId, accountId, body: listBody, enabled: true });
+  const preview = useBucketPreview({ organizationId, accountId, body: listBody, enabled: items.length > 0 }); // sem itens o servidor recusa (items obrigatório): nada a prever
   const draftPreview = useBucketPreview({
     organizationId, accountId, enabled: Boolean(editor && draftBody),
     body: draftBody ? { source_bucket: bucketClass, items: [...items.filter((i) => i.id !== editor?.id).map((i) => positionBody(i.form, { includeAccount: false, currency })), draftBody], acknowledge_rest: false } : null,
@@ -181,7 +202,9 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
 
   const rest = preview.data?.bucket_after ?? (items.length === 0 ? preview.data?.available ?? bucket.value : null);
   const available = preview.data?.available ?? bucket.value;
-  const hasRest = rest != null && positive(rest);
+  // Prévia que falhou com itens não diz o resto: vale o balde (a escolha da pessoa nunca vira `false` por uma resposta que não veio).
+  const previewFailed = items.length > 0 && preview.status === "idle";
+  const hasRest = previewFailed ? positive(bucket.value) : rest != null && positive(rest);
   const informed = preview.data?.items_total ?? null;
   const previewLoading = preview.status === "loading";
   // “O resto está parado mesmo” só existe com sobra: sem ela a marca cai (nunca vai `acknowledge_rest` sem resto).
@@ -195,7 +218,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   const openNew = () => {
     const fromLink = amountUsed.current ? null : readAmountParam(amount);
     if (fromLink) amountUsed.current = true;
-    const prefilledAmount = fromLink ? formatPrefilledAmount(fromLink, currency) : draftPreviewAvailable(preview.data, bucket.value, currency);
+    const prefilledAmount = fromLink ? formatPrefilledAmount(fromLink, currency) : draftPreviewAvailable(preview.data, bucket.value, currency, { hasItems: items.length > 0 });
     editorSeq.current += 1;
     setFieldError(null);
     const form = { ...emptyInvestment(today), valueText: prefilledAmount };
@@ -204,7 +227,8 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   const openEdit = (item) => { editorSeq.current += 1; setFieldError(null); setEditor({ id: item.id, step: "kind", form: item.form, initial: item.form, errors: {} }); };
   // Fechar pelo X, Esc ou fundo com o rascunho mexido pergunta antes de descartar (como a lista).
   const requestCloseEditor = () => { if (editor && JSON.stringify(editor.form) !== JSON.stringify(editor.initial)) setDiscarding(true); else closeEditor(); };
-  const patchEditor = (changes) => setEditor((e) => ({ ...e, form: { ...e.form, ...changes }, errors: {} }));
+  // Um campo que repete o valor que já tem (o seletor de data confirma ao montar/focar) não apaga o erro vindo do servidor.
+  const patchEditor = (changes) => setEditor((e) => (Object.keys(changes).every((k) => e.form[k] === changes[k]) ? e : { ...e, form: { ...e.form, ...changes }, errors: {} }));
 
   const editorNext = async () => {
     const form = editor.form;
@@ -248,11 +272,12 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
 
   // O servidor não diz qual item errou: com um só, abre o editor dele no campo; com vários, o texto do erro fica na linha de baixo.
   const showFieldError = (view) => {
+    setExcess(null); // o campo recusado precisa estar à vista, não atrás da pergunta do excesso
     const only = items.length === 1 ? items[0] : null;
-    const slot = only ? fieldSlot(view.field, only.form.productType) : null;
-    if (!only || !slot) { setFieldError(view.text); return; }
+    const slot = only ? idleFieldSlot(view.field, only.form.productType) : null;
+    if (!only || !slot) { setFieldError(createFieldText(view)); return; }
     editorSeq.current += 1;
-    setEditor({ id: only.id, step: slot === "value" || slot === "name" ? "kind" : "terms", form: only.form, initial: only.form, errors: { [slot]: view.text } });
+    setEditor({ id: only.id, step: slot.step, form: only.form, initial: only.form, errors: { [slot.key]: createFieldText(view) } });
   };
 
   const sendBody = (answer) => ({ ...listBody, acknowledge_rest: acknowledge && hasRest, ...(answer ? { excess_answer: answer } : null) });
@@ -279,7 +304,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
         if (response.check_requested) text = checkRequestedNotice(positions[0]?.name ?? "Investimento");
         else if (response.new_money_declared) text = newMoneyNotice({ name: positions[0]?.name ?? "Investimento", shortName, institutionValue: inst?.value, excess: response.new_money_declared });
         else if (positions.length === 1) text = <><strong>{positions[0].name}</strong>{` entrou em Meus Investimentos: ${fmtMoney(positions[0].value)}`}</>;
-        else if (positions.length > 1) text = `${positions.length} investimentos entraram em Meus Investimentos: ${fmtMoney(informed)}`;
+        else if (positions.length > 1) text = `${positions.length} investimentos entraram em Meus Investimentos: ${fmtMoney(sumValues(positions) ?? informed)}`;
         else text = `Dinheiro parado confirmado em ${shortName}.`;
         return { id: response.batch_id, accountId, text };
       },
@@ -306,6 +331,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
     if (!out.ok) throw out.error ?? new Error("save");
   };
 
+  const childOpen = Boolean(excess || discarding || leaving);
   const question = idleQuestion({ bucketClass, value: bucket.value, institutionShortName: shortName });
   const origin = bucketOrigin(bucket.bucket_detail, { today, pendingCount: institution.pending_new_money?.items?.length ?? 1 });
   const dialogs = (
@@ -342,12 +368,12 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
     const draftExcess = draftPreview.data?.excess ?? null;
     return (
       <>
-        <IdleShell isMobile={isMobile} wide={false} busy={false} onClose={requestCloseEditor} onBack={() => (isKind ? closeEditor() : setEditor((e) => ({ ...e, step: "kind" })))}
+        <IdleShell isMobile={isMobile} wide={false} busy={false} suspended={childOpen} focusKey={`${editor.id}:${editor.step}`} onClose={requestCloseEditor} onBack={() => (isKind ? requestCloseEditor() : setEditor((e) => ({ ...e, step: "kind" })))}
           header={isMobile ? "Novo investimento · sai do valor sem detalhe" : `${question} · novo investimento`} question={isKind ? "Informar outro investimento" : termsHeading(editor.form.productType)}
           support={isMobile && isKind ? `${fmtMoney(available)} disponíveis do valor sem detalhe.` : null}
           footer={(
             <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "space-between", gap: SPACE[8] }}>
-              {isMobile ? null : <Btn variant="ghost" size="md" onClick={() => (isKind ? closeEditor() : setEditor((e) => ({ ...e, step: "kind" })))}>‹ Voltar</Btn>}
+              {isMobile ? null : <Btn variant="ghost" size="md" onClick={() => (isKind ? requestCloseEditor() : setEditor((e) => ({ ...e, step: "kind" })))}>‹ Voltar</Btn>}
               <Btn variant="dark" size={isMobile ? "xl" : "md"} full={isMobile} disabled={adding} onClick={editorNext}>{isKind ? "Continuar" : "Incluir"}</Btn>
             </div>
           )}>
@@ -393,7 +419,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
       {items.map((item) => (
         <ItemRow key={item.id} item={item} isMobile={isMobile} onEdit={() => openEdit(item)} />
       ))}
-      <Btn variant="outGray" size={isMobile ? "xl" : "md"} full onClick={openNew}>+ Informar outro investimento</Btn>
+      <Btn variant="outGray" size={isMobile ? "xl" : "md"} full disabled={items.length > 0 && previewLoading} onClick={openNew}>+ Informar outro investimento</Btn>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[8]}px 0` }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[12] }}>
           <span aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, border: `1.5px solid ${T.inkFaint}`, boxSizing: "border-box" }} />
@@ -405,8 +431,8 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   );
   return (
     <>
-      <IdleShell isMobile={isMobile} wide busy={pending} onClose={close} header={`${institution.name} · sem detalhe`} question={question}
-        support={isMobile ? `O total de ${shortName} continua ${fmtMoney(institution.value)}.` : <>Conte o que você fez com esse dinheiro no app. Total de {shortName} continua <span style={TYPE.supportStrong}>{fmtMoney(institution.value)}</span>.</>}
+      <IdleShell isMobile={isMobile} wide busy={pending} suspended={childOpen} focusKey="list" onClose={close} header={`${institution.name} · sem detalhe`} question={question}
+        support={isMobile ? <>O total de {shortName} continua <span style={{ whiteSpace: "nowrap" }}>{fmtMoney(institution.value)}</span>.</> : <>Conte o que você fez com esse dinheiro no app. Total de {shortName} continua <span style={{ ...TYPE.supportStrong, whiteSpace: "nowrap" }}>{fmtMoney(institution.value)}</span>.</>}
         footer={footer} error={fieldError ?? saveError}>
         {isMobile ? <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: `${SPACE[4]}px ${SPACE[14]}px ${SPACE[12]}px` }}>{list}</div> : list}
         {hasRest ? (
@@ -423,8 +449,9 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
 const termsHeading = (productType) => (formKindOf(productType) === "equity" ? "Conte sobre a ação" : formKindOf(productType) === "fixed" ? `Conte sobre o ${PRODUCT_TYPES[productType]?.label ?? "título"}` : "Conte sobre o investimento");
 
 /** O “Quanto” do item novo nasce com o que falta (R-OT3): `bucket_after` do servidor (com os itens já incluídos), senão o `available`. */
-function draftPreviewAvailable(preview, bucketValue, currency) {
-  const amount = amountOf(preview?.bucket_after ?? preview?.available ?? bucketValue);
+function draftPreviewAvailable(preview, bucketValue, currency, { hasItems = false } = {}) {
+  // Com itens, só o `bucket_after` (do servidor, para os itens de agora) diz o que falta: sem ele o campo nasce vazio, nunca com o balde inteiro.
+  const amount = hasItems ? amountOf(preview?.bucket_after) : amountOf(preview?.bucket_after ?? preview?.available ?? bucketValue);
   // Balde coberto: nada falta, o campo nasce vazio (nunca “0,00”, que se salvaria como zero).
   return Number(amount) > 0 ? formatPrefilledAmount(amount, currency) : "";
 }

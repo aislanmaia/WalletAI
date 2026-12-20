@@ -195,7 +195,7 @@ describe("F37 · chaves da Carteira (account, amount, from, edit)", () => {
   const uuid = "7c1f0c52-0a5e-4a53-9b53-1f1d8f1a0001";
 
   it("sobrevivem ao parse, com espaço aparado", () => {
-    expect(parseFinclaRootSearch({ account: ` ${uuid} `, amount: " 1500.50 ", from: "account", edit: uuid })).toMatchObject({ account: uuid, amount: "1500.50", from: "account", edit: uuid });
+    expect(parseFinclaRootSearch({ account: ` ${uuid} `, amount: " 1500.50 ", from: "account", edit: uuid })).toMatchObject({ account: uuid, amount: 1500.5, from: "account", edit: uuid });
   });
 
   it("valor inválido some, sem derrubar o resto da URL", () => {
@@ -213,8 +213,26 @@ describe("F37 · chaves da Carteira (account, amount, from, edit)", () => {
     const { finclaRouter } = await import("../finclaRouter.jsx");
     const found = finclaRouter.routesById.__root__.options.validateSearch;
     const validate = typeof found === "function" ? found : (input) => found.parse(input);
-    expect(validate({ account: uuid, amount: "10.5", from: "account", edit: uuid })).toMatchObject({ account: uuid, amount: "10.5", from: "account", edit: uuid });
+    expect(validate({ account: uuid, amount: "10.5", from: "account", edit: uuid })).toMatchObject({ account: uuid, amount: 10.5, from: "account", edit: uuid });
     expect(validate({ from: "investments" })).toMatchObject({ from: "investments" });
     expect(validate({ amount: "-1", from: "x", account: "no" })).toMatchObject({ amount: undefined, from: undefined, account: undefined });
+  });
+});
+
+describe("D1 · ?amount= sai como número (a URL não ganha aspas)", () => {
+  it("o schema devolve número, sem perder “9999999999.99”", () => {
+    expect(parseFinclaRootSearch({ amount: "1234.56" }).amount).toBe(1234.56);
+    expect(parseFinclaRootSearch({ amount: 1234.56 }).amount).toBe(1234.56);
+    expect(parseFinclaRootSearch({ amount: "9999999999.99" }).amount).toBe(9999999999.99);
+    expect(String(parseFinclaRootSearch({ amount: "9999999999.99" }).amount)).toBe("9999999999.99");
+  });
+
+  it("no roteador de verdade, navegar com amount 1234.56 dá exatamente ?amount=1234.56 (e digitar na mão também)", { timeout: 60000 }, async () => {
+    const { finclaRouter } = await import("../finclaRouter.jsx");
+    const found = finclaRouter.routesById.__root__.options.validateSearch;
+    const validate = typeof found === "function" ? found : (input) => found.parse(input);
+    const { stringifySearch, parseSearch } = finclaRouter.options;
+    expect(stringifySearch(validate({ amount: 1234.56 }))).toBe("?amount=1234.56");
+    expect(stringifySearch(validate(parseSearch("?amount=1234.56")))).toBe("?amount=1234.56");
   });
 });

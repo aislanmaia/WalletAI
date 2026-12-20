@@ -14,7 +14,7 @@ const SEGMENT_TITLES = {
   recurring: "Recorrências",
   simulation: "Simulação",
   goals: "Metas",
-  accounts: "Contas",
+  accounts: "Minhas Contas",
   cards: "Cartões",
   debts: "Dívidas",
   investments: "Investimentos",

@@ -40,8 +40,9 @@ function optionalPositiveDecimalParam() {
   return z.preprocess((val) => {
     if (typeof val !== "string" && typeof val !== "number") return undefined;
     const s = String(val).trim();
-    return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? s : undefined;
-  }, z.string().optional());
+    // Número, não texto: o serializador de URL do roteador poria aspas num texto que parece número (?amount=%22…%22).
+    return /^\d+(\.\d+)?$/.test(s) && Number(s) > 0 ? Number(s) : undefined;
+  }, z.number().optional());
 }
 
 const fcModalSchema = z.preprocess((val) => {

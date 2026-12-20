@@ -50,6 +50,6 @@ describe("F36-2 · 'Dizer onde apliquei'", () => {
     render(<AccountDetailPage organizationId={ORG} accountId="<id:3>" />);
     await userEvent.click(await screen.findByRole("button", { name: "⇄ Transferir" }));
     await userEvent.click(screen.getByRole("button", { name: "declarar" }));
-    expect(navigate).toHaveBeenCalledWith({ to: "/investments/idle/%3Cid%3A4%3E", search: { amount: "500.00" } });
+    expect(navigate).toHaveBeenCalledWith({ to: "/investments/idle/%3Cid%3A4%3E", search: { amount: 500 } });
   });
 });

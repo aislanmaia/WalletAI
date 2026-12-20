@@ -46,6 +46,8 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   const [form, setForm] = useState({ name: "", selectedKey: null, placeKind: "bank_or_broker", suggestions: [] });
   const [value, setValue] = useState({ valueText: "", asOf: today, divide: false, fixedText: "", equityText: "" });
   const [errors, setErrors] = useState({});
+  const [listReady, setListReady] = useState(false);
+  const [touched, setTouched] = useState(false); // a pessoa mexeu no “onde” (o nome que veio de ?account= não conta)
   const [serverSplit, setServerSplit] = useState(null);
   const [leaving, setLeaving] = useState(false);
   const firstOrg = useRef(organizationId);
@@ -71,10 +73,10 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
     }
     return f.suggestions === suggestions ? f : { ...f, suggestions };
   }), [originAccountId]);
-  const patchForm = (changes) => { setForm((f) => ({ ...f, ...changes })); setErrors({}); };
+  const patchForm = (changes) => { setTouched(true); setForm((f) => ({ ...f, ...changes })); setErrors({}); };
   const patchValue = (changes) => { setValue((v) => ({ ...v, ...changes })); setErrors({}); setServerSplit(null); };
 
-  const dirty = Boolean(form.name.trim() || value.valueText);
+  const dirty = Boolean((touched && form.name.trim()) || value.valueText);
   useReportUnsaved(dirty, { title: "Sair sem cadastrar?", body: "O que você digitou não fica salvo.", stay: "Continuar cadastro" });
   const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
   const back = useCallback(() => { if (step === 1) close(); else setStep(1); }, [step, close]);
@@ -124,15 +126,15 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
 
   const isStep1 = step === 1;
   const question = isStep1 ? askWhere : askHowMuch(shortName || "este lugar", isMobile);
-  const primary = isStep1 ? { label: "Continuar", onClick: next } : { label: pending ? "Salvando…" : "Salvar", onClick: submit, disabled: pending || currencyPending || Boolean(splitError) };
+  const primary = isStep1 ? { label: "Continuar", onClick: next, disabled: !listReady } : { label: pending ? "Salvando…" : "Salvar", onClick: submit, disabled: pending || currencyPending || Boolean(splitError) };
 
   return (
     <>
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={step} total={2} question={question} onBack={back} onClose={close} primary={primary} busy={pending} error={isStep1 ? null : saveError}>
         {isStep1 ? (
-          <InstitutionStep organizationId={organizationId} isMobile={isMobile} state={form} onChange={patchForm} errors={errors} onSuggestions={onSuggestions} />
+          <InstitutionStep organizationId={organizationId} isMobile={isMobile} state={form} onChange={patchForm} errors={errors} onSuggestions={onSuggestions} onSettled={setListReady} />
         ) : (
-          <ValueStep isMobile={isMobile} value={value} onChange={patchValue} errors={errors} today={today} currency={currency ?? "BRL"} rest={rest} splitError={splitError} currencyError={currencyError} />
+          <ValueStep isMobile={isMobile} value={value} onChange={patchValue} errors={errors} today={today} currency={currency ?? "BRL"} rest={rest} splitError={splitError} currencyError={currencyError} currencyKnown={!currencyPending} />
         )}
       </CreateShell>
       {leaving ? (
@@ -148,18 +150,20 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   );
 }
 
-function ValueStep({ isMobile, value, onChange, errors, today, currency, rest, splitError, currencyError }) {
+function ValueStep({ isMobile, value, onChange, errors, today, currency, rest, splitError, currencyError, currencyKnown }) {
   const divideOn = value.divide;
   const toggleDivide = (on) => onChange({ divide: on, ...(on ? null : { fixedText: "", equityText: "" }) });
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
-      {isMobile ? <span style={{ ...TYPE.support, color: T.inkLight }}>O total que o app mostra.</span> : null}
       {currencyError ? (
         <div role="alert" style={{ ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start" }}>
           <span>{currencyError.text}</span>
           <Btn variant="outGray" small onClick={currencyError.retry}>Tentar de novo</Btn>
         </div>
       ) : null}
+      {/* Sem a moeda, nenhum campo de dinheiro aceita digitação (nada de “BRL” por falta). */}
+      <fieldset disabled={!currencyKnown} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[14] }}>
+      {isMobile ? <span style={{ ...TYPE.support, color: T.inkLight }}>O total que o app mostra.</span> : null}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: SPACE[10] }}>
         <Field label="Valor de hoje" htmlFor="quick-value" error={errors.value} help={isMobile ? null : VALUE_HELP}>
           <MoneyField id="quick-value" autoFocus isMobile={isMobile} currency={currency} value={value.valueText} invalid={Boolean(errors.value)} onChange={(v) => onChange({ valueText: v })} />
@@ -197,6 +201,7 @@ function ValueStep({ isMobile, value, onChange, errors, today, currency, rest, s
           ) : null}
         </div>
       ) : null}
+      </fieldset>
     </div>
   );
 }

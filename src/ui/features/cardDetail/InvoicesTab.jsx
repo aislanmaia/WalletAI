@@ -137,7 +137,7 @@ export function InvoicesTab({
 }) {
   const actions = useCardActions();
   const selected = useMemo(() => ({ year, month }), [year, month]);
-  const future = useFutureCommitments({ organizationId, card, months: 24 });
+  const future = useFutureCommitments({ organizationId, card });
   const real = history.invoices.find((i) => i.year === year && i.month === month) ?? null;
   const forecastEntry = (future.byInvoice ?? []).find((e) => e.status === "forecast" && e.invoice.year === year && e.invoice.month === month) ?? null;
   const kind = !real && forecastEntry ? "forecast" : "real";
