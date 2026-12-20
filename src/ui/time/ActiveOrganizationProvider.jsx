@@ -14,6 +14,8 @@ const BACKOFF_MS = [30_000, 60_000, 120_000, 300_000];
 /** Leituras seguidas que falham (a primeira e as de 30 s, 1 min e 2 min) até a organização-semente virar erro. */
 const SEED_FAILURES_BEFORE_ERROR = 4;
 const backoff = (attempt) => BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
+/** Foco/visibilidade só releem se a última leitura boa tem mais que isto: clicar entre o DevTools (ou outra janela) e a página dispara `focus` a cada clique. */
+const FOCUS_REREAD_AFTER_MS = 60_000;
 
 const ActiveOrganizationContext = createContext(null);
 const SessionUserContext = createContext({ user: null, updateUser: () => {} });
@@ -62,6 +64,9 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
       : IDLE);
   }
 
+  // Quando a última leitura boa chegou (o relógio do aparelho só mede o intervalo, nunca diz o dia).
+  const lastReadAtRef = useRef(0);
+
   const read = useCallback(async () => {
     const id = activeIdRef.current;
     if (!id) return null;
@@ -69,6 +74,7 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     try {
       const organization = await getOrganization(id);
       if (activeIdRef.current !== id || generationRef.current !== generation || !isOrganizationFor(organization, id)) return null;
+      lastReadAtRef.current = Date.now();
       setState({ organizationId: id, organization, status: "ready", error: null, fresh: true });
       return organization;
     } catch (error) {
@@ -87,10 +93,23 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     }
   }, []);
 
+  // Voltar para a página (foco/visibilidade): relê só se a última leitura boa já tem um minuto — clicar entre o
+  // DevTools (ou outra janela) e a página dispara `focus` a cada clique — e, com uma releitura dessas em andamento,
+  // não pede outra (foco e visibilidade chegam juntos ao voltar para a aba). O `reload` de quem acabou de gravar
+  // não passa por aqui: ele sempre lê de novo.
+  const returnReadRef = useRef(null);
+  const readOnReturn = useCallback(() => {
+    if (stateRef.current.fresh && Date.now() - lastReadAtRef.current < FOCUS_REREAD_AFTER_MS) return;
+    if (returnReadRef.current) return;
+    const pending = read().finally(() => { if (returnReadRef.current === pending) returnReadRef.current = null; });
+    returnReadRef.current = pending;
+  }, [read]);
+
   const replace = useCallback((organization) => {
     const id = activeIdRef.current;
     if (!id || !isOrganizationFor(organization, id)) return false;
     generationRef.current += 1;
+    lastReadAtRef.current = Date.now();
     setState({ organizationId: id, organization, status: "ready", error: null, fresh: true });
     return true;
   }, []);
@@ -100,18 +119,18 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
     if (organizationId) void read();
   }, [organizationId, read]);
 
-  // Foco/visibilidade: relê.
+  // Foco/visibilidade: relê (sem repetir uma leitura de menos de um minuto).
   useEffect(() => {
     if (!organizationId) return undefined;
-    const onFocus = () => { void read(); };
-    const onVisible = () => { if (document.visibilityState === "visible") void read(); };
+    const onFocus = () => { readOnReturn(); };
+    const onVisible = () => { if (document.visibilityState === "visible") readOnReturn(); };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [organizationId, read]);
+  }, [organizationId, readOnReturn]);
 
   // Releitura que sempre se rearma: na meia-noite do fuso da organização, enquanto o dia que o servidor deu for mais
   // velho que o dia local da organização, enquanto a organização ainda é a do login (semente) e depois de um erro.
@@ -155,8 +174,8 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
   const exposed = shown.fresh ? shown.organization : null;
   const exposedStatus = shown.fresh ? shown.status : shown.status === "error" ? "error" : organizationId ? "loading" : "idle";
   const value = useMemo(
-    () => ({ organization: exposed, status: exposedStatus, error: shown.error, reload: read, replace }),
-    [exposed, exposedStatus, shown.error, read, replace],
+    () => ({ organizationId: organizationId ?? null, organization: exposed, status: exposedStatus, error: shown.error, reload: read, replace }),
+    [organizationId, exposed, exposedStatus, shown.error, read, replace],
   );
 
   const userValue = useMemo(() => ({ user, updateUser: onUserChange ?? (() => {}) }), [user, onUserChange]);
@@ -168,9 +187,9 @@ export function ActiveOrganizationProvider({ organizationId = null, initialOrgan
   );
 }
 
-const NO_PROVIDER = Object.freeze({ organization: null, status: "idle", error: null, reload: async () => null, replace: () => false });
+const NO_PROVIDER = Object.freeze({ organizationId: null, organization: null, status: "idle", error: null, reload: async () => null, replace: () => false });
 
-/** `{organization, status, error, reload, replace}`; sem provedor, o estado "idle" (nada de organização). */
+/** `{organizationId, organization, status, error, reload, replace}`; sem provedor, o estado "idle" (nada de organização). */
 export function useActiveOrganization() {
   return useContext(ActiveOrganizationContext) ?? NO_PROVIDER;
 }

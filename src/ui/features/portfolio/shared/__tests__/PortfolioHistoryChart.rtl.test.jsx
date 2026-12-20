@@ -84,4 +84,26 @@ describe("PortfolioHistoryChart", () => {
     expect(container.querySelector("[data-axis-x]").textContent).toContain("ago");
     expect(container.querySelector("[data-axis-x]").textContent).toContain("nov");
   });
+
+  it("R-DC4: eixo Y arredondado a milhar (topo para cima, base para baixo)", () => {
+    const pts = [{ date: "2026-06-30", value: money("27410.20") }, { date: "2026-11-30", value: money("31918.67") }];
+    const { container } = render(<PortfolioHistoryChart points={pts} currency="BRL" />);
+    expect(container.querySelector("[data-axis-y]").textContent).toBe("R$ 32.000R$ 27.000");
+  });
+
+  it("todos os meses no eixo X quando há até 13 pontos", () => {
+    const months = ["jun", "jul", "ago", "set", "out", "nov"];
+    const pts = months.map((label, i) => ({ date: `2026-${String(6 + i).padStart(2, "0")}-28`, value: money(String(27000 + i * 700)), label }));
+    const { container } = render(<PortfolioHistoryChart points={pts} estimatedPoint={{ date: "2026-12-15", value: money("30678.67") }} currency="BRL" />);
+    const x = container.querySelector("[data-axis-x]").textContent;
+    for (const m of months) expect(x).toContain(m);
+    expect(x).toContain("hoje");
+  });
+
+  it("celular: um ponto desenhado por valor conferido; computador não desenha pontos", () => {
+    const { container, rerender } = render(<PortfolioHistoryChart points={POINTS} currency="BRL" isMobile />);
+    expect(container.querySelectorAll("[data-point-dot]")).toHaveLength(POINTS.length);
+    rerender(<PortfolioHistoryChart points={POINTS} currency="BRL" />);
+    expect(container.querySelectorAll("[data-point-dot]")).toHaveLength(0);
+  });
 });

@@ -6,6 +6,25 @@ import { buildTransactionsQuery } from "../../data/transactionsAdapter.js";
 
 /** `loaded`: a leitura já respondeu. Antes disso `false/false` é só o valor inicial, não uma resposta. */
 const INITIAL = { completedTx: false, completedBudget: false, loaded: false };
+const COMPLETE = Object.freeze({ completedTx: true, completedBudget: true, loaded: true });
+
+// Primeiros passos são de uma vez só: depois que a organização foi vista com os dois feitos, o
+// checklist não volta, então as três leituras (transação, orçamento, meta) deixam de ser feitas.
+const doneKey = (organizationId) => `fincla:first-steps-done:${organizationId}`;
+function readDone(organizationId) {
+  try {
+    return localStorage.getItem(doneKey(organizationId)) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeDone(organizationId) {
+  try {
+    localStorage.setItem(doneKey(organizationId), "1");
+  } catch {
+    // Sem armazenamento (modo privado restrito): só continua perguntando.
+  }
+}
 
 /**
  * First-steps checklist completion from the API (live data mode).
@@ -16,6 +35,7 @@ export function useFirstStepsLiveStatus({
   enabled,
   refreshToken,
 }) {
+  const done = Boolean(enabled && organizationId) && readDone(organizationId);
   const [state, setState] = useState(INITIAL);
 
   useEffect(() => {
@@ -23,6 +43,7 @@ export function useFirstStepsLiveStatus({
       setState(INITIAL);
       return;
     }
+    if (done) return;
 
     let cancelled = false;
     const txQuery = buildTransactionsQuery({
@@ -46,11 +67,9 @@ export function useFirstStepsLiveStatus({
         const hasBudget =
           Array.isArray(budgetRes?.budgets) && budgetRes.budgets.length > 0;
         const hasGoals = Array.isArray(goals) && goals.length > 0;
-        setState({
-          completedTx: total > 0,
-          completedBudget: hasBudget || hasGoals,
-          loaded: true,
-        });
+        const next = { completedTx: total > 0, completedBudget: hasBudget || hasGoals, loaded: true };
+        if (next.completedTx && next.completedBudget) writeDone(organizationId);
+        setState(next);
       })
       .catch(() => {
         if (cancelled) return;
@@ -60,7 +79,7 @@ export function useFirstStepsLiveStatus({
     return () => {
       cancelled = true;
     };
-  }, [enabled, organizationId, refreshToken]);
+  }, [enabled, organizationId, refreshToken, done]);
 
-  return state;
+  return done ? COMPLETE : state;
 }
