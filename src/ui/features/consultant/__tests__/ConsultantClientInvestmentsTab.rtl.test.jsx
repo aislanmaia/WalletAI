@@ -96,7 +96,7 @@ describe("B13 §5: estados da aba", () => {
     let n = 0;
     http = installHttp([e1(() => (++n === 1 ? fail(500) : ok(portfolio())))]);
     mount();
-    expect(await screen.findByText("Não foi possível carregar os investimentos da Camila.")).toBeInTheDocument();
+    expect(await screen.findByText("Não foi possível carregar os investimentos de Camila.")).toBeInTheDocument();
     expect(screen.queryByText(/ainda não informou/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     await screen.findByText("XP Investimentos");

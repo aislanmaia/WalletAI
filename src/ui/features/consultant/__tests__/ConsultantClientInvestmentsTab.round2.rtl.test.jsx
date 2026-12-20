@@ -156,3 +156,44 @@ describe("round 3: link “o que avisar ›”", () => {
     expect(screen.queryByRole("button", { name: "o que avisar ›" })).toBeNull();
   });
 });
+
+describe("round 4", () => {
+  it("N7: no celular, cadastro rápido e Editar mostram a faixa “Alterando a conta de”", async () => {
+    http = installHttp([e1(), inst, detail, suggestions, org]);
+    mount({ narrow: true });
+    await screen.findByText("XP Investimentos");
+    fireEvent.click(screen.getByRole("button", { name: "+ Informar" }));
+    await screen.findByTestId("create-flow");
+    expect(screen.getByTestId("client-account-strip").textContent).toContain("Alterando a conta de Camila Andrade");
+    fireEvent.click(within(screen.getByTestId("consultant-tab-top")).getByRole("button", { name: "Cancelar" }));
+    await openPosition();
+    await screen.findByTestId("consultant-tab-top");
+    fireEvent.click(within(screen.getByTestId("consultant-tab-top")).getByRole("button", { name: "Editar" }));
+    await screen.findByLabelText("Nome");
+    expect(screen.getByTestId("client-account-strip").textContent).toContain("Alterando a conta de Camila Andrade");
+  });
+
+  it("N8: o cadastro/edição digitado avisa o relatório (cópia do próprio fluxo); vazio não", async () => {
+    http = installHttp([e1(), suggestions, org]);
+    const calls = [];
+    mount({ narrow: true, onDirtyChange: (dirty, copy) => calls.push([dirty, copy?.title ?? null]) });
+    await screen.findByText("XP Investimentos");
+    fireEvent.click(screen.getByRole("button", { name: "+ Informar" }));
+    const field = await screen.findByLabelText("Instituição");
+    expect(calls.filter(([d]) => d)).toHaveLength(0);
+    fireEvent.change(field, { target: { value: "Nubank" } });
+    await waitFor(() => expect(calls.at(-1)).toEqual([true, "Sair sem cadastrar?"]));
+    fireEvent.click(within(screen.getByTestId("consultant-tab-top")).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(calls.at(-1)[0]).toBe(false));
+  });
+
+  it("O4: na voz do consultor a sugestão diz “nas contas de {Nome}”", async () => {
+    http = installHttp([e1(), org, { method: "GET", match: /^\/investments\/institution-suggestions/, reply: () => ok([{ source: "account", account_id: "acc-xp", name: "XP Investimentos", kind_hint: "bank_or_broker", hint: "already_in_accounts" }]) }]);
+    mount({ narrow: true });
+    await screen.findByText("XP Investimentos");
+    fireEvent.click(screen.getByRole("button", { name: "+ Informar" }));
+    expect(await screen.findByRole("radio", { name: /aparece nas contas de Camila/ })).toBeInTheDocument();
+    expect(screen.queryByText(/nas suas contas/)).toBeNull();
+  });
+});

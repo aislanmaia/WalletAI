@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   bucketOrigin, completeSteps, displayedName, formKindOf, idleQuestion, maturityReward, newMoneyNotice, positionBody, previewReady, quickBody,
   readAmount, resolveInstitution, splitExceedsText, splitRest, suggestionOptions, typeGroups, validateInstitution, validateInvestmentStep,
-  validateQuickValue, emptyInvestment, readNumber, prefilledAmount, readAmountParam, fieldSlot, createFieldText,
+  validateQuickValue, emptyInvestment, readNumber, prefilledAmount, readAmountParam, fieldSlot, createFieldText, idleFieldSlot,
 } from "../createModel.js";
 
 const m = (amount, currency = "BRL") => ({ amount, currency });
@@ -287,7 +287,7 @@ describe("Q-B6-2 · modo edição: formFromPosition, positionPatchBody, validate
 });
 
 describe("review T3 #8 · readNumber segue o pt-BR (vírgula decimal, ponto milhar)", () => {
-  it.each([["1.500", "1500"], ["1.500,25", "1500.25"], ["0,0052", "0.0052"], ["1500", "1500"], ["12.345.678", "12345678"], ["0.005", "0.005"], ["1.5", "1.5"], ["100", "100"]])("%s vira %s", (text, decimal) => {
+  it.each([["1.500,25", "1500.25"], ["0,0052", "0.0052"], ["1500", "1500"], ["12.345.678", "12345678"], ["0.005", "0.005"], ["1.5", "1.5"], ["100", "100"]])("%s vira %s", (text, decimal) => {
     expect(readNumber(text)).toEqual({ status: "ok", decimal });
   });
   it("a quantidade que o E3 devolve é mostrada com vírgula, para o campo ler de volta o mesmo número", () => {
@@ -349,3 +349,102 @@ describe("round 3 · taxa e decimais do servidor entram no texto em pt-BR", () =
   });
 });
 const amountDecimal = (money) => money?.amount ?? money;
+
+describe("round 4 #3 · ponto + 3 dígitos é ambíguo em quantidade e taxa: recusa", () => {
+  it.each(["1.234", "6.125", "1.500", "12.345"])("%s é recusado (a pessoa digita a vírgula)", (text) => {
+    expect(readNumber(text)).toEqual({ status: "invalid", decimal: null });
+  });
+  it.each([["1.500,25", "1500.25"], ["0,0052", "0.0052"], ["6,125", "6.125"], ["0.005", "0.005"], ["1,234", "1.234"]])("%s continua valendo (%s)", (text, decimal) => {
+    expect(readNumber(text)).toEqual({ status: "ok", decimal });
+  });
+  it("quantidade cripto “1.234” e taxa digitada “6.125” dão “Confira este campo.”", () => {
+    const crypto = { ...emptyInvestment("2026-12-15"), productType: "crypto", ticker: "Bitcoin", quantityText: "1.234", valueText: "100,00" };
+    expect(validateInvestmentStep("terms", crypto, { today: "2026-12-15" }).quantity).toBe("Confira este campo.");
+    const fixed = { ...emptyInvestment("2026-12-15"), productType: "cdb", appliedText: "100,00", appliedOn: "2026-12-01", yieldText: "6.125" };
+    expect(validateInvestmentStep("terms", fixed, { today: "2026-12-15" }).yield_value).toBe("Confira este campo.");
+  });
+});
+
+describe("round 4 #2 · rápido: Dividir com valores digitados exige o valor", () => {
+  it("conta existente, valor em branco e a divisão preenchida: erro no valor (nunca solta a divisão)", () => {
+    const errors = validateQuickValue({ valueText: "", hasAccount: true, divide: true, fixedText: "100,00", equityText: "", today: "2026-12-15", asOf: "2026-12-15" });
+    expect(errors.value).toBe("Informe o valor de hoje.");
+  });
+  it("sem nada digitado na divisão, o valor em branco continua permitido", () => {
+    expect(validateQuickValue({ valueText: "", hasAccount: true, divide: true, fixedText: "", equityText: "" })).toEqual({});
+  });
+});
+
+describe("round 4 #5 · idleFieldSlot: só o que a janela do idle desenha", () => {
+  it.each([
+    ["value", "cdb", { key: "value", step: "kind" }],
+    ["name", "fund", { key: "name", step: "kind" }],
+    ["applied_amount", "cdb", { key: "applied_amount", step: "terms" }],
+    ["yield_value", "cdb", { key: "yield_value", step: "terms" }],
+    ["quantity", "stock", { key: "quantity", step: "terms" }],
+    ["ticker", "crypto", { key: "name", step: "terms" }],
+    ["as_of", "cdb", null],
+    ["as_of", "fund", null],
+    ["value", "stock", null],
+    ["account_id", "cdb", null],
+    ["maturity_on", "fund", null],
+  ])("%s em %s", (field, type, expected) => {
+    expect(idleFieldSlot(field, type)).toEqual(expected);
+  });
+});
+
+describe("round 5 · aplicado e data andam juntos (E6)", () => {
+  const base = { ...emptyInvestment("2026-12-15"), productType: "fund", name: "Fundo", valueText: "100,00" };
+  it("só o valor: pede a data; só a data: pede o valor; os dois ou nenhum passam", () => {
+    expect(validateInvestmentStep("terms", { ...base, appliedText: "50,00" }, { today: "2026-12-15" }).applied_on).toBe("Informe quando você aplicou.");
+    expect(validateInvestmentStep("terms", { ...base, appliedOn: "2026-12-01" }, { today: "2026-12-15" }).applied_amount).toBe("Informe quanto você aplicou.");
+    const both = validateInvestmentStep("terms", { ...base, appliedText: "50,00", appliedOn: "2026-12-01" }, { today: "2026-12-15" });
+    expect(both.applied_on).toBeUndefined();
+    expect(both.applied_amount).toBeUndefined();
+    const none = validateInvestmentStep("terms", base, { today: "2026-12-15" });
+    expect(none.applied_on).toBeUndefined();
+    expect(none.applied_amount).toBeUndefined();
+  });
+  it("cripto: o mesmo par", () => {
+    const crypto = { ...emptyInvestment("2026-12-15"), productType: "crypto", ticker: "Bitcoin", quantityText: "0,5", valueText: "100,00", appliedText: "50,00" };
+    expect(validateInvestmentStep("terms", crypto, { today: "2026-12-15" }).applied_on).toBe("Informe quando você aplicou.");
+  });
+});
+
+describe("D1 · readAmountParam aceita o número que a URL traz", () => {
+  it("número vira o texto decimal exato; “9999999999.99” faz a ida e a volta", () => {
+    expect(readAmountParam(1234.56)).toBe("1234.56");
+    expect(readAmountParam(9999999999.99)).toBe("9999999999.99");
+    expect(readAmountParam("1500.50")).toBe("1500.50");
+    expect(readAmountParam(0)).toBeNull();
+    expect(readAmountParam(-3)).toBeNull();
+    expect(readAmountParam(Number.NaN)).toBeNull();
+  });
+});
+
+describe("round 6 #3 · duas ou mais vírgulas sem ponto são ambíguas: recusa", () => {
+  it.each(["0,00,52", "1,500,000", "1,2,3"])("%s é recusado", (t) => {
+    expect(readNumber(t)).toEqual({ status: "invalid", decimal: null });
+  });
+  it.each([["1,5", "1.5"], ["1,234.56", "1234.56"], ["1.234.567,89", "1234567.89"]])("%s continua valendo", (t, d) => {
+    expect(readNumber(t)).toEqual({ status: "ok", decimal: d });
+  });
+});
+
+describe("N2 · readAmount em moeda de vírgula decimal recusa o que é ambíguo ou malformado", () => {
+  it.each([
+    ["1234", "1234.00"], ["1234,5", "1234.50"], ["1234,56", "1234.56"], ["1.234,56", "1234.56"], ["12.345.678,90", "12345678.90"],
+    ["R$ 1.234,56", "1234.56"], ["  1.234,56  ", "1234.56"], ["R$1234,5", "1234.50"], ["0,50", "0.50"], ["1.234", "1234.00"], ["0,00", "0.00"],
+  ])("aceita %s como %s", (text, decimal) => {
+    expect(readAmount(text, "BRL")).toEqual({ status: "ok", decimal });
+  });
+  it.each(["1,234,56", "1,2,3", "1234,567", "1.23,45", "12.34", "1.2345,00", "12,34,56", "1.234,56,7", "1,234", "1a2,30", "R$ abc", ",", "12.34.56", "1 234,56 7", "--5", "5-"])(
+    "recusa %s", (text) => {
+      expect(readAmount(text, "BRL")).toEqual({ status: "invalid", decimal: null });
+    },
+  );
+  it("respeita as casas da moeda: sem casas (CLP) a vírgula com dígitos é recusada", () => {
+    expect(readAmount("1.234", "CLP")).toEqual({ status: "ok", decimal: "1234" });
+    expect(readAmount("1234,5", "CLP").status).toBe("invalid");
+  });
+});

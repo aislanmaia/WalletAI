@@ -166,6 +166,15 @@ describe("B4 · instituição da carteira", () => {
     expect(within(list).getByText("O que tem aqui?")).toBeInTheDocument();
   });
 
+  it("o valor da instituição no cabeçalho de Investimentos nunca quebra no meio (símbolo e número juntos)", async () => {
+    render(page(XP));
+    const list = (await screen.findByText(/Investimentos · 4/)).closest("section");
+    const value = [...list.querySelectorAll("span")].find((s) => /^R\$\s?[\d.]+,\d{2}$/.test(s.textContent.trim()) && s.parentElement === list.firstElementChild);
+    expect(value).toBeTruthy();
+    expect(value.style.whiteSpace).toBe("nowrap");
+    expect(value.style.flexShrink).toBe("0");
+  });
+
   it("conferências: mês pendente primeiro, rendeu do servidor e 'sem dados para calcular' na primeira", async () => {
     render(page(XP));
     const table = (await screen.findByText("Conferências")).closest("section");

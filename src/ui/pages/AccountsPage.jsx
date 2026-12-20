@@ -12,6 +12,7 @@ import { accountsFreshnessLabel } from "../features/accounts/accountsFreshness.j
 import { TransferModal } from "../features/accounts/TransferModal.jsx";
 import { useAccountsData, useAccountsOverview } from "../features/accounts/useAccountsData.js";
 import { idlePositionTarget } from "../features/accounts/detail/accountDetailModel.js";
+import { AccountsMobileHeader } from "../features/accounts/overview/AccountsMobileHeader.jsx";
 import { AccountSummaryCards, AccountSummarySkeleton } from "../features/accounts/overview/AccountSummaryCards.jsx";
 import { AccountCardGrid, AccountGridSkeleton, SectionLabel, WithoutInstitution } from "../features/accounts/overview/AccountCardGrid.jsx";
 import { availableLabel, cashAccountsView } from "../features/accounts/overview/accountsOverviewModel.js";
@@ -111,12 +112,12 @@ export function AccountsPage({
   };
   const openTransfer = (ends = {}) => { setTransferEnds({ from: ends.from ?? null, to: ends.to ?? null }); setShowTransfer(true); };
 
-  useMobileMenu(isMobile && hasChrome
-    ? [
-        { key: "new-account", label: "Nova conta", onRun: () => setShowNova(true) },
-        ...(canTransfer ? [{ key: "transfer", label: "Transferir", onRun: () => openTransfer() }] : []),
-      ]
-    : []);
+  const mobileActions = [
+    { key: "new-account", label: "Nova conta", onRun: () => setShowNova(true) },
+    ...(canTransfer ? [{ key: "transfer", label: "Transferir", onRun: () => openTransfer() }] : []),
+  ];
+  // O mesmo ⋯ vale na barra de cima (que só aparece depois de rolar) e no topo parado da tela (MC-M1).
+  useMobileMenu(isMobile && hasChrome ? mobileActions : []);
 
   async function handleAccountSubmit(payload) {
     try {
@@ -160,8 +161,8 @@ export function AccountsPage({
   return (
     <PageEnter>
       <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[14] : SPACE[16], minWidth: 0 }}>
-        {/* Cabeçalho: no celular o título é da barra de cima e as ações vão para o ⋯ (MC-M1); sem a barra, os botões ficam aqui. */}
-        {isMobile && hasChrome ? null : (
+        {/* Cabeçalho: no celular com o shell, título grande + ⋯ parados no topo (MC-M1; a barra de cima só aparece ao rolar); sem o shell, os botões ficam aqui. */}
+        {isMobile && hasChrome ? <AccountsMobileHeader actions={mobileActions} /> : (
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
             <PageTitle sans="Minhas" serif="Contas" />
             <div style={{ display: "flex", gap: SPACE[8], flexWrap: "wrap" }}>

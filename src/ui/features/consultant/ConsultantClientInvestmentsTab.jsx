@@ -34,6 +34,7 @@ import { SnoozedAlertsLine } from "../portfolio/shared/SnoozedAlertsLine.jsx";
 import { SnoozedAlertsPanel } from "../portfolio/shared/SnoozedAlertsPanel.jsx";
 import { useAlertActions } from "../portfolio/shared/useAlertActions.js";
 import { ValueOriginTag } from "../portfolio/shared/ValueOriginTag.jsx";
+import { UnsavedGuardContext } from "../portfolio/shared/unsavedGuard.js";
 import { useSwipeActions } from "../transactions/useSwipeActions.js";
 
 // ------------------------------------------------------------------ regras puras (B13 §3)
@@ -61,7 +62,7 @@ const clientWord = (clientName) => firstNameOf(clientName) || "";
 /** Vazio (B13 §5): o molde de Dívidas, “{Nome} ainda não …”. */
 export const emptyText = (clientName) => `${clientWord(clientName) || "O cliente"} ainda não informou investimentos`;
 /** Erro do bloco da carteira (B13 §5), `thirdPerson`. */
-export const loadErrorText = (clientName) => `Não foi possível carregar os investimentos ${clientWord(clientName) ? `da ${clientWord(clientName)}` : "do cliente"}.`;
+export const loadErrorText = (clientName) => `Não foi possível carregar os investimentos ${clientWord(clientName) ? `de ${clientWord(clientName)}` : "do cliente"}.`;
 
 /** O que falta no ano, em 3ª pessoa, montado dos dados da pergunta (nunca por troca de texto da cópia da cliente). */
 export function yearQuestionText(year, firstName) {
@@ -523,9 +524,11 @@ export function ConsultantClientInvestmentsTab({ organizationId, clientName = ""
   if (!organizationId) return null;
   return (
     <ClientViewContext.Provider value={view}>
-      <TabChrome narrow={narrow}>
-        <Scoped key={organizationId} organizationId={organizationId} clientName={clientName} today={today} narrow={narrow} onSuggest={onSuggest} onDirtyChange={onDirtyChange} />
-      </TabChrome>
+      <UnsavedGuardContext.Provider value={onDirtyChange}>
+        <TabChrome narrow={narrow}>
+          <Scoped key={organizationId} organizationId={organizationId} clientName={clientName} today={today} narrow={narrow} onSuggest={onSuggest} onDirtyChange={onDirtyChange} />
+        </TabChrome>
+      </UnsavedGuardContext.Provider>
     </ClientViewContext.Provider>
   );
 }

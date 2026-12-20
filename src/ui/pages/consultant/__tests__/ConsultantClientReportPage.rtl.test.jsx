@@ -182,6 +182,31 @@ describe("ConsultantClientReportPage", () => {
     }
   });
 
+  it("cadastro rápido digitado: trocar de aba pergunta “Sair sem cadastrar?” com a cópia do fluxo", async () => {
+    currentSearch = { tab: "investments" };
+    const original = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = async (config) => {
+      const url = String(config.url);
+      const data = /institution-suggestions/.test(url) ? [] : /organizations/.test(url) ? { base_currency: "BRL" } : JSON.parse(JSON.stringify(investmentsBase));
+      return { status: 200, statusText: "", data, headers: {}, config };
+    };
+    try {
+      vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: "+ Informar um investimento" }));
+      fireEvent.change(await screen.findByLabelText("Onde está o dinheiro?"), { target: { value: "Nubank" } });
+      fireEvent.click(screen.getByRole("tab", { name: "Visão geral" }));
+      expect(await screen.findByText("Sair sem cadastrar?")).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Investimentos" })).toHaveAttribute("aria-selected", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Continuar cadastro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Visão geral" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Sair" }));
+      await waitFor(() => expect(screen.getByRole("tab", { name: "Visão geral" })).toHaveAttribute("aria-selected", "true"));
+    } finally {
+      apiClient.defaults.adapter = original;
+    }
+  });
+
   it("a carteira de investimentos só é lida com a aba aberta", async () => {
     const calls = [];
     const original = apiClient.defaults.adapter;

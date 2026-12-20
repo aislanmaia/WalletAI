@@ -23,6 +23,7 @@ import {
 import { InstitutionStep, NONE_INSTITUTION_KEY } from "./InstitutionStep.jsx";
 import { useBaseCurrency } from "./useBaseCurrency.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
+import { useReportUnsaved } from "../shared/unsavedGuard.js";
 
 const FLOW = "Informar um investimento";
 const TITLES = Object.freeze({ institution: "Onde está o dinheiro?", type: "O que é?", value: "Quanto vale hoje?" });
@@ -55,6 +56,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const [chosen, setChosen] = useState({ accountId: originAccountId, none: false });
   const [institutionForm, setInstitutionForm] = useState({ name: "", selectedKey: null, placeKind: "bank_or_broker" });
   const [suggestions, setSuggestions] = useState([]);
+  const [listReady, setListReady] = useState(false);
   const [form, setForm] = useState(() => emptyInvestment(today));
   const [stepKey, setStepKey] = useState(originAccountId ? "type" : "institution");
   const [errors, setErrors] = useState({});
@@ -108,7 +110,8 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const previewLoading = Boolean(previewBody) && preview.status === "loading";
 
   const dirty = Boolean(form.appliedText || form.valueText || form.ticker || form.name || institutionForm.name);
-  const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
+  useReportUnsaved(dirty, { title: "Sair sem cadastrar?", body: "O que você digitou não fica salvo.", stay: "Continuar cadastro" });
+  const close = useCallback(() => { if (changing) setChanging(false); else if (dirty) setLeaving(true); else navigate(returnPath); }, [changing, dirty, navigate, returnPath]);
   const back = useCallback(() => { if (changing) setChanging(false); else if (index <= 0) close(); else setStepKey(steps[index - 1]); }, [changing, index, steps, close]);
 
   // Os passos de campos leem dinheiro: sem a moeda não há como ler (Continuar espera, nunca um “BRL” por falta).
@@ -148,6 +151,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
         // Só vale como “tratado” o campo que esta tela desenha; o resto cai na linha geral de erro.
         const slot = view.field ? fieldSlot(view.field, form.productType) : null;
         if (!slot) return false;
+        setExcess(null); // o campo recusado precisa estar à vista, não atrás da pergunta do excesso
         setErrors({ [slot]: createFieldText(view) });
         setStepKey(fieldStep(view.field, form.productType));
         return true;
@@ -216,7 +220,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const question = current === "terms" ? termsTitle(form.productType) : TITLES[current];
   const primary = isLast
     ? { label: pending ? "Salvando…" : "Salvar investimento", onClick: submit, disabled: pending || previewLoading || !currencyKnown }
-    : { label: "Continuar", onClick: next, disabled: needsCurrency && !currencyKnown };
+    : { label: "Continuar", onClick: next, disabled: (needsCurrency && !currencyKnown) || (current === "institution" && !listReady) };
 
   const currencyAlert = !currencyKnown && base.status === "error" && (current === "terms" || current === "value") ? (
     <div role="alert" style={{ ...TYPE.rowText, color: T.inkMid, display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start" }}>
@@ -227,7 +231,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   let body = null;
   if (current === "institution") {
     body = <InstitutionStep organizationId={organizationId} isMobile={isMobile} existingOnly state={institutionForm} errors={errors}
-      onChange={(c) => { setInstitutionForm((f) => ({ ...f, ...c })); setErrors({}); }} onSuggestions={setSuggestions} />;
+      onChange={(c) => { setInstitutionForm((f) => ({ ...f, ...c })); setErrors({}); }} onSuggestions={setSuggestions} onSettled={setListReady} />;
   } else if (current === "type") {
     body = (
       <>
@@ -257,7 +261,8 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
       <CreateShell isMobile={isMobile} flowLabel={FLOW} step={index + 1} total={steps.length} question={question} onBack={back} onClose={close}
         primary={primary} wide busy={pending} error={isLast ? saveError : null}>
         {currencyAlert}
-        {body}
+        {/* Sem a moeda, os campos de dinheiro não aceitam digitação (nada de “BRL” por falta). */}
+        {needsCurrency && !currencyKnown ? <fieldset disabled style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "contents" }}>{body}</fieldset> : body}
       </CreateShell>
       {excess ? (
         <ExcessSourceDialog institutionShortName={shortName} available={excess.available} value={excess.value} excess={excess.excess} currency={excess.currency ?? currency}

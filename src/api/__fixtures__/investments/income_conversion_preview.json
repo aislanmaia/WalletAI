@@ -1,0 +1,12 @@
+{
+  "amount": { "amount": "96.15", "currency": "BRL" },
+  "income_month": "2026-10",
+  "income_before": { "amount": "6296.15", "currency": "BRL" },
+  "income_after": { "amount": "6200.00", "currency": "BRL" },
+  "institution_month_gain": { "amount": "96.15", "currency": "BRL" },
+  "institution_month_gain_reason": null,
+  "institution_name": "Nubank",
+  "institution_value": { "amount": "12098.40", "currency": "BRL" },
+  "account_id": "<uuid>",
+  "transaction_id": "<int>"
+}

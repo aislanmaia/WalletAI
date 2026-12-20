@@ -326,7 +326,6 @@ describe("round 3 #3 · volta para a conta de onde veio", () => {
     const { navigate } = mount({ accountId: "acc-xp", from: "account" });
     await screen.findByRole("radio", { name: /XP Investimentos/ });
     click("Fechar");
-    click("Sair");
     expect(navigate).toHaveBeenCalledWith("/accounts/acc-xp");
   });
 
@@ -348,7 +347,119 @@ describe("round 3 #3 · volta para a conta de onde veio", () => {
     const { navigate } = mount({ accountId: "acc-xp" });
     await screen.findByRole("radio", { name: /XP Investimentos/ });
     click("Fechar");
-    click("Sair");
     expect(navigate).toHaveBeenCalledWith("/investments");
+  });
+});
+
+describe("round 4 · rápido", () => {
+  it("#4 o nome que veio de ?account= não conta como digitado: abrir e fechar não pergunta “Sair sem cadastrar?”", async () => {
+    http = installCreateHttp();
+    const { navigate } = mount({ accountId: "acc-xp" });
+    const xp = await screen.findByRole("radio", { name: /XP Investimentos/ });
+    await waitFor(() => expect(xp).toHaveAttribute("aria-checked", "true"));
+    click("Fechar");
+    expect(screen.queryByText("Sair sem cadastrar?")).toBeNull();
+    expect(navigate).toHaveBeenCalledWith("/investments");
+  });
+
+  it("#4 mas o que a pessoa digita continua contando", async () => {
+    http = installCreateHttp();
+    mount({ accountId: "acc-xp" });
+    await screen.findByRole("radio", { name: /XP Investimentos/ });
+    type("Onde está o dinheiro?", "Outro banco");
+    click("Fechar");
+    expect(await screen.findByText("Sair sem cadastrar?")).toBeInTheDocument();
+  });
+
+  it("#6 sem a moeda base, os campos de dinheiro ficam desabilitados (nada de “BRL” por falta)", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/organizations\/[^/]+$/, reply: gate.reply }] });
+    mount();
+    await toStepTwo();
+    expect(screen.getByLabelText("Valor de hoje")).toBeDisabled();
+    gate.release(ok({ base_currency: "USD" }));
+    await waitFor(() => expect(screen.getByLabelText("Valor de hoje")).toBeEnabled());
+  });
+
+  it("#2 Dividir marcado, valor em branco e renda fixa digitada: pede o valor e não envia", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) }, post(() => ({ status: 201, data: created() }))] });
+    mount({ accountId: "acc-xp" });
+    const xp = await screen.findByRole("radio", { name: /XP Investimentos/ });
+    await waitFor(() => expect(xp).toHaveAttribute("aria-checked", "true"));
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em/ });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("checkbox", { name: /Dividir entre renda fixa/ }));
+    type("Renda fixa", "100,00");
+    click("Salvar");
+    expect(await screen.findByText("Informe o valor de hoje.")).toBeInTheDocument();
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+});
+
+describe("round 5 · F43: o seletor junta o E4 com as instituições declaradas (E1)", () => {
+  it("a XP declarada aparece com “já está em Meus Investimentos”; o E4 sozinho não a traz", async () => {
+    http = installCreateHttp();
+    mount();
+    expect(await screen.findByRole("radio", { name: /XP Investimentos.*já está em Meus Investimentos/ })).toBeInTheDocument();
+  });
+
+  it("nome de instituição declarada (sem diferença de caixa e acento) + valor: E5 com account_id e sem new_account", async () => {
+    let body;
+    http = installCreateHttp({ over: [
+      { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) },
+      post((c) => { body = c.data; return { status: 201, data: created() }; }),
+    ] });
+    mount();
+    await screen.findByRole("radio", { name: /XP Investimentos/ });
+    type("Onde está o dinheiro?", "xp investimentos");
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em/ });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    type("Valor de hoje", "100,00");
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.account_id).toBe("acc-xp");
+    expect(body.new_account).toBeUndefined();
+  });
+});
+
+describe("round 6 #1 · E4 falhou", () => {
+  const e4Down = { method: "GET", match: /^\/investments\/institution-suggestions$/, reply: () => fail(500) };
+  it("a XP declarada (do E1) escolhida com o E4 fora grava com account_id, sem criar conta duplicada", async () => {
+    let body;
+    http = installCreateHttp({ over: [e4Down, { method: "GET", match: /^\/investments\/institutions\/acc-xp$/, reply: () => ok(institution()) }, post((c) => { body = c.data; return { status: 201, data: created() }; })] });
+    mount();
+    fireEvent.click(await screen.findByRole("radio", { name: /XP Investimentos/ }));
+    click("Continuar");
+    await screen.findByRole("heading", { name: /Quanto tem hoje em/ });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    type("Valor de hoje", "100,00");
+    click("Salvar");
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body.account_id).toBe("acc-xp");
+    expect(body.new_account).toBeUndefined();
+  });
+  it("Continuar espera as sugestões chegarem", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/investments\/institution-suggestions$/, reply: gate.reply }] });
+    mount();
+    type("Onde está o dinheiro?", "XP Investimentos");
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    gate.release(ok(SUGGESTIONS));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled());
+  });
+});
+
+describe("N2 · vírgula ambígua no “Valor de hoje”", () => {
+  it("“1,234,56” é recusado com “Confira este campo.” e nada é enviado", async () => {
+    http = installCreateHttp({ over: [post(() => ({ status: 201, data: created() }))] });
+    const { navigate } = mount();
+    await toStepTwo();
+    type("Valor de hoje", "1,234,56");
+    click("Salvar");
+    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
+    expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

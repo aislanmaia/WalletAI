@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Sidebar, SIDEBAR_NAV } from "../Sidebar.jsx";
+import { TrendingUp } from "lucide-react";
 
 afterEach(cleanup);
 
@@ -128,7 +129,7 @@ describe("<Sidebar>: Carteira de Investimentos (SPEC-telas A6)", () => {
     const start = labels.indexOf("Minhas Contas");
     expect(labels.slice(start, start + 5)).toEqual(["Minhas Contas", "Cartões", "Dívidas", "Investimentos", "Relatórios"]);
     expect(labels).not.toContain("Contas & Saldo");
-    expect(SIDEBAR_NAV.find((i) => i.id === "investments").Icon.displayName ?? "").toMatch(/TrendingUp|Trending/i);
+    expect(SIDEBAR_NAV.find((i) => i.id === "investments").Icon).toBe(TrendingUp);
   });
 
   it("o item Investimentos abre /investments (id do segmento) e fica ativo nas rotas dele", () => {

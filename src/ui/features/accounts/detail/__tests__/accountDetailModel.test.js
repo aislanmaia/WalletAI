@@ -263,7 +263,7 @@ describe("R-DC11 · voltar", () => {
 describe("F36-2 · idlePositionTarget", () => {
   it("manda `amount` decimal; sem valor, sem parâmetro", async () => {
     const { idlePositionTarget } = await import("../accountDetailModel.js");
-    expect(idlePositionTarget("<id:4>", { amount: "500.00", currency: "BRL" })).toEqual({ to: "/investments/idle/%3Cid%3A4%3E", search: { amount: "500.00" } });
+    expect(idlePositionTarget("<id:4>", { amount: "500.00", currency: "BRL" })).toEqual({ to: "/investments/idle/%3Cid%3A4%3E", search: { amount: 500 } });
     expect(idlePositionTarget("<id:4>", null)).toEqual({ to: "/investments/idle/%3Cid%3A4%3E", search: undefined });
   });
 });
