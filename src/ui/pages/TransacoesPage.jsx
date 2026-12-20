@@ -4234,7 +4234,7 @@ function TransacoesPageBody({
                         tx={tx}
                         onClose={() => setSelected(null)}
                         onEditTx={onEditTx}
-                        onEditRequested={(tx) => { editandoDeRef.current = String(tx.id); }}
+                        onEditRequested={(editedTx) => { editandoDeRef.current = String(editedTx.id); }}
                         pedirConfirmacao={(kind, alvo) => {
                           if (isMobile) return false;
                           setConfirmAcao({ kind, tx: alvo });
