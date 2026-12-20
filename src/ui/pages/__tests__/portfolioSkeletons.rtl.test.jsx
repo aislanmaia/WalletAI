@@ -7,28 +7,11 @@ import { SuggestionsSection } from "../../features/portfolio/suggestions/Suggest
 import { IdleDeclarationPage } from "../IdleDeclarationPage.jsx";
 import { InvestmentCreatePage } from "../InvestmentCreatePage.jsx";
 import { InvestmentDetailPage } from "../InvestmentDetailPage.jsx";
-import { InvestmentsPage } from "../InvestmentsPage.jsx";
 import { PortfolioCheckPage } from "../PortfolioCheckPage.jsx";
 
 afterEach(cleanup);
 
-describe("esqueletos da Carteira: só título e área vazia (o conteúdo é dos pacotes T)", () => {
-  it.each([false, true])("InvestmentsPage (isMobile=%s) mostra “Meus Investimentos” e nada mais", (isMobile) => {
-    const { container } = render(<InvestmentsPage isMobile={isMobile} organizationId="o1" />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Meus Investimentos");
-    expect(container.querySelector("[data-page='investments']").children).toHaveLength(1);
-    expect(container.querySelector("[data-page='investment-create']")).toBeNull();
-  });
-
-  it("computador: o cadastro abre por cima e a lista continua montada; celular: a tela inteira troca", () => {
-    const { container, rerender } = render(<InvestmentsPage organizationId="o1" createMode="quick" />);
-    expect(container.querySelector("[data-page='investments']")).not.toBeNull();
-    expect(container.querySelector("[data-page='investment-create']")).toHaveAttribute("data-mode", "quick");
-    rerender(<InvestmentsPage isMobile organizationId="o1" createMode="complete" />);
-    expect(container.querySelector("[data-page='investments']")).toBeNull();
-    expect(container.querySelector("[data-page='investment-create']")).toHaveAttribute("data-mode", "complete");
-  });
-
+describe("esqueletos da Carteira: só título e área vazia (o conteúdo é dos pacotes T; Meus Investimentos é do T1 e tem teste próprio)", () => {
   it("conferir valores: título no computador; no celular o título é da barra de cima", () => {
     const { rerender } = render(<PortfolioCheckPage organizationId="o1" />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Conferir valores");
