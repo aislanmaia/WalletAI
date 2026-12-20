@@ -29,6 +29,7 @@ import {
   accountErrors,
   cardErrors,
   incomeErrors,
+  currentYear,
   goalErrors,
   summaryRows,
   brl,
@@ -314,7 +315,7 @@ export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
         <FormCard label="Resposta: valor e prazo da meta">
           <TextField id="ob-goal-amount" label="Quanto você quer juntar?" value={g.amount} onChange={(v) => patchGoal({ amount: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={g.amount.trim() ? gErr.amount : ""} onEnter={onEnter} />
           <ChipSelect label="Em quanto tempo?" isMobile={isMobile} options={GOAL_TERMS} value={g.term} onChange={(term) => patchGoal({ term })} />
-          {g.term === "other" ? <GoalOtherDate goal={g} patchGoal={patchGoal} error={gErr.deadline && g.otherMonth && g.otherYear ? gErr.deadline : ""} /> : null}
+          {g.term === "other" ? <GoalOtherDate goal={g} year={currentYear(state)} patchGoal={patchGoal} error={gErr.deadline && g.otherMonth && g.otherYear ? gErr.deadline : ""} /> : null}
           {monthly ? (
             <p data-testid="goal-monthly" style={{ ...G, margin: 0, padding: "10px 12px", borderRadius: 10, background: T.blueLight, color: T.blueDeep, fontSize: "var(--ob-fs-hint, 13px)", lineHeight: 1.45 }}>
               Dá cerca de <strong>{fmtPerMonth(monthly.perMonth)} por mês</strong>, até {MONTHS_LONG[monthly.deadline.month - 1]} de {monthly.deadline.year}.
@@ -332,10 +333,9 @@ export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
 const fmtPerMonth = (n) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(n);
 
 /** "Outra data": mês e ano do prazo. */
-function GoalOtherDate({ goal, patchGoal, error }) {
-  const year = new Date().getFullYear();
+function GoalOtherDate({ goal, year, patchGoal, error }) {
   const months = [{ value: "", label: "Mês" }, ...MONTHS_LONG.map((m, i) => ({ value: String(i + 1), label: m[0].toUpperCase() + m.slice(1) }))];
-  const years = [{ value: "", label: "Ano" }, ...Array.from({ length: 31 }, (_, i) => ({ value: String(year + i), label: String(year + i) }))];
+  const years = [{ value: "", label: "Ano" }, ...Array.from({ length: year ? 31 : 0 }, (_, i) => ({ value: String(year + i), label: String(year + i) }))];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>

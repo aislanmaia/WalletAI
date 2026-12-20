@@ -26,6 +26,7 @@ import { CreateCardDialog } from "../../cardHub/CreateCardDialog.jsx";
 import { PayControls } from "../../invoiceDashboard/PayControls.jsx";
 import { ActionShell } from "../../debts/actions/actionsCommon.jsx";
 import { CreateShell } from "../../debts/create/CreateShell.jsx";
+import { DialogFrame } from "../../portfolio/shared/CheckValueDialog.jsx";
 import { viewedClientStore } from "../viewedClientStore.js";
 import { WRITERS as CARD_ACTIONS_WRITERS } from "./writeSurfaces/cardActions.js";
 import { WRITERS as CARD_ARCHIVE_WRITERS } from "./writeSurfaces/cardArchive.js";
@@ -35,6 +36,7 @@ import { WRITERS as CARD_HOME_WRITERS } from "./writeSurfaces/cardHome.js";
 import { WRITERS as CARD_TRANSACTIONS_WRITERS } from "./writeSurfaces/cardTransactions.js";
 import { WRITERS as DEBTS_WRITERS } from "./writeSurfaces/debts.js";
 import { WRITERS as PERSONAL_SETTINGS_WRITERS } from "./writeSurfaces/personalSettings.js";
+import { WRITERS as PORTFOLIO_WRITERS } from "./writeSurfaces/portfolio.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -349,6 +351,10 @@ const COMPONENTS = [
   { id: "debt-action-mobile", text: CHANGE, files: ["features/debts/actions/actionsCommon.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <ActionShell title="Pagamento extra" isMobile onClose={noop}><div /></ActionShell> },
   // The create flows are a window on the desktop (strip). On the phone they are a page under the client band, so there is no strip to draw.
   { id: "debt-create-desktop", text: CHANGE, files: ["features/debts/create/CreateShell.jsx"], node: () => <CreateShell isMobile={false} flowLabel="Cadastro" step={1} total={3} question="Qual o nome?" onBack={noop} onClose={noop} primary={{ label: "Continuar", onClick: noop }}><div /></CreateShell> },
+  // Every portfolio write window (check the value, answer a month) is a `DialogFrame`, in its three shapes.
+  { id: "portfolio-dialog-desktop", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], node: () => <DialogFrame title="Conferir valor" isMobile={false} onClose={noop}><div /></DialogFrame> },
+  { id: "portfolio-dialog-mobile-screen", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], mobile: true, node: () => <DialogFrame title="Conferir valor" isMobile onClose={noop}><div /></DialogFrame> },
+  { id: "portfolio-dialog-mobile-sheet", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <DialogFrame title="Responder outubro" isMobile mobile="sheet" onClose={noop}><div /></DialogFrame> },
 ];
 
 describe("R11 — each write surface shows whose account it changes, and saves into it", () => {
@@ -462,6 +468,8 @@ const WRITERS = {
   // Debts and the personal/session screens also keep their rows in their own file.
   ...DEBTS_WRITERS,
   ...PERSONAL_SETTINGS_WRITERS,
+  // The portfolio (Carteira) windows too.
+  ...PORTFOLIO_WRITERS,
 };
 
 /** `.jsx` source without comments. */

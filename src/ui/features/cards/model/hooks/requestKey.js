@@ -15,8 +15,36 @@ const GENERATION = new Map();
 const organizationOf = (key) => { try { return JSON.parse(key)[1] ?? null; } catch { return null; } };
 const generationOf = (key) => `${EPOCH}:${GENERATION.get(organizationOf(key)) ?? 0}`;
 
+// Pedido em voo por chave: quem pede a mesma chave enquanto ele voa recebe a mesma resposta, sem um segundo pedido ao
+// servidor (a home pedia os compromissos do cartão duas vezes ao mesmo tempo: o bloco e os avisos). Só vale dentro da
+// mesma geração: depois de uma mutação, o pedido de antes não serve a quem pede agora.
+const INFLIGHT = new Map();
+
+const sharedLoad = (key, load) => {
+  const generation = generationOf(key);
+  const running = INFLIGHT.get(key);
+  if (running && running.generation === generation) return running.promise;
+  const promise = Promise.resolve()
+    .then(load)
+    .finally(() => { if (INFLIGHT.get(key)?.promise === promise) INFLIGHT.delete(key); });
+  INFLIGHT.set(key, { generation, promise });
+  return promise;
+};
+
+/**
+ * Um pedido fora de `useKeyedResource` (um hook que junta várias fontes) que entra na mesma memória: junta-se a um pedido
+ * igual em voo e guarda a resposta para quem abrir aquela chave depois.
+ */
+export const fetchShared = (key, load) => {
+  const generation = generationOf(key);
+  return sharedLoad(key, load).then((data) => {
+    if (generationOf(key) === generation) MEMORY.set(key, { data });
+    return data;
+  });
+};
+
 /** Esquece tudo (troca de usuário, sair da conta). */
-export const clearRequestMemory = () => { EPOCH += 1; MEMORY.clear(); };
+export const clearRequestMemory = () => { EPOCH += 1; MEMORY.clear(); INFLIGHT.clear(); };
 
 /** Esquece as respostas de uma organização (depois de uma mutação que muda o dado; o hook de escrita chama). */
 export const forgetOrganization = (organizationId) => {
@@ -36,6 +64,7 @@ const IDLE = { status: "idle", data: null, error: null };
  * O motor dos hooks de leitura. `key` identifica o pedido (org + cartão + fatura + …); `load()` o executa.
  *
  * - Resposta atrasada de outra chave é descartada (nunca chega à tela); ela só entra na memória da chave dela.
+ * - Dois pedidos da mesma chave ao mesmo tempo (dois blocos da tela, ou um hook e `fetchShared`) viram um só ao servidor.
  * - Troca de chave sem memória: `loading` e `data: null` (nada do cartão/organização/fatura anterior aparece).
  * - Revisita (memória da chave): `ready` com o dado anterior e `isRefreshing`, sem estado de carregamento.
  * - Erro é `status: "error"` e nunca vira vazio; se a atualização de uma revisita falha, o dado anterior fica e vem `refreshError`.
@@ -63,8 +92,7 @@ export function useKeyedResource({ key, load, enabled = true }) {
       return { key, status: "loading", data: null, error: null, isRefreshing: false, refreshError: null };
     });
     let alive = true;
-    Promise.resolve()
-      .then(() => loadRef.current())
+    sharedLoad(key, () => loadRef.current())
       .then(
         (data) => {
           // Resposta de antes de uma mutação (a memória foi esquecida enquanto ela voava) ou de um pedido já superado não vira memória.

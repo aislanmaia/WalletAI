@@ -97,7 +97,8 @@ describe("R1 — with a client chosen, no request leaves with the personal organ
     vi.spyOn(console, "error").mockImplementation(() => {});
     viewing(CAMILA);
     const app = await openApp("/dashboard");
-    await waitFor(() => expect(server.naming(CAMILA).length).toBeGreaterThan(3));
+    // The dashboard has settled once its own data call (`/overview`) went out for the client.
+    await waitFor(() => expect(server.naming(CAMILA).some((r) => r.text.includes("/overview"))).toBe(true));
 
     for (const path of SCREENS) {
       const before = server.requests.length;
