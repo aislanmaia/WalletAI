@@ -42,6 +42,13 @@ describe("ConsultantClientCardsTab", () => {
     expect(screen.getByText("Mercado Extra")).toBeInTheDocument();
   });
 
+  it("cartão sem limite informado: 'Limite não informado', sem 0% nem R$ 0", () => {
+    render(<ConsultantClientCardsTab cards={state({ cards: [adapterCard({ limite: null, disponivel: null })] })} clientName="Mariana Costa" currency="BRL" />);
+    expect(screen.getByTestId("card-limit-not-informed")).toHaveTextContent("Limite não informado");
+    expect(screen.queryByText("0%")).not.toBeInTheDocument();
+    expect(screen.queryByText("Disponível")).not.toBeInTheDocument();
+  });
+
   it("empty state usa o primeiro nome e stub 'Adicionar cartão' (desabilitado)", () => {
     render(<ConsultantClientCardsTab cards={state({ cards: [] })} clientName="Mariana Costa" />);
     expect(screen.getByText("Nenhum cartão cadastrado")).toBeInTheDocument();

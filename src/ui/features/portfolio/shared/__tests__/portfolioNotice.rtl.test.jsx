@@ -29,6 +29,16 @@ beforeEach(() => { notifyPortfolioChanged.mockReset(); replayUndo.mockReset(); r
 afterEach(async () => { clearPortfolioNotice(); await flush(); cleanup(); });
 
 describe("portfolioNotice (aviso pós-gravação com Desfazer, sem cronômetro)", () => {
+  it("o texto do aviso quebra em duas linhas em vez de ser cortado ao lado do Desfazer (D8)", async () => {
+    showPortfolioNotice({ id: "n-wrap", text: "Fundo QA Multimercado saiu da carteira.", undo: { run: vi.fn() }, isMobile: true });
+    await flush();
+    const text = screen.getByText("Fundo QA Multimercado saiu da carteira.");
+    expect(text.style.whiteSpace).not.toBe("nowrap");
+    expect(text.style.textOverflow).not.toBe("ellipsis");
+    expect(text.style.overflow).not.toBe("hidden");
+    expect(screen.getByRole("button", { name: /Desfazer/ })).toBeInTheDocument();
+  });
+
   it("Desfazer da declaração (E16) coberta por uma conferência: 409 FLOW_COVERED_BY_CHECK (F32)", async () => {
     replayUndo.mockRejectedValue(httpError(409, "FLOW_COVERED_BY_CHECK", {}));
     showPortfolioNotice({ id: "n10", text: "Registrado.", undo: BE_UNDO, organizationId: "org-1" });

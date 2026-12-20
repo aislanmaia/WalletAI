@@ -403,6 +403,12 @@ export default function App() {
     openTxModal();
   }, [txAccountScope, openTxModal, setModalPreConfig]);
 
+  /* Minhas Contas e detalhe da conta (T2): "+ Nova transação" nasce na conta escolhida (o modal já lê `preConfig.accountId`). */
+  const openNewTxInAccount = useCallback((accountId) => {
+    setModalPreConfig(accountId ? { accountId } : null);
+    openTxModal();
+  }, [openTxModal, setModalPreConfig]);
+
   /* O aviso "Estorno lançado" é da tela do cartão que está montada (ela tem o aviso com Desfazer): ela se registra aqui. Sem tela de cartão, ninguém escuta. */
   const refundListener = useRef(null);
   const registerRefundListener = useCallback((fn) => { refundListener.current = fn; return () => { if (refundListener.current === fn) refundListener.current = null; }; }, []);
@@ -538,7 +544,7 @@ export default function App() {
     // Sem organização o `CardsEntryPage` troca o cliente de API: `mock` = cartões de exemplo, `empty`/`live` = vazio (N44).
     cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}>{(scope) => <CardHomePage {...cardScreenProps} {...scope} />}</CardsEntryPage>,
     budgets:   <OrcamentosPage onNav={navTo} isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
-    accounts:     <AccountsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onOpenAccountTransactions={(accountId) => navTo("transactions", { accountId })}
+    accounts:     <AccountsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onNewTransaction={openNewTxInAccount} onOpenAccountTransactions={(accountId) => navTo("transactions", { accountId })}
       // Conciliar extrato reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
       onImportStatement={canReconcile(account.role) ? (accountId) => navigate({ to: statementReconciliationPath(accountId) }) : null}
       onContinueReconciliation={canReconcile(account.role) ? (accountId, importId) => navigate({ to: statementReconciliationPath(accountId, importId) }) : null} />,
@@ -561,7 +567,7 @@ export default function App() {
     portfolioCheck:   <PortfolioCheckPage isMobile={isMobile} organizationId={account.organizationId} />,
     idleDeclaration:  <IdleDeclarationPage isMobile={isMobile} organizationId={account.organizationId} accountId={investmentRouteParams(pathname).accountId} />,
     investmentDetail: <InvestmentDetailPage isMobile={isMobile} organizationId={account.organizationId} positionId={investmentRouteParams(pathname).positionId} />,
-    accountDetail:    <AccountDetailPage isMobile={isMobile} organizationId={account.organizationId} accountId={accountRouteParams(pathname).accountId} />,
+    accountDetail:    <AccountDetailPage isMobile={isMobile} organizationId={account.organizationId} accountId={accountRouteParams(pathname).accountId} onNewTransaction={openNewTxInAccount} />,
     simulation:    <SimulacaoPageView cenarios={cenarios} setCenarios={setCenarios} cenarioId={cenarioId} setCenarioId={setCenarioId} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />,
   };
 

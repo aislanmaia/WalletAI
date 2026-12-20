@@ -19,6 +19,7 @@ vi.mock("../../../api/client", async () => {
 
 import apiClient from "../../../api/client";
 import { AccountsPage } from "../AccountsPage.jsx";
+import { buildOverview } from "./accountsOverviewBuilder.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 let balance;
@@ -42,6 +43,11 @@ beforeEach(() => {
   currency = "BRL";
   failBalances = false;
   apiClient.get.mockImplementation((url) => {
+    if (url === "/accounts/overview") {
+      if (failBalances) return Promise.reject(Object.assign(new Error("boom"), { response: { status: 500, data: { detail: "Falha ao ler saldos" } } }));
+      const body = { data: buildOverview({ cash: [{ id: "acc-a", name: "Conta A", balance: balance.replace(/\.00$/, ".00"), currency }], base: currency }) };
+      return balancesGate ? balancesGate.then(() => body) : Promise.resolve(body);
+    }
     if (url === "/balances") {
       if (failBalances) return Promise.reject(Object.assign(new Error("boom"), { response: { status: 500, data: { detail: "Falha ao ler saldos" } } }));
       const body = { data: balancesBody(balance) };
@@ -76,10 +82,10 @@ describe("AccountsPage — recarrega depois de uma transação (#264)", () => {
   it("sem transação salva, não relê", async () => {
     const { rerender } = render(page(0));
     await screen.findAllByText(/1\.000,00/);
-    const calls = apiClient.get.mock.calls.filter(([url]) => url === "/balances").length;
+    const calls = apiClient.get.mock.calls.filter(([url]) => url === "/accounts/overview").length;
     rerender(page(0));
     await new Promise((r) => setTimeout(r, 30));
-    expect(apiClient.get.mock.calls.filter(([url]) => url === "/balances").length).toBe(calls);
+    expect(apiClient.get.mock.calls.filter(([url]) => url === "/accounts/overview").length).toBe(calls);
   });
 
   it("'atualizado agora' só aparece depois da leitura real, não durante a recarga", async () => {

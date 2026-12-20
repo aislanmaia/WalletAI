@@ -1,13 +1,12 @@
 import { useMemo } from "react";
-import { getCurrentCreditCardInvoice, getFutureCommitments, getOverdueInvoices } from "../../../../../api/creditCards";
+import { getCurrentCreditCardInvoice, getOverdueInvoices } from "../../../../../api/creditCards";
 import { toCents } from "../format.js";
 import { toInvoice } from "../invoiceStatus.js";
 import { focusInvoice } from "../payable.js";
 import { isActiveCard } from "../wallet.js";
 import { buildAttention } from "../attention.js";
 import { requestKey, useKeyedResource } from "./requestKey.js";
-
-const FUTURE_MONTHS = 24;
+import { fetchFutureCommitments } from "./useFutureCommitments.js";
 
 /**
  * "O que precisa da sua atenção" (N43a): junta as fontes (vencidas da organização; por cartão a fatura atual e os compromissos
@@ -28,7 +27,7 @@ export function useCardAlerts({ organizationId, cards, today, enabled = true }) 
         { source: "overdue", run: () => getOverdueInvoices(organizationId) },
         ...active.flatMap((card) => [
           { source: `invoice:${card.id}`, run: () => getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true }) },
-          { source: `future:${card.id}`, run: () => getFutureCommitments(card.id, organizationId, FUTURE_MONTHS, true, false) },
+          { source: `future:${card.id}`, run: () => fetchFutureCommitments(organizationId, card.id) },
         ]),
       ];
       const settled = await Promise.allSettled(tasks.map((t) => t.run()));

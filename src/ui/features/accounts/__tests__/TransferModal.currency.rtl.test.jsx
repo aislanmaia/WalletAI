@@ -147,3 +147,26 @@ describe("TransferModal entre moedas", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ to_amount: 580 }));
   });
 });
+
+describe("F36-4: com só o destino pré-escolhido, a origem nunca é igual ao destino", () => {
+  const BASE = { onClose: () => {}, onSubmit: async () => null, onQuote: async () => null, isSaving: false, error: "" };
+  const withAccounts = (accounts, initialToId) => {
+    render(<TransferModal {...BASE} accounts={accounts} initialToId={initialToId} />);
+    const boxes = screen.getAllByRole("combobox");
+    return { from: boxes[0].value, to: boxes[1].value };
+  };
+  it("destino é a primeira conta da lista: a origem vira outra conta", () => {
+    const ends = withAccounts(CONTAS, "eur");
+    expect(ends.to).toBe("eur");
+    expect(ends.from).not.toBe("eur");
+  });
+  it("prefere conta de dinheiro como origem (não a da carteira)", () => {
+    const ends = withAccounts([
+      { account_id: "xp", name: "XP", type: "investment", currency: "BRL", balance: 0 },
+      { account_id: "inv2", name: "Outra carteira", type: "investment", currency: "BRL", balance: 0 },
+      { account_id: "cc", name: "Conta", type: "checking", currency: "BRL", balance: 10 },
+    ], "inv2");
+    expect(ends.from).toBe("cc");
+    expect(ends.to).toBe("inv2");
+  });
+});
