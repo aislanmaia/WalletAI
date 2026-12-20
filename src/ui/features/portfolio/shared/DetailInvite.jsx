@@ -2,7 +2,7 @@ import React from "react";
 import { Bell } from "lucide-react";
 
 import { Btn } from "../../../components/primitives.jsx";
-import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
+import { CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
 
 /**
@@ -20,10 +20,11 @@ export function DetailInvite({ title, body, primaryLabel, onPrimary, onLater = n
       aria-label={title}
       style={{
         display: "flex",
-        flexDirection: isMobile ? "column" : "row",
-        alignItems: isMobile ? "stretch" : "center",
+        flexDirection: "row",
+        flexWrap: isMobile ? "wrap" : undefined,
+        alignItems: isMobile ? "flex-start" : "center",
         gap: isMobile ? SPACE[10] : SPACE[16],
-        padding: isMobile ? SPACE[14] : `${SPACE[16]}px ${SPACE[20]}px`,
+        padding: isMobile ? CARD_PAD.mobile : `${SPACE[16]}px ${SPACE[20]}px`,
         borderRadius: RADIUS.panel,
         background: T.blueLight,
       }}
@@ -35,9 +36,9 @@ export function DetailInvite({ title, body, primaryLabel, onPrimary, onLater = n
         <div style={{ ...(isMobile ? TYPE.cardTitle : TYPE.sheetTitle), color: T.blueDeep }}>{title}</div>
         <div style={{ ...TYPE.rowText, color: T.blueDeep }}>{body}</div>
       </div>
-      <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "stretch" : "center", gap: SPACE[8], flex: "none" }}>
-        <Btn variant="secondary" size={isMobile ? "xl" : "lg"} disabled={busy} onClick={onPrimary} style={buttonStyle}>{primaryLabel}</Btn>
-        {onLater ? <Btn variant="ghost" size={isMobile ? "xl" : "lg"} disabled={busy} onClick={onLater} style={buttonStyle}>{laterLabel}</Btn> : null}
+      <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: SPACE[8], flex: isMobile ? "1 1 100%" : "none" }}>
+        <Btn variant="secondary" size="lg" disabled={busy} onClick={onPrimary} style={buttonStyle}>{primaryLabel}</Btn>
+        {onLater ? <Btn variant="ghost" size="lg" disabled={busy} onClick={onLater} style={buttonStyle}>{laterLabel}</Btn> : null}
       </div>
     </section>
   );

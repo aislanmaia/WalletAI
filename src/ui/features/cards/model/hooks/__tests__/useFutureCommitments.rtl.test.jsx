@@ -5,7 +5,7 @@ import { clearRequestMemory, forgetOrganization } from "../requestKey.js";
 import { installHttp, ok, fail, hold, money, card, invoiceWire } from "./httpDouble.js";
 
 import futuros from "../../../../../../api/__fixtures__/card_future_commitments.example.json";
-import { useFutureCommitments } from "../useFutureCommitments.js";
+import { fetchFutureCommitments, useFutureCommitments } from "../useFutureCommitments.js";
 
 let http;
 beforeEach(() => clearRequestMemory());
@@ -21,11 +21,44 @@ describe("useFutureCommitments", () => {
     expect(result.current.forecast).toMatchObject({ invoice: { year: 2026, month: 12 }, totalCents: 120117 });
     expect(result.current.remainingBalance.complete).toBe(true);
   });
-  it("months ≤ 24 e as opções vão no pedido", async () => {
+  it("pede sempre a mesma forma: 24 meses, com inventário e saldo restante", async () => {
     http = installHttp([{ match: /\/future-commitments$/, reply: () => ok(structuredClone(futuros)) }]);
-    const { result } = renderHook(() => useFutureCommitments({ organizationId: "o1", card: principal, months: 99 }));
+    const { result } = renderHook(() => useFutureCommitments({ organizationId: "o1", card: principal }));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(http.calls[0].params).toMatchObject({ months: 24, include_inventory: true, include_remaining: true });
+  });
+  it("dois blocos da tela e os avisos pedindo o mesmo cartão ao mesmo tempo = um pedido só ao servidor", async () => {
+    const gate = hold();
+    http = installHttp([{ match: /\/future-commitments$/, reply: gate.reply }]);
+    const a = renderHook(() => useFutureCommitments({ organizationId: "o1", card: principal }));
+    const b = renderHook(() => useFutureCommitments({ organizationId: "o1", card: principal }));
+    const fromAlerts = fetchFutureCommitments("o1", principal.id);
+    await act(async () => { gate.release(ok(structuredClone(futuros))); });
+    await waitFor(() => expect(a.result.current.status).toBe("ready"));
+    await waitFor(() => expect(b.result.current.status).toBe("ready"));
+    expect((await fromAlerts).by_invoice).toHaveLength(4);
+    expect(http.count(/\/future-commitments$/)).toBe(1);
+  });
+  it("a resposta que os avisos buscaram fica para a tela abrir sem pedir de novo", async () => {
+    http = installHttp([{ match: /\/future-commitments$/, reply: () => ok(structuredClone(futuros)) }]);
+    await fetchFutureCommitments("o1", principal.id);
+    const { result } = renderHook(() => useFutureCommitments({ organizationId: "o1", card: principal }));
+    expect(result.current.status).toBe("ready");
+    expect(result.current.byInvoice).toHaveLength(4);
+  });
+  it("pedido em voo de antes de uma mutação não serve a quem pede depois dela", async () => {
+    const first = hold();
+    let n = 0;
+    http = installHttp([{ match: /\/future-commitments$/, reply: () => (++n === 1 ? first.reply() : ok({ ...structuredClone(futuros), by_invoice: [] })) }]);
+    const before = fetchFutureCommitments("o1", principal.id);
+    forgetOrganization("o1");
+    const after = await fetchFutureCommitments("o1", principal.id);
+    expect(after.by_invoice).toEqual([]);
+    expect(http.count(/\/future-commitments$/)).toBe(2);
+    first.release(ok(structuredClone(futuros)));
+    await before;
+    const { result } = renderHook(() => useFutureCommitments({ organizationId: "o1", card: principal }));
+    expect(result.current.byInvoice).toEqual([]);
   });
   it("by_invoice ausente = desconhecido (null), [] = vazio; sem by_invoice não há 'já prevista'", async () => {
     const { by_invoice, ...old } = structuredClone(futuros);

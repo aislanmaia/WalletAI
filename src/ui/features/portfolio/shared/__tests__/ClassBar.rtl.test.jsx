@@ -123,4 +123,21 @@ describe("ClassBar", () => {
     expect(screen.getByRole("button", { name: /Fundos/ }).style.minHeight).toBe("44px");
     expect(container.querySelector("[data-bar]").getAttribute("aria-label")).toBe("Divisão por classe, em reais");
   });
+
+  it("legenda com a contagem inteira em toda classe, no computador e no celular (Q-B1-4)", () => {
+    const { container, unmount } = render(<ClassBar breakdown={BRL} onClassPress={() => {}} />);
+    const item = within(container.querySelector("ul")).getByRole("button", { name: /Fundos/ });
+    expect(item.textContent).toContain("Fundos · 1 investimento");
+    unmount();
+    const mobile = render(<ClassBar breakdown={BRL} isMobile onClassPress={() => {}} />);
+    expect(within(mobile.container.querySelector("ul")).getByRole("button", { name: /Renda fixa/ }).textContent).toContain("2 investimentos");
+  });
+
+  it("legenda do computador em duas colunas e a do celular em uma (I16, I-M7)", () => {
+    const desktop = render(<ClassBar breakdown={BRL} />);
+    expect(desktop.container.querySelector("ul").style.gridTemplateColumns).toContain("repeat(2");
+    desktop.unmount();
+    const mobile = render(<ClassBar breakdown={BRL} isMobile />);
+    expect(mobile.container.querySelector("ul").style.gridTemplateColumns).not.toContain("repeat(2");
+  });
 });

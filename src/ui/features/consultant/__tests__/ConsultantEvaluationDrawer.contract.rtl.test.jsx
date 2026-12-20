@@ -94,6 +94,8 @@ describe("ConsultantEvaluationDrawer — fidelidade ao contrato do backend", () 
     expect(screen.getAllByText(/income_commitment/).length).toBeGreaterThanOrEqual(2);
     // Card debt evidence now comes from the unified `list_credit_cards` tool (metric `total`).
     expect(screen.getByTitle("Fonte: list_credit_cards")).toHaveTextContent("total: 18.500");
+    // B5 renamed get_client_overview -> get_financial_health; the drawer shows the source verbatim (no label map), so both names work.
+    expect(screen.getAllByTitle("Fonte: get_financial_health").length).toBe(2);
   });
 
   it("renders one chart per ChartSpec, picking the renderer from `type`", () => {

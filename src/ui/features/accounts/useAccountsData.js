@@ -7,7 +7,13 @@ import {
   updateAccount as apiUpdateAccount,
   deactivateAccount as apiDeactivateAccount,
 } from "../../../api/accounts";
-import { createTransfer as apiCreateTransfer } from "../../../api/transfers";
+import { getAccountsOverview, getMonthEndBalances, getMonthSummary } from "../../../api/accounts";
+import { listTransactions } from "../../../api/transactions";
+import { createTransfer as apiCreateTransfer, listTransfers } from "../../../api/transfers";
+import { mapApiTransactionToUi } from "../../data/transactionsAdapter.js";
+import { useKeyedResource } from "../cards/model/hooks/requestKey.js";
+import { portfolioRequestKey } from "../portfolio/model/portfolioFormat.js";
+import { notifyPortfolioChanged, useRefetchOnPortfolioChange } from "../portfolio/model/portfolioInvalidation.js";
 import {
   createBalanceAdjustment as apiCreateBalanceAdjustment,
   listBalanceAdjustments as apiListBalanceAdjustments,
@@ -134,6 +140,8 @@ export function useAccountsData({
       try {
         const result = await fn();
         reload();
+        // O dinheiro da conta mudou: Minhas Contas (E21) e a Carteira releem no lugar (nenhuma tela invalida por conta própria).
+        notifyPortfolioChanged(organizationId);
         return result;
       } catch (error) {
         setState((s) => ({ ...s, isSaving: false, error: formatAccountsApiError(error) }));
@@ -204,4 +212,64 @@ export function useAccountsData({
       reload,
     ],
   );
+}
+
+// ---------------------------------------------------------------- leituras de Minhas Contas (E21, E22, E22b) e dos lançamentos
+
+/**
+ * E21: Minhas Contas inteira numa leitura. A chave carrega a organização e a moeda de leitura (`lente` = `target_currency`,
+ * R41): outra organização nunca lê a memória desta, e resposta atrasada de outra chave é descartada. `refreshKey` sobe a cada
+ * lançamento salvo no app: relê no lugar (sem esqueleto). Erro é `error`, nunca "nenhuma conta".
+ */
+export function useAccountsOverview({ organizationId, lente = null, enabled = true, refreshKey = 0 } = {}) {
+  const resource = useKeyedResource({
+    key: portfolioRequestKey("accounts-overview", organizationId, lente ?? ""),
+    load: () => getAccountsOverview(organizationId, { targetCurrency: lente ?? undefined }),
+    enabled,
+  });
+  useRefetchOnPortfolioChange({ organizationId, reload: resource.reload, enabled });
+  const seen = useRef(refreshKey);
+  const { reload } = resource;
+  useEffect(() => {
+    if (seen.current === refreshKey) return;
+    seen.current = refreshKey;
+    reload();
+  }, [refreshKey, reload]);
+  return resource;
+}
+
+/** E22: o saldo no fim de cada mês da conta de dinheiro; `months` 6 ou 12 (trocar refaz só o gráfico). */
+export function useMonthEndBalances({ organizationId, accountId, months = 6, enabled = true } = {}) {
+  const resource = useKeyedResource({
+    key: accountId ? portfolioRequestKey("month-end", organizationId, accountId, months) : null,
+    load: () => getMonthEndBalances(organizationId, accountId, { months }),
+    enabled,
+  });
+  useRefetchOnPortfolioChange({ organizationId, accountId, reload: resource.reload, enabled: enabled && Boolean(accountId) });
+  return resource;
+}
+
+/**
+ * Os lançamentos de UM mês da conta (B4 DC12): resumo do servidor (E22b: entradas e saídas, `entries_count`) e as linhas
+ * (`GET /v1/transactions` com `account_id` + `GET /v1/transfers` da conta). Um bloco só: falha de uma leitura é erro do bloco.
+ */
+export function useAccountMonthEntries({ organizationId, accountId, month, range, enabled = true } = {}) {
+  const resource = useKeyedResource({
+    key: accountId && month ? portfolioRequestKey("month-entries", organizationId, accountId, month) : null,
+    load: async () => {
+      const [summary, page, transfers] = await Promise.all([
+        getMonthSummary(organizationId, accountId, { month }),
+        listTransactions({ organization_id: organizationId, account_id: [accountId], date_start: range.from, date_end: range.to, sort_by: "date", sort_order: "desc", page: 1, limit: 100 }),
+        listTransfers(organizationId, accountId),
+      ]);
+      return {
+        summary,
+        transactions: (page?.data ?? []).map((raw) => ({ ...mapApiTransactionToUi(raw), type: raw.type })),
+        transfers,
+      };
+    },
+    enabled,
+  });
+  useRefetchOnPortfolioChange({ organizationId, accountId, reload: resource.reload, enabled: enabled && Boolean(accountId) });
+  return resource;
 }

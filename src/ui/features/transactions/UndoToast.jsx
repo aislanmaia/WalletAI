@@ -41,8 +41,9 @@ const mobileBottom = `calc(${BAR_BODY}px + max(${BAR_PAD_FLOOR}px, env(safe-area
  * inferior (a conta é do próprio componente, igual à do `BottomTabBar`; quem usa só passa `isMobile`), no computador
  * centro embaixo; sem animação de entrada nem de saída (§2.L/§2.M) e sem "×" (só texto + Desfazer). Aviso sem `onUndo`
  * (ex.: "Não foi possível salvar") não mostra o botão. Sem a prop o visual é o de Transações.
+ * `wrap` deixa o texto do aviso quebrar em até duas linhas em vez de cortá-lo com reticências (padrão: corta).
  */
-export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL_MS, variant = "default", isMobile = false, dataSpec }) {
+export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL_MS, variant = "default", isMobile = false, dataSpec, wrap = false }) {
   const cards = variant === "cards";
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
@@ -97,9 +98,8 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
             fontWeight: 600,
             ...(cards ? TYPE.rowText : null),
             minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
+            // `wrap`: o texto quebra em linhas em vez de ser cortado ao lado do Desfazer (avisos da Carteira).
+            ...(wrap ? { overflowWrap: "anywhere" } : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }),
           }}
         >
           {toast.label}

@@ -3119,6 +3119,8 @@ export interface CopilotoPortfolioExpenseDistributionBlock {
     total: CopilotoMoney;
     percentage: number;
     client_count: number;
+    /** Row identity (two rows can share a `name`). `null`/absent only in old Copilot blocks. */
+    category_key?: string | null;
   }[];
   original_currency_slices: {
     organization_id: string;
@@ -3194,6 +3196,7 @@ export interface ConsultantPortfolioExpenseNarrativeResponse {
 
 export interface ConsultantPortfolioCategoryContributorsResponse {
   category_name: string;
+  category_key?: string | null;
   category_total: CopilotoMoney;
   reading_currency: string;
   period_start: string;
