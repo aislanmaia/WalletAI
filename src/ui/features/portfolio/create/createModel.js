@@ -108,6 +108,11 @@ const SUGGESTION_HINT = Object.freeze({
   seen_in_transfers: "aparece nas suas transferências",
   already_in_accounts: "aparece nas suas contas",
 });
+/** Na voz do consultor (visão do cliente) o dono é o cliente: “aparece nas contas da Camila”. */
+const SUGGESTION_HINT_CLIENT = (name) => Object.freeze({
+  seen_in_transfers: `aparece nas transferências da ${name}`,
+  already_in_accounts: `aparece nas contas da ${name}`,
+});
 
 export const suggestionKey = (s) => (s.account_id ? `account:${s.account_id}` : `transfer:${normalizeText(s.name)}`);
 
@@ -115,7 +120,8 @@ export const suggestionKey = (s) => (s.account_id ? `account:${s.account_id}` : 
  * R-CR2: as instituições que o Fincla já conhece (E4), filtradas por prefixo do texto digitado, sem diferenciar
  * maiúsculas nem acentos; cada uma vira uma opção. Quem chama acrescenta `OTHER_INSTITUTION` no fim (sempre).
  */
-export function suggestionOptions(suggestions, text) {
+export function suggestionOptions(suggestions, text, clientFirstName = null) {
+  const hints = clientFirstName ? SUGGESTION_HINT_CLIENT(clientFirstName) : SUGGESTION_HINT;
   const prefix = normalizeText(text);
   const seen = new Set();
   const options = [];
@@ -124,7 +130,7 @@ export function suggestionOptions(suggestions, text) {
     const key = suggestionKey(s);
     if (seen.has(key)) continue;
     seen.add(key);
-    options.push({ key, label: s.name, hint: SUGGESTION_HINT[s.hint] ?? null, suggestion: s });
+    options.push({ key, label: s.name, hint: hints[s.hint] ?? null, suggestion: s });
   }
   return options;
 }

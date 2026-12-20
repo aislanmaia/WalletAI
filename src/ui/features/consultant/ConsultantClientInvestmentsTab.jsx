@@ -33,6 +33,7 @@ import { SnoozedAlertsLine } from "../portfolio/shared/SnoozedAlertsLine.jsx";
 import { SnoozedAlertsPanel } from "../portfolio/shared/SnoozedAlertsPanel.jsx";
 import { useAlertActions } from "../portfolio/shared/useAlertActions.js";
 import { ValueOriginTag } from "../portfolio/shared/ValueOriginTag.jsx";
+import { UnsavedGuardContext } from "../portfolio/shared/unsavedGuard.js";
 import { useSwipeActions } from "../transactions/useSwipeActions.js";
 
 // ------------------------------------------------------------------ regras puras (B13 §3)
@@ -519,9 +520,11 @@ export function ConsultantClientInvestmentsTab({ organizationId, clientName = ""
   if (!organizationId) return null;
   return (
     <ClientViewContext.Provider value={view}>
-      <TabChrome narrow={narrow}>
-        <Scoped key={organizationId} organizationId={organizationId} clientName={clientName} today={today} narrow={narrow} onSuggest={onSuggest} onDirtyChange={onDirtyChange} />
-      </TabChrome>
+      <UnsavedGuardContext.Provider value={onDirtyChange}>
+        <TabChrome narrow={narrow}>
+          <Scoped key={organizationId} organizationId={organizationId} clientName={clientName} today={today} narrow={narrow} onSuggest={onSuggest} onDirtyChange={onDirtyChange} />
+        </TabChrome>
+      </UnsavedGuardContext.Provider>
     </ClientViewContext.Provider>
   );
 }

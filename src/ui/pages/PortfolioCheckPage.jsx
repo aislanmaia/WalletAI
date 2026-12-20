@@ -44,13 +44,13 @@ function LoadError({ onRetry }) {
   );
 }
 
-export function LeaveDialog({ isMobile, onStay, onLeave }) {
+export function LeaveDialog({ isMobile, onStay, onLeave, copy = null }) {
   return (
     <DialogFrame
-      title="Sair sem salvar?" isMobile={isMobile} mobile="sheet" width={SIZE.dialog} onClose={onStay}
-      footer={<><Btn variant="outGray" size={isMobile ? "xl" : "md"} onClick={onStay}>Continuar conferindo</Btn><Btn variant="dark" size={isMobile ? "xl" : "md"} onClick={onLeave}>Sair</Btn></>}
+      title={copy?.title ?? "Sair sem salvar?"} isMobile={isMobile} mobile="sheet" width={SIZE.dialog} onClose={onStay}
+      footer={<><Btn variant="outGray" size={isMobile ? "xl" : "md"} onClick={onStay}>{copy?.stay ?? "Continuar conferindo"}</Btn><Btn variant="dark" size={isMobile ? "xl" : "md"} onClick={onLeave}>Sair</Btn></>}
     >
-      <span style={{ ...TYPE.rowText, color: T.inkMid }}>Os valores digitados não serão guardados.</span>
+      <span style={{ ...TYPE.rowText, color: T.inkMid }}>{copy?.body ?? "Os valores digitados não serão guardados."}</span>
     </DialogFrame>
   );
 }

@@ -71,7 +71,9 @@ export function ConsultantClientReportPage() {
   const search = useSearch({ strict: false });
   const [tab, setTab] = React.useState(() => (isClientReportTab(search?.tab) ? search.tab : DEFAULT_CLIENT_REPORT_TAB));
   // Valores digitados na conferência do lote (aba Investimentos): trocar de aba os perderia em silêncio.
-  const [investmentsDirty, setInvestmentsDirty] = React.useState(false);
+  const [investmentsUnsaved, setInvestmentsUnsaved] = React.useState(null); // null | { title, body, stay } (cópia do fluxo)
+  const investmentsDirty = Boolean(investmentsUnsaved);
+  const setInvestmentsDirty = React.useCallback((dirty, copy = null) => setInvestmentsUnsaved(dirty ? (copy ?? {}) : null), []);
   const [pendingTab, setPendingTab] = React.useState(null);
   const selectTab = React.useCallback((next) => {
     if (next !== tab && tab === "investments" && investmentsDirty) { setPendingTab(next); return; }
@@ -184,7 +186,7 @@ export function ConsultantClientReportPage() {
             </div>
           </Card>
           <ConsultantClientReportTabs active={tab} onSelect={selectTab} />
-          {pendingTab ? <LeaveDialog isMobile={narrow} onStay={() => setPendingTab(null)} onLeave={() => { const next = pendingTab; setPendingTab(null); setInvestmentsDirty(false); setTab(next); }} /> : null}
+          {pendingTab ? <LeaveDialog isMobile={narrow} copy={investmentsUnsaved?.title ? investmentsUnsaved : null} onStay={() => setPendingTab(null)} onLeave={() => { const next = pendingTab; setPendingTab(null); setInvestmentsDirty(false); setTab(next); }} /> : null}
           {tab === "overview" && (
             <ConsultantClientOverviewTab client={client} health={health} categories={categories} goals={goals} evolution={evolution} profile={profile} />
           )}
