@@ -45,7 +45,7 @@ export function YieldTag({ tx }) {
   if (!candidate && !isYieldConverted(tx)) return null;
   return (
     <span data-spec={candidate ? "CV1" : "CV8-TAG"}
-      style={{ ...G, ...TYPE.captionStrong, whiteSpace: "nowrap", flex: "0 1 auto", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis",
+      style={{ ...G, ...TYPE.captionStrong, whiteSpace: "nowrap", flex: "none",
         display: "inline-flex", alignItems: "center", height: PILL_H, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill,
         background: candidate ? T.blueLight : T.grayLight, color: candidate ? T.blueDeep : T.inkMid }}>
       {candidate ? "parece rendimento" : "investimento"}

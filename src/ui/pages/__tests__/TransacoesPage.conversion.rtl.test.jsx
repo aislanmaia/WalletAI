@@ -304,8 +304,16 @@ describe("coluna de categoria (CV1)", () => {
     const cell = tag.parentElement;
     expect(cell.style.flexWrap).toBe("wrap");
     expect(cell.contains(within(row).getByText("Rendimentos"))).toBe(true);
-    expect(tag.style.maxWidth).toBe("100%");
-    expect(tag.style.overflow).toBe("hidden");
+    expect(cell.style.overflow).not.toBe("hidden");
+  });
+  it("a etiqueta nunca é cortada (N6): sem overflow, sem reticências, sem encolher, e só o texto dela é nowrap", async () => {
+    const { row } = await abrir([OFFER]);
+    const tag = within(row).getByText("parece rendimento");
+    expect(tag.style.overflow).toBe("");
+    expect(tag.style.textOverflow).toBe("");
+    expect(tag.style.maxWidth).toBe("");
+    expect(tag.style.whiteSpace).toBe("nowrap");
+    expect(tag.style.flex).toMatch(/^(none|0 0 auto)$/);
   });
 });
 
@@ -350,5 +358,60 @@ describe("a sanfona não fecha outra linha (revisão #523, 4)", () => {
     await userEvent.click(container.querySelector('[data-tx-row="202"]'));
     await new Promise((r) => setTimeout(r, 450));
     expect(screen.getByRole("region", { name: /Detalhes de Salário/ })).toBeTruthy();
+  });
+});
+
+describe("etiquetas legíveis em toda a largura (N6)", () => {
+  const meta = (row) => within(row).getByText(/rendimento do investimento/);
+  it("celular: a etiqueta fica ao lado da data na 2ª linha, que pode quebrar; a etiqueta não corta", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    transactionsList = [OFFER];
+    const { container } = renderPage({ isMobile: true });
+    await waitFor(() => expect(container.querySelector('[data-tx-row="201"]')).not.toBeNull());
+    const row = container.querySelector('[data-tx-row="201"]');
+    const tag = within(row).getByText("parece rendimento");
+    const line = tag.parentElement;
+    expect(line.textContent).toContain("31/10");
+    expect(line.style.flexWrap).toBe("wrap");
+    expect(line.style.overflow).not.toBe("hidden");
+    expect(line.style.whiteSpace).not.toBe("nowrap");
+    expect(tag.style.overflow).toBe("");
+    expect(tag.style.textOverflow).toBe("");
+    expect(tag.style.whiteSpace).toBe("nowrap");
+  });
+  it("celular, linha convertida: a meta e a etiqueta 'investimento' quebram em vez de cortar", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    transactionsList = [CONVERTED];
+    const { container } = renderPage({ isMobile: true });
+    await waitFor(() => expect(container.querySelector('[data-tx-row="201"]')).not.toBeNull());
+    const row = container.querySelector('[data-tx-row="201"]');
+    const m = meta(row);
+    expect(m.style.textOverflow).toBe("");
+    expect(m.style.overflow).not.toBe("hidden");
+    expect(m.style.whiteSpace).not.toBe("nowrap");
+    const tag = within(row).getByText("investimento");
+    expect(tag.style.overflow).toBe("");
+    expect(tag.style.textOverflow).toBe("");
+    expect(m.parentElement.style.flexWrap).toBe("wrap");
+  });
+  it("computador, linha convertida: a meta não é cortada e a linha só cresce se precisar", async () => {
+    transactionsList = [CONVERTED];
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector('[data-tx-row="201"]')).not.toBeNull());
+    const row = container.querySelector('[data-tx-row="201"]');
+    const m = meta(row);
+    expect(m.style.textOverflow).toBe("");
+    expect(m.style.overflow).not.toBe("hidden");
+    expect(m.parentElement.style.flexWrap).toBe("wrap");
+    expect(m.parentElement.style.whiteSpace).not.toBe("nowrap");
+    expect(row.style.minHeight).not.toBe("");
+  });
+  it("sem oferta a linha segue como hoje: meta cortada com reticências, uma linha só", async () => {
+    transactionsList = [PLAIN];
+    const { container } = renderPage();
+    await waitFor(() => expect(container.querySelector('[data-tx-row="202"]')).not.toBeNull());
+    const m = within(container.querySelector('[data-tx-row="202"]')).getByText("Pix", { exact: false });
+    expect(m.style.textOverflow).toBe("ellipsis");
+    expect(m.parentElement.style.flexWrap).toBe("");
   });
 });

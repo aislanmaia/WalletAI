@@ -20,6 +20,10 @@ import { YieldTag } from "../../portfolio/conversion/ConversionInvite.jsx";
    11 e não 10: é o piso WCAG que `__tests__/fontSize.test.js` guarda. */
 export const MICRO_PX = 11;
 
+/* Carteira (B7, N6): a linha com oferta ou já convertida deixa a meta e as etiquetas QUEBRAREM em vez de cortar; só ela cresce. */
+const META_WRAP_LINE = { flexWrap: "wrap", rowGap: SPACE[2], overflow: "visible", whiteSpace: "normal" };
+const META_WRAP_TEXT = { minWidth: 0, overflowWrap: "anywhere" };
+
 /* Referência estável para o default de props de lista: `[]` inline cria um
    array novo a cada render e quebra qualquer memo que dependa dele. */
 const EMPTY_ARRAY = [];
@@ -178,6 +182,7 @@ export const TxRow = memo(({ tx, displayTx = null, isMobile, isSelected, onSelec
   /* `tx` é o lançamento de verdade (vai a todo callback); `displayTx` só muda o que se DESENHA (descrição e meta da linha
      convertida, B7 CV8). Nada que a pessoa edite, duplique ou exclua pode ler a descrição de exibição. */
   const view = displayTx ?? tx;
+  const hasYield = Boolean(tx.investmentYield);
   const isRefund   = tx.type === "refund";
   /* Movimentação de dívida (TX13/TX14/TX16): "Empréstimo recebido" entra na conta (+, verde); o abatimento sai (−). */
   const isMovement = tx.kind === "debtMovement";
@@ -396,14 +401,14 @@ export const TxRow = memo(({ tx, displayTx = null, isMobile, isSelected, onSelec
             {view.desc}
           </div>
           <div style={{ ...G, fontSize:MICRO_PX, color:T.inkGhost, lineHeight:1.35,
-            display:"flex", gap:5, overflow:"hidden", whiteSpace:"nowrap" }}>
+            display:"flex", gap:5, ...(hasYield ? META_WRAP_LINE : { overflow:"hidden", whiteSpace:"nowrap" }) }}>
             {showDate && (
               <span style={{ fontFamily:"'Geist Mono',monospace", color:T.inkLight,
                 flex:"none" }}>{dateLabel.top}</span>
             )}
             {movementTag ?? <span style={{ fontWeight:600, color:catCol, flex:"none" }}>{tx.cat}</span>}
             <YieldTag tx={tx} />
-            <span style={{ overflow:"hidden", textOverflow:"ellipsis" }}>
+            <span style={hasYield ? META_WRAP_TEXT : { overflow:"hidden", textOverflow:"ellipsis" }}>
               {isMovement ? metaText : methodLine}
               {!isMovement && accountLabel ? ` · ${accountLabel}` : ""}
             </span>
@@ -536,8 +541,8 @@ export const TxRow = memo(({ tx, displayTx = null, isMobile, isSelected, onSelec
           )}
         </div>
         <div style={{ ...G, fontSize: MICRO_PX, color:T.inkGhost,
-          lineHeight:1.2, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap",
-          display:"flex", alignItems:"center", gap:5 }}>
+          lineHeight:1.2, display:"flex", alignItems:"center", gap:5,
+          ...(hasYield ? META_WRAP_LINE : { overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }) }}>
           {/* No estreito a categoria abre a linha de metadados, ANTES do
               método: ela é o metadado mais consultado e não pode ser o que
               trunca. O botão é o mesmo da coluna — mesmo rótulo acessível,
@@ -563,7 +568,7 @@ export const TxRow = memo(({ tx, displayTx = null, isMobile, isSelected, onSelec
             )
           )}
           {catNaLinhaDeMeta && <YieldTag tx={tx} />}
-          <span style={{ overflow:"hidden", textOverflow:"ellipsis" }}>
+          <span style={hasYield ? META_WRAP_TEXT : { overflow:"hidden", textOverflow:"ellipsis" }}>
             {isMovement ? metaText : methodLine}
             {!isMovement && accountLabel ? ` · ${accountLabel}` : ""}
           </span>
