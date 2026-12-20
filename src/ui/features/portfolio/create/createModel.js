@@ -108,10 +108,10 @@ const SUGGESTION_HINT = Object.freeze({
   seen_in_transfers: "aparece nas suas transferências",
   already_in_accounts: "aparece nas suas contas",
 });
-/** Na voz do consultor (visão do cliente) o dono é o cliente: “aparece nas contas da Camila”. */
+/** Na voz do consultor (visão do cliente) o dono é o cliente: “aparece nas contas de Camila”. */
 const SUGGESTION_HINT_CLIENT = (name) => Object.freeze({
-  seen_in_transfers: `aparece nas transferências da ${name}`,
-  already_in_accounts: `aparece nas contas da ${name}`,
+  seen_in_transfers: `aparece nas transferências de ${name}`,
+  already_in_accounts: `aparece nas contas de ${name}`,
 });
 
 export const suggestionKey = (s) => (s.account_id ? `account:${s.account_id}` : `transfer:${normalizeText(s.name)}`);

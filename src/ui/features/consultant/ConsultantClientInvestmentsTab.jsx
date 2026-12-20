@@ -61,7 +61,7 @@ const clientWord = (clientName) => firstNameOf(clientName) || "";
 /** Vazio (B13 §5): o molde de Dívidas, “{Nome} ainda não …”. */
 export const emptyText = (clientName) => `${clientWord(clientName) || "O cliente"} ainda não informou investimentos`;
 /** Erro do bloco da carteira (B13 §5), `thirdPerson`. */
-export const loadErrorText = (clientName) => `Não foi possível carregar os investimentos ${clientWord(clientName) ? `da ${clientWord(clientName)}` : "do cliente"}.`;
+export const loadErrorText = (clientName) => `Não foi possível carregar os investimentos ${clientWord(clientName) ? `de ${clientWord(clientName)}` : "do cliente"}.`;
 
 /** O que falta no ano, em 3ª pessoa, montado dos dados da pergunta (nunca por troca de texto da cópia da cliente). */
 export function yearQuestionText(year, firstName) {

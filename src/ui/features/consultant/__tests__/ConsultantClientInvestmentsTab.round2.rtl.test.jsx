@@ -188,12 +188,12 @@ describe("round 4", () => {
     await waitFor(() => expect(calls.at(-1)[0]).toBe(false));
   });
 
-  it("O4: na voz do consultor a sugestão diz “nas contas da {Nome}”", async () => {
+  it("O4: na voz do consultor a sugestão diz “nas contas de {Nome}”", async () => {
     http = installHttp([e1(), org, { method: "GET", match: /^\/investments\/institution-suggestions/, reply: () => ok([{ source: "account", account_id: "acc-xp", name: "XP Investimentos", kind_hint: "bank_or_broker", hint: "already_in_accounts" }]) }]);
     mount({ narrow: true });
     await screen.findByText("XP Investimentos");
     fireEvent.click(screen.getByRole("button", { name: "+ Informar" }));
-    expect(await screen.findByRole("radio", { name: /aparece nas contas da Camila/ })).toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /aparece nas contas de Camila/ })).toBeInTheDocument();
     expect(screen.queryByText(/nas suas contas/)).toBeNull();
   });
 });

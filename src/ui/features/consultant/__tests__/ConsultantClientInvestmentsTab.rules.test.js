@@ -35,7 +35,7 @@ describe("textos da aba", () => {
   it("vazio e erro falam do cliente pelo primeiro nome; sem nome, “O cliente”", () => {
     expect(emptyText("Camila Andrade")).toBe("Camila ainda não informou investimentos");
     expect(emptyText("")).toBe("O cliente ainda não informou investimentos");
-    expect(loadErrorText("Camila Andrade")).toBe("Não foi possível carregar os investimentos da Camila.");
+    expect(loadErrorText("Camila Andrade")).toBe("Não foi possível carregar os investimentos de Camila.");
     expect(loadErrorText(null)).toBe("Não foi possível carregar os investimentos do cliente.");
   });
 });
