@@ -5,6 +5,7 @@ import { formatOnboardingApiError } from "../../../data/onboardingAdapter";
 import { resolveOnboardingOrganization } from "../onboardingApi.js";
 import { initialOnboardingZone } from "../../timezone/onboarding/onboardingTimezone.js";
 import { deviceTimezone } from "../../../time/timezoneCatalog.js";
+import { todayInZone } from "../../../time/zonedFormat.js";
 import { buildOrganizationDescription } from "../onboardingValueUtils.js";
 import { AnaPopFigure, AnaPose } from "./AnaPose.jsx";
 import { DOUBT_POSE, ERROR_POSE, SKIP_POSE, poseForStep } from "./anaPoses.js";
@@ -48,12 +49,12 @@ const RESET = "reset";
  * (só aqui): "Voltar" depois de "Prefiro configurar por conta própria" recomeça limpo, guardando só os motivos.
  */
 function rootReducer(state, action) {
-  if (action.type === RESET) return { ...initialState(state.firstName), motives: state.motives, visited: [0] };
+  if (action.type === RESET) return { ...initialState(state.firstName, state.today), motives: state.motives, visited: [0] };
   const nextState = reducer(state, action);
   if (nextState === state || state.visited.includes(nextState.step)) return nextState;
   return { ...nextState, visited: [...state.visited, nextState.step].sort((x, y) => x - y) };
 }
-const initWithVisited = (firstName) => ({ ...initialState(firstName), visited: [0] });
+const initWithVisited = ({ firstName, today }) => ({ ...initialState(firstName, today), visited: [0] });
 
 const firstNameOf = (fullName) => String(fullName ?? "").trim().split(/\s+/)[0] ?? "";
 
@@ -129,7 +130,11 @@ function Block({ id, pose, active, blockRef, page, pop, isMobile, dir, children 
  */
 export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmitting = false, errorMessage = "", ownerName = "" }) {
   const firstName = firstNameOf(ownerName);
-  const [state, dispatch] = useReducer(rootReducer, firstName, initWithVisited);
+  // F-K1: o fuso inicial é o do aparelho (sem ele, America/Sao_Paulo); a pessoa troca no resumo.
+  const [timezone, setTimezone] = useState(() => initialOnboardingZone(deviceTimezone()));
+  const initialTimezone = useRef(timezone).current;
+  // F-H5: o "hoje" do cadastro (prazo da meta) é o dia nesse fuso, fixado ao abrir, como o fuso da organização criada.
+  const [state, dispatch] = useReducer(rootReducer, { firstName, today: todayInZone(new Date(), initialTimezone) }, initWithVisited);
   const [cardSub, setCardSub] = useState(0);
   const [grow, setGrow] = useState(0);
   const [welcomed, setWelcomed] = useState(false);
@@ -139,10 +144,6 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   const onGrow = useCallback(() => setGrow((g) => g + 1), []);
 
   const visited = state.visited;
-
-  // F-K1: o fuso inicial é o do aparelho (sem ele, America/Sao_Paulo); a pessoa troca no resumo.
-  const [timezone, setTimezone] = useState(() => initialOnboardingZone(deviceTimezone()));
-  const initialTimezone = useRef(timezone).current;
 
   const blockRefs = useRef({});
   const prevStep = useRef(state.step);

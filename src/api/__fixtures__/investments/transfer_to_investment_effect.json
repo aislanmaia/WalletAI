@@ -1,0 +1,26 @@
+{
+  "id": "<id:1>",
+  "organization_id": "<id:2>",
+  "from_account_id": "<id:3>",
+  "to_account_id": "<id:4>",
+  "amount": { "amount": "500.00", "currency": "BRL" },
+  "to_amount": { "amount": "500.00", "currency": "BRL" },
+  "date": "2026-12-15T00:00:00Z",
+  "day": "2026-12-15",
+  "created_at": "2026-12-15T12:00:00Z",
+  "note": null,
+  "investment_effect": {
+    "account_id": "<id:4>",
+    "name": "XP Investimentos",
+    "value_before": { "amount": "68000.00", "currency": "BRL" },
+    "value_after": { "amount": "68500.00", "currency": "BRL" },
+    "value_status": "estimated",
+    "idle_cash_before": { "amount": "5000.00", "currency": "BRL" },
+    "idle_cash_after": { "amount": "5500.00", "currency": "BRL" },
+    "source_account": {
+      "account_id": "<id:3>",
+      "balance_before": { "amount": "30678.67", "currency": "BRL" },
+      "balance_after": { "amount": "30178.67", "currency": "BRL" }
+    }
+  }
+}

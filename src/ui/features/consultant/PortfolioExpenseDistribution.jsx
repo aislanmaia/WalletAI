@@ -161,7 +161,12 @@ export function PortfolioExpenseDistribution({ block, clients = [], onFollowUp }
   const [narrative, setNarrative] = useState(null);
   const [narrativeLoading, setNarrativeLoading] = useState(false);
   const [narrativeError, setNarrativeError] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selected, setSelected] = useState(null);
+  const selectedCategory = selected?.name || "";
+  const selectedKey = selected?.key || null;
+  const setSelectedCategory = (name, key = null) => setSelected(name ? { name, key } : null);
+  // `category_key` identifies the row (two rows can share a name); old Copilot blocks have none.
+  const contributorsIdentity = selectedKey ? { category_key: selectedKey } : { category_name: selectedCategory };
   const [contributors, setContributors] = useState(null);
   const [contributorsError, setContributorsError] = useState("");
   const [contributorsRequest, setContributorsRequest] = useState(0);
@@ -293,11 +298,11 @@ export function PortfolioExpenseDistribution({ block, clients = [], onFollowUp }
     let active = true;
     setContributors(null);
     setContributorsError("");
-    getConsultantPortfolioCategoryContributors({ category_name: selectedCategory, date_start: report.period_start, date_end: report.period_end, limit: 10, offset: 0 })
+    getConsultantPortfolioCategoryContributors({ ...contributorsIdentity, date_start: report.period_start, date_end: report.period_end, limit: 10, offset: 0 })
       .then((value) => { if (active) setContributors(value); })
       .catch(() => { if (active) setContributorsError("Não foi possível carregar as contribuições. Tente novamente."); });
     return () => { active = false; };
-  }, [selectedCategory, report.period_start, report.period_end, contributorsRequest]);
+  }, [selectedCategory, selectedKey, report.period_start, report.period_end, contributorsRequest]);
 
   useEffect(() => {
     if (!selectedCategory) return undefined;
@@ -311,7 +316,7 @@ export function PortfolioExpenseDistribution({ block, clients = [], onFollowUp }
     setContributorsPageLoading(true);
     setContributorsError("");
     try {
-      const next = await getConsultantPortfolioCategoryContributors({ category_name: selectedCategory, date_start: report.period_start, date_end: report.period_end, limit: 10, offset: contributors.clients.length });
+      const next = await getConsultantPortfolioCategoryContributors({ ...contributorsIdentity, date_start: report.period_start, date_end: report.period_end, limit: 10, offset: contributors.clients.length });
       setContributors({ ...next, clients: [...contributors.clients, ...next.clients] });
     } catch {
       setContributorsError("Não foi possível carregar mais clientes. Tente novamente.");
@@ -499,7 +504,7 @@ export function PortfolioExpenseDistribution({ block, clients = [], onFollowUp }
             <div className="portfolio-expense__categories" role="table" aria-label="Gastos agregados por categoria">
               <div className="portfolio-expense__category-head" role="row"><span role="columnheader">Categoria</span><span role="columnheader">Participação</span><span role="columnheader">Total · vs anterior</span><span role="columnheader">Alcance</span></div>
               {report.categories.map((category, index) => (
-                <div role="row" key={category.name}><button className="portfolio-expense__category-row" type="button" onClick={() => setSelectedCategory(category.name)} aria-label={`Detalhar ${category.name}`}>
+                <div role="row" key={category.category_key || category.name}><button className="portfolio-expense__category-row" type="button" onClick={() => setSelectedCategory(category.name, category.category_key ?? null)} aria-label={`Detalhar ${category.name}`}>
                   <strong role="cell"><i aria-hidden="true" className="portfolio-expense__category-marker" style={{ backgroundColor: categoryColors[index % categoryColors.length] }} />{category.name}</strong>
                   <div role="cell" className="portfolio-expense__bar-cell"><span>{formatPercent(category.percentage)}</span><div className="portfolio-expense__bar"><span style={{ width: `${maximum ? Math.max(0, Math.min(100, (Number(category.total.amount) / maximum) * 100)) : 0}%` }} /></div></div>
                   <span role="cell" className="portfolio-expense__category-total">{fmtMoneyIn(category.total.amount, category.total.currency)}{analysis?.categories.find((item) => item.name === category.name) && <small data-direction={(() => { const item = analysis.categories.find((entry) => entry.name === category.name); return item.delta_percentage == null ? "none" : item.delta_percentage >= 0 ? "up" : "down"; })()}>{(() => { const item = analysis.categories.find((entry) => entry.name === category.name); return item.delta_percentage == null ? "Sem base anterior" : `${item.delta_percentage >= 0 ? "↑" : "↓"} ${formatPercent(Math.abs(item.delta_percentage))}`; })()}</small>}</span>

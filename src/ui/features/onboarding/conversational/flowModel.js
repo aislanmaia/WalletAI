@@ -131,9 +131,14 @@ const BRAND_VALUES = new Set(CARD_BRANDS.map((b) => b.value));
 
 /* ─── Estado ───────────────────────────────────────────────── */
 
-export function initialState(firstName = "") {
+/**
+ * `today` ("YYYY-MM-DD") é o dia civil no fuso do cadastro (F-H5: nunca o relógio do aparelho direto). Sem ele não há
+ * mês corrente: o prazo por "em N meses" fica indefinido e a meta não fecha.
+ */
+export function initialState(firstName = "", today = null) {
   return {
     step: 0, // índice em STEPS
+    today: typeof today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : null,
     firstName: String(firstName ?? "").trim(),
     skipAll: false,
     skipped: {}, // { account: true, ... } = "Configurar depois"
@@ -280,11 +285,14 @@ export function incomeErrors(s) {
   }
   return errors;
 }
-/** Mês corrente na data local (nunca UTC): índice absoluto ano*12 + mês(0–11). */
-const monthIndex = (today) => today.getFullYear() * 12 + today.getMonth();
+/** Mês corrente do cadastro (`state.today`, no fuso escolhido): índice absoluto ano*12 + mês(0–11); null sem ele. */
+const monthIndex = (today) => (today ? Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 : null);
+
+/** Ano corrente do cadastro (para a lista de anos de "Outra data"); null sem `state.today`. */
+export const currentYear = (s) => (s.today ? Number(s.today.slice(0, 4)) : null);
 
 /** Prazo escolhido como índice absoluto de mês, ou null se ainda não dá para saber. */
-function goalDeadlineIndex(g, today = new Date()) {
+function goalDeadlineIndex(g, today) {
   if (g.term === "other") {
     const m = Number(g.otherMonth);
     const y = Number(g.otherYear);
@@ -292,14 +300,16 @@ function goalDeadlineIndex(g, today = new Date()) {
     return y * 12 + (m - 1);
   }
   const n = Number(g.term);
-  return g.term && Number.isInteger(n) && n > 0 ? monthIndex(today) + n : null;
+  const current = monthIndex(today);
+  return current !== null && g.term && Number.isInteger(n) && n > 0 ? current + n : null;
 }
 
 /** Prazo da meta, se escolhido e depois do mês atual: { year, month (1–12), months (até lá) }. */
-export function goalDeadline(s, today = new Date()) {
-  const idx = goalDeadlineIndex(s.goal, today);
-  if (idx === null || idx <= monthIndex(today)) return null;
-  return { year: Math.floor(idx / 12), month: (idx % 12) + 1, months: idx - monthIndex(today) };
+export function goalDeadline(s) {
+  const current = monthIndex(s.today);
+  const idx = goalDeadlineIndex(s.goal, s.today);
+  if (current === null || idx === null || idx <= current) return null;
+  return { year: Math.floor(idx / 12), month: (idx % 12) + 1, months: idx - current };
 }
 
 /** "dez/2027" */
@@ -312,8 +322,8 @@ export const goalDeadlineISO = (d) => {
 };
 
 /** Quanto guardar por mês até o prazo, arredondado para cima em reais; null se faltar valor ou prazo. */
-export function goalMonthly(s, today = new Date()) {
-  const d = goalDeadline(s, today);
+export function goalMonthly(s) {
+  const d = goalDeadline(s);
   if (!d || moneyStatus(s.goal.amount) !== "ok") return null;
   const amount = parseMoneyInputFor(s.goal.amount.trim(), BASE_CURRENCY);
   if (amount === null || !(amount > 0)) return null;
@@ -323,7 +333,7 @@ export function goalMonthly(s, today = new Date()) {
 export const GOAL_AMOUNT_MISSING = "Informe o valor da meta.";
 
 /** Escolhida uma meta, valor e prazo são obrigatórios (R7). */
-export function goalErrors(s, today = new Date()) {
+export function goalErrors(s) {
   const errors = {};
   if (!s.goal.name) return errors;
   const amount = moneyStatus(s.goal.amount);
@@ -333,8 +343,8 @@ export function goalErrors(s, today = new Date()) {
   if (!s.goal.term) errors.term = "Escolha o prazo.";
   else if (s.goal.term === "other") {
     if (!s.goal.otherMonth || !s.goal.otherYear) errors.deadline = "Escolha o mês e o ano.";
-    else if (!goalDeadline(s, today)) errors.deadline = "Escolha um mês depois deste.";
-  }
+    else if (!goalDeadline(s)) errors.deadline = "Escolha um mês depois deste.";
+  } else if (!goalDeadline(s)) errors.term = "Escolha o prazo."; // sem o "hoje" do cadastro não há prazo a gravar
   return errors;
 }
 /** A etapa da meta foi respondida (escolheu uma ou "Nenhuma por enquanto"). */
