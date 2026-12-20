@@ -688,23 +688,26 @@ describe("round 6 · idle", () => {
   });
 });
 
-describe("N2 · vírgula ambígua nos campos de dinheiro do item", () => {
-  it("“1,234,56” em “Quanto” é recusado com “Confira este campo.” e o passo não avança", async () => {
+const pasteInto = (label, text) => fireEvent.paste(screen.getByLabelText(label), { clipboardData: { getData: () => text } });
+
+describe("N2 · vírgula ambígua nos campos de dinheiro do item (colada: a máscara recusa, o campo fica vazio)", () => {
+  it("“1,234,56” colado em “Quanto” é recusado e o passo não avança", async () => {
     http = installCreateHttp({ over: [XP(), PREVIEW] });
     mount();
     await screen.findByRole("dialog");
     click("+ Informar outro investimento");
     await screen.findByRole("heading", { name: "Informar outro investimento" });
     fireEvent.change(screen.getByLabelText("O que é?"), { target: { value: "treasury" } });
-    type("Quanto", "1,234,56");
+    type("Quanto", ""); // vem preenchido com o que falta (5.000,00)
+    pasteInto("Quanto", "1,234,56");
+    expect(screen.getByLabelText("Quanto")).toHaveValue("");
     type("Nome", "Tesouro Selic 2029");
     click("Continuar");
-    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Conte sobre o Tesouro Direto" })).toBeNull();
     expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
-  it("“1,234,56” em “Quanto você aplicou” é recusado e o item não entra", async () => {
+  it("“1,234,56” colado em “Quanto você aplicou” é recusado e o item não entra", async () => {
     http = installCreateHttp({ over: [XP(), PREVIEW] });
     mount();
     await screen.findByRole("dialog");
@@ -715,10 +718,10 @@ describe("N2 · vírgula ambígua nos campos de dinheiro do item", () => {
     type("Nome", "Tesouro Selic 2029");
     click("Continuar");
     await screen.findByRole("heading", { name: "Conte sobre o Tesouro Direto" });
-    type("Quanto você aplicou", "1,234,56");
+    pasteInto("Quanto você aplicou", "1,234,56");
+    expect(screen.getByLabelText("Quanto você aplicou")).toHaveValue("");
     date("Quando aplicou", "01/12/2026");
     click("Incluir");
-    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
     expect(screen.queryByText("Tesouro Selic 2029")).toBeNull();
     expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });

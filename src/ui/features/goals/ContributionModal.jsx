@@ -7,6 +7,7 @@ import { PageTitle, Btn } from "../../components/primitives";
 import { formatMoney } from "../../money/formatMoney.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
 import { moneyInputStatus, parseMoneyInputFor } from "../../money/moneyInput.js";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
 import { useUserToday } from "../../time/useUserToday.js";
 import { accountMeta } from "../accounts/accountMeta.js";
 import { listAccounts } from "../../../api/accounts";
@@ -186,7 +187,7 @@ export function ContributionModal({ goal, organizationId = null, live = false, o
         </div>
 
         <Field label={`Valor do aporte (${symbol})`} htmlFor="contrib-valor">
-          <input id="contrib-valor" style={inputStyle} value={valor} onChange={(e) => setValor(e.target.value)} placeholder="500,00" inputMode="decimal" autoFocus aria-invalid={status === "invalid" || undefined} />
+          <MoneyInput id="contrib-valor" style={inputStyle} value={valor} currency={currency} onValueChange={setValor} placeholder="500,00" autoFocus aria-invalid={status === "invalid" || undefined} />
           {status === "invalid" ? <span role="alert" style={{ ...G, display: "block", fontSize: 11, color: T.red, marginTop: 4 }}>Valor inválido</span> : null}
         </Field>
 

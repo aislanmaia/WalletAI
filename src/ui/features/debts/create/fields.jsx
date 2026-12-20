@@ -3,7 +3,8 @@ import React, { useId } from "react";
 import { RADIUS, CONTROL_H, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { LocaleDatePicker } from "../../../components/LocaleDatePicker.jsx";
-import { moneyInputPlaceholder, reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
+import { moneyInputPlaceholder } from "../../../money/moneyInput.js";
+import { MoneyInput } from "../../../money/MoneyInput.jsx";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
 
 /** Rótulo de campo (`TYPE.link` 13/600, `T.ink`), ajuda (`TYPE.support` `T.inkGhost`) e erro do campo; o controle vem como filho. */
@@ -43,9 +44,9 @@ export function TextField({ id, value, onChange, placeholder, isMobile, invalid 
 /** Campo de dinheiro na moeda da dívida (placeholder “R$ —” no saldo, “R$ 0,00” nos demais). */
 export function MoneyField({ id, value, onChange, currency = "BRL", isMobile, invalid = false, disabled = false, placeholder, autoFocus = false, ariaLabel }) {
   return (
-    <input id={id} value={value} disabled={disabled} autoFocus={autoFocus} inputMode="decimal" aria-label={ariaLabel} aria-invalid={invalid || undefined}
+    <MoneyInput id={id} value={value} currency={currency} disabled={disabled} autoFocus={autoFocus} aria-label={ariaLabel} aria-invalid={invalid || undefined}
       placeholder={placeholder ?? `${currencyInfo(currency).symbol} 0,00`}
-      onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(reformatMoneyInputOnBlur(value, currency))}
+      onValueChange={onChange}
       style={{ ...inputStyle(isMobile, invalid), opacity: disabled ? DISABLED_OPACITY : 1 }} />
   );
 }

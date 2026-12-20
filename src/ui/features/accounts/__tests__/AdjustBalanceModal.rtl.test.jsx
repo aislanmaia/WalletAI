@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AdjustBalanceModal } from "../AdjustBalanceModal.jsx";
+import { setMoney } from "../../../money/__tests__/moneyTyping.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 afterEach(cleanup);
@@ -46,7 +47,7 @@ function renderModal(props = {}) {
 describe("<AdjustBalanceModal>", () => {
   it("does not apply an adjustment typed with a date after the organization's today", () => {
     const { getByPlaceholderText, getByText, container, onSubmit } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
     fireEvent.change(getByPlaceholderText(/conciliação/i), { target: { value: "reconc extrato" } });
     const input = container.querySelector('input[type="date"]');
     fireEvent.change(input, { target: { value: "2999-01-01" } });
@@ -59,7 +60,7 @@ describe("<AdjustBalanceModal>", () => {
     const { getByPlaceholderText, container } = setup();
     expect(container.textContent).toContain("Saldo atual");
     expect(container.textContent).toContain("200,00");
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
     // delta = 150 - 200 = -50
     expect(container.textContent).toContain("Ajuste a aplicar");
     expect(container.textContent).toMatch(/-\s?R\$\s?50,00/);
@@ -67,7 +68,7 @@ describe("<AdjustBalanceModal>", () => {
 
   it("submete amount = desejado − atual, com justificativa e data", () => {
     const { getByPlaceholderText, getByText, onSubmit } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
     fireEvent.change(getByPlaceholderText(/conciliação/i), { target: { value: "reconc extrato" } });
     fireEvent.click(getByText("Depois"));
     fireEvent.click(getByText("Aplicar ajuste"));
@@ -80,7 +81,7 @@ describe("<AdjustBalanceModal>", () => {
 
   it("não submete sem justificativa", () => {
     const { getByPlaceholderText, getByText, onSubmit } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
     fireEvent.click(getByText("Aplicar ajuste"));
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -90,7 +91,7 @@ describe("<AdjustBalanceModal>", () => {
     // exatamente este" é uma afirmação legítima e útil: ela passa a cobrir tudo que
     // veio antes, mesmo sem mudar o número.
     const { getByPlaceholderText, getByText, onSubmit } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "200" } }); // = saldo atual
+    setMoney(getByPlaceholderText("R$ 0,00"), "20000"); // = saldo atual
     fireEvent.change(getByPlaceholderText(/conciliação/i), { target: { value: "bate com o extrato" } });
     fireEvent.click(getByText("Depois"));
     fireEvent.click(getByText("Aplicar ajuste"));
@@ -101,7 +102,7 @@ describe("<AdjustBalanceModal>", () => {
 
   it("manda o saldo AFIRMADO, não só o delta", () => {
     const { getByPlaceholderText, getByText, onSubmit } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
     fireEvent.change(getByPlaceholderText(/conciliação/i), { target: { value: "reconc" } });
     fireEvent.click(getByText("Depois"));
     fireEvent.click(getByText("Aplicar ajuste"));
@@ -137,7 +138,7 @@ describe("<AdjustBalanceModal> — antes ou depois dos lançamentos do dia", () 
     // Sem default de propósito: os dois casos são frequentes em qualquer data e nada
     // no dado os distingue. Chutar produz saldo errado sem nada denunciando.
     const { getByPlaceholderText, getByText, onSubmit } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
     fireEvent.change(getByPlaceholderText(/conciliação/i), { target: { value: "x" } });
 
     // `getByText` devolve o <span> interno; o estado está no botão.
@@ -150,7 +151,7 @@ describe("<AdjustBalanceModal> — antes ou depois dos lançamentos do dia", () 
 
   it("manda a resposta escolhida no payload", () => {
     const { getByPlaceholderText, getByText, onSubmit } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
     fireEvent.change(getByPlaceholderText(/conciliação/i), { target: { value: "x" } });
     fireEvent.click(getByText("Antes"));
     fireEvent.click(getByText("Aplicar ajuste"));
@@ -160,7 +161,7 @@ describe("<AdjustBalanceModal> — antes ou depois dos lançamentos do dia", () 
 
   it("a explicação do rodapé muda conforme a resposta", () => {
     const { getByPlaceholderText, getByText, container } = setup();
-    fireEvent.change(getByPlaceholderText("R$ 0,00"), { target: { value: "150" } });
+    setMoney(getByPlaceholderText("R$ 0,00"), "15000");
 
     fireEvent.click(getByText("Depois"));
     expect(container.textContent).toMatch(/\(inclusive\) para trás/);

@@ -5,7 +5,8 @@ import { Btn } from "../../components/primitives";
 import { ModalShell } from "./ModalShell.jsx";
 import { PendingToday, useBlockToday } from "../cardHub/useToday.js";
 import { formatMoney } from "./accountMeta.js";
-import { moneyInputPlaceholder, moneyInputStatus, parseMoneyInputFor, reformatMoneyInputOnBlur } from "../../money/moneyInput.js";
+import { moneyInputPlaceholder, moneyInputStatus, parseMoneyInputFor } from "../../money/moneyInput.js";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
 
 const inputStyle = {
   ...G,
@@ -243,13 +244,13 @@ function AdjustBalanceContent({
 
       <div style={{ marginTop: 12 }}>
         <label style={labelStyle}>Saldo desejado</label>
-        <input
+        <MoneyInput
           style={{ ...inputStyle, ...NUM }}
           value={desired}
-          onChange={(e) => setDesired(e.target.value)}
-          onBlur={() => setDesired((cur) => reformatMoneyInputOnBlur(cur, accountCurrency))}
+          currency={accountCurrency}
+          allowNegative
+          onValueChange={setDesired}
           placeholder={moneyInputPlaceholder(accountCurrency)}
-          inputMode="decimal"
           aria-label="Saldo desejado"
           aria-invalid={desiredInvalid || undefined}
           autoFocus

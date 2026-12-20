@@ -7,6 +7,7 @@ import { useMonthlyPlanData } from "../features/monthlyPlan/useMonthlyPlanData.j
 import { shouldUseRealData } from "../dataMode.js";
 import { categoryLabelPtForTag } from "../data/categoryLabels.js";
 import { moneyInputStatus, parseMoneyInputFor } from "../money/moneyInput.js";
+import { MoneyInput } from "../money/MoneyInput.jsx";
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
 import { baseMoneyFormatters } from "../money/useBaseCurrencyMoney.js";
 import { MOEDA_PADRAO } from "../money/currencyRegistry.js";
@@ -179,8 +180,8 @@ function PlannedVsActualContent({ organizationId = null, dataMode = "live", isMo
           {editing ? <ClientAccountStrip style={{ position: "static", marginTop: 14, borderRadius: 8, border: `1px solid ${T.purpleBorder}`, padding: "0 12px" }} /> : null}
           {editing ? (
             <Card style={{ marginTop: 14, padding: 16, display: "flex", gap: 16, flexWrap: "wrap" }}>
-              <label style={{ flex: 1, minWidth: 160 }}><span style={cap}>Receita planejada</span><input style={{ ...inputStyle, marginTop: 5 }} value={form.planned_income} onChange={(e) => setForm((f) => ({ ...f, planned_income: e.target.value }))} placeholder={fmt(data.actual_income)} inputMode="decimal" /></label>
-              <label style={{ flex: 1, minWidth: 160 }}><span style={cap}>Despesa planejada</span><input style={{ ...inputStyle, marginTop: 5 }} value={form.planned_expense} onChange={(e) => setForm((f) => ({ ...f, planned_expense: e.target.value }))} placeholder={fmt(data.actual_expense)} inputMode="decimal" /></label>
+              <label style={{ flex: 1, minWidth: 160 }}><span style={cap}>Receita planejada</span><MoneyInput style={{ ...inputStyle, marginTop: 5 }} value={form.planned_income} currency={orgBase.currency} onValueChange={(text) => setForm((f) => ({ ...f, planned_income: text }))} placeholder={fmt(data.actual_income)} /></label>
+              <label style={{ flex: 1, minWidth: 160 }}><span style={cap}>Despesa planejada</span><MoneyInput style={{ ...inputStyle, marginTop: 5 }} value={form.planned_expense} currency={orgBase.currency} onValueChange={(text) => setForm((f) => ({ ...f, planned_expense: text }))} placeholder={fmt(data.actual_expense)} /></label>
               <label style={{ flex: 2, minWidth: 200 }}><span style={cap}>Notas</span><input style={{ ...inputStyle, textAlign: "left", marginTop: 5 }} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="opcional" /></label>
             </Card>
           ) : (
@@ -224,7 +225,7 @@ function Section({ title, items, editing, form, setForm, inputStyle, fmt }) {
               {!i.in_plan ? <span style={{ ...G, fontSize: 11, fontWeight: 700, borderRadius: 9999, padding: "1px 7px", background: T.grayLight, color: T.inkMid }}>fora do plano</span> : null}
             </span>
             {editing ? (
-              <input style={inputStyle} value={form.items[k] ?? ""} onChange={(e) => setForm((f) => ({ ...f, items: { ...f.items, [k]: e.target.value } }))} placeholder={String(Math.round(i.actual))} inputMode="decimal" />
+              <MoneyInput style={inputStyle} value={form.items[k] ?? ""} currency={orgBase.currency} onValueChange={(text) => setForm((f) => ({ ...f, items: { ...f.items, [k]: text } }))} placeholder={String(Math.round(i.actual))} />
             ) : (
               <span style={{ ...G, ...NUM, fontSize: 13.5, color: T.inkLight, textAlign: "right" }}>{i.planned ? fmt(i.planned) : "—"}</span>
             )}

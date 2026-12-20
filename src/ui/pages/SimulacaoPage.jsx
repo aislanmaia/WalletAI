@@ -28,6 +28,8 @@ import { T } from "../tokens";
 import { G, S, NUM } from "../typography";
 import { M_MONO } from "../features/moodV4";
 import { UNKNOWN_MONEY, baseMoneyFormatters, useBaseCurrencyMoney } from "../money/useBaseCurrencyMoney.js";
+import { parseMoneyInputFor } from "../money/moneyInput.js";
+import { MoneyInput } from "../money/MoneyInput.jsx";
 import {
   Badge,
   Breadcrumb,
@@ -60,6 +62,8 @@ const TIPOS_ITEM = [
 const BANCOS_SIM     = ["Nubank", "Itaú Personnalité", "Bradesco", "Inter", "Pix", "Dinheiro"];
 const CATEGORIAS_SIM = ["Tecnologia","Alimentação","Transporte","Moradia","Lazer","Saúde","Assinaturas","Outros"];
 const BUDGET_FALLBACK = 4200;
+/** Campo de dinheiro da simulação → número na moeda base (vazio ou ilegível = 0). */
+const readSimMoney = (text, currency) => parseMoneyInputFor(text, currency) ?? 0;
 
 /* ── Shimmer loading skeleton ─────────────────────────── */
 const shimmerKeyframes = `@keyframes fincla-shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}`;
@@ -132,7 +136,7 @@ const ModalNovoCenario = ({ open, onClose, onCriar, initialTipo = null, money = 
     }
   }, [open]);
 
-  const budgetNum  = parseFloat(budgetVal.replace(/[^\d.,]/g,"").replace(",",".")) || BUDGET_FALLBACK;
+  const budgetNum  = readSimMoney(budgetVal, money.currency) || BUDGET_FALLBACK;
   const overridden = budgetNum !== BUDGET_FALLBACK;
   // Formatação BR para o display readonly do orçamento (antes mostrava
   // sempre o hardcoded "R$ 4.200,00", ignorando o valor digitado pelo
@@ -144,7 +148,7 @@ const ModalNovoCenario = ({ open, onClose, onCriar, initialTipo = null, money = 
   const resetForm = () => { setINome(""); setIValor(""); setICat("Tecnologia"); setIBanco("Nubank"); setIParcelas("12"); setIMeses("6"); setShowForm(false); };
 
   const addItem = () => {
-    const val = parseFloat(iValor.replace(/[^\d.,]/g,"").replace(",",".")) || 0;
+    const val = readSimMoney(iValor, money.currency);
     if (!iNome || !val) return;
     const parc = tipo === "despesa_parcelada" ? parseInt(iParcelas) || 1 : 1;
     const mes  = tipo === "despesa_recorrente" || tipo === "receita_recorrente" ? parseInt(iMeses) || 1 : null;
@@ -210,9 +214,10 @@ const ModalNovoCenario = ({ open, onClose, onCriar, initialTipo = null, money = 
                   <span style={{ fontSize: 13 }}>💰</span>
                   {overridden && <span style={{ ...M_MONO, ...NUM, fontSize: 12, color: T.inkLight, textDecoration: "line-through" }}>{sym} 4.200</span>}
                   {overridden && <span style={{ fontSize: 11, color: T.inkLight }}>→</span>}
-                  <input style={{ ...G, fontFamily: "'Geist Mono', monospace", fontSize: 14, fontWeight: 800, color: overridden ? T.purple : T.ink, background: "none", border: "none", outline: "none", flex: 1, fontVariantNumeric: "tabular-nums" }}
+                  <MoneyInput style={{ ...G, fontFamily: "'Geist Mono', monospace", fontSize: 14, fontWeight: 800, color: overridden ? T.purple : T.ink, background: "none", border: "none", outline: "none", flex: 1, fontVariantNumeric: "tabular-nums" }}
                     value={budgetVal}
-                    onChange={e => setBudgetVal(e.target.value)}
+                    currency={money.currency}
+                    onValueChange={setBudgetVal}
                     onKeyDown={e => { if (e.key === "Enter") setBudgetEdit(false); if (e.key === "Escape") { setBudgetVal(String(BUDGET_FALLBACK)); setBudgetEdit(false); } }}
                     autoFocus />
                   {overridden && <button onClick={() => { setBudgetVal(String(BUDGET_FALLBACK)); setBudgetEdit(false); }} style={{ ...G, background: "none", border: "none", fontSize: 11, color: T.inkLight, cursor: "pointer", textDecoration: "underline" }}>Restaurar</button>}
@@ -271,7 +276,7 @@ const ModalNovoCenario = ({ open, onClose, onCriar, initialTipo = null, money = 
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <label style={{ ...G, fontSize: 11, fontWeight: 600, color: T.inkMid }}>{tipo.startsWith("ajuste") ? "Valor do ajuste" : "Valor total"}</label>
-                  <input style={{ ...inputStyle, fontFamily: "'Geist Mono', monospace" }} placeholder={`${money.symbol ?? ""} 0,00`.trim()} value={iValor} onChange={e => setIValor(e.target.value)} />
+                  <MoneyInput style={{ ...inputStyle, fontFamily: "'Geist Mono', monospace" }} placeholder={`${money.symbol ?? ""} 0,00`.trim()} value={iValor} currency={money.currency} onValueChange={setIValor} />
                 </div>
               </div>
 
@@ -289,7 +294,7 @@ const ModalNovoCenario = ({ open, onClose, onCriar, initialTipo = null, money = 
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <label style={{ ...G, fontSize: 11, fontWeight: 600, color: T.inkMid }}>Parcelas</label>
                     <select style={selectStyle} value={iParcelas} onChange={e => setIParcelas(e.target.value)}>
-                      {[1,2,3,4,5,6,7,8,9,10,11,12,18,24].map(n => <option key={n} value={n}>{n === 1 ? "à vista" : `${n}× (${sym} ${iValor ? (parseFloat(iValor.replace(/[^\d.,]/g,"").replace(",","."))/n).toFixed(2) : "—"})`}</option>)}
+                      {[1,2,3,4,5,6,7,8,9,10,11,12,18,24].map(n => <option key={n} value={n}>{n === 1 ? "à vista" : `${n}× (${sym} ${iValor ? (readSimMoney(iValor, money.currency)/n).toFixed(2) : "—"})`}</option>)}
                     </select>
                   </div>
                 </div>
@@ -507,7 +512,7 @@ export function SimulacaoPage({ cenarios, setCenarios, cenarioId, setCenarioId, 
 
   const setBudgetOverride = val => setCenarios(cs => cs.map(c => c.id === cenarioId ? { ...c, budgetOverride: val } : c));
 
-  const parseBudgetInput = raw => parseFloat(raw.replace(/[^\d.,]/g,"").replace(",",".")) || 0;
+  const parseBudgetInput = raw => readSimMoney(raw, money.currency);
   const budgetPreview    = budgetEditing ? parseBudgetInput(budgetInputVal) : budgetAtivo;
 
   const total    = items.reduce((s, i) => s + Math.abs(i.total), 0);
@@ -639,9 +644,9 @@ export function SimulacaoPage({ cenarios, setCenarios, cenarioId, setCenarioId, 
             <span style={{ fontSize: 13 }}>💰</span>
             <span style={{ ...M_MONO, ...NUM, fontSize: 12, color: T.inkLight, textDecoration: "line-through" }}>{fmtAbs(apiBudgetBase)}</span>
             <span style={{ fontSize: 11, color: T.inkLight }}>→</span>
-            <input autoFocus
+            <MoneyInput autoFocus
               style={{ ...G, fontFamily: "'Geist Mono', monospace", fontSize: 15, fontWeight: 800, color: projFimOkPreview ? T.green : T.purple, background: "none", border: "none", outline: "none", flex: 1, fontVariantNumeric: "tabular-nums" }}
-              value={budgetInputVal} onChange={e => setBudgetInputVal(e.target.value)}
+              value={budgetInputVal} currency={money.currency} onValueChange={setBudgetInputVal}
               onKeyDown={e => { if (e.key === "Enter") confirmBudget(); if (e.key === "Escape") cancelBudget(); }} />
           </div>
           <div style={{ padding: "6px 13px", background: projFimOkPreview ? "#F0FDF4" : "#FAF8FF", borderTop: `1px solid ${projFimOkPreview ? T.green : T.purple}22`, display: "flex", alignItems: "center", gap: 6 }}>

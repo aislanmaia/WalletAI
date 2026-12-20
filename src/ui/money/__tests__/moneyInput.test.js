@@ -6,7 +6,6 @@ import {
   moneyInputStatus,
   parseMoneyInputFor,
   readDotDecimalMoney,
-  reformatMoneyInputOnBlur,
 } from "../moneyInput.js";
 
 describe("currencyUsesDotDecimal (tabela explícita, sem Intl em tempo de execução)", () => {
@@ -73,7 +72,7 @@ describe("moeda de vírgula decimal (BRL, EUR): o parser de hoje, sem mudança",
   });
 });
 
-describe("moneyInputStatus / reformatMoneyInputOnBlur", () => {
+describe("moneyInputStatus", () => {
   it("status por moeda", () => {
     expect(moneyInputStatus("", "USD")).toBe("empty");
     expect(moneyInputStatus("1,234.56", "USD")).toBe("ok");
@@ -81,25 +80,15 @@ describe("moneyInputStatus / reformatMoneyInputOnBlur", () => {
     expect(moneyInputStatus("1234,567", "BRL")).toBe("ok");
     expect(moneyInputStatus("abc", "BRL")).toBe("invalid");
   });
-  it("ao sair do campo, o número lido aparece escrito como o app mostra dinheiro", () => {
-    expect(reformatMoneyInputOnBlur("1,500", "USD")).toBe("1.500,00");
-    expect(reformatMoneyInputOnBlur("1,234.5", "USD")).toBe("1.234,50");
-    expect(reformatMoneyInputOnBlur("52.4", "USD")).toBe("52,40");
-    expect(reformatMoneyInputOnBlur("1234,567", "USD")).toBe("1234,567");
-    expect(reformatMoneyInputOnBlur("1.500", "BRL")).toBe("1.500");
-    // Reler o texto reformatado dá o mesmo número.
-    expect(parseMoneyInputFor(reformatMoneyInputOnBlur("1,500", "USD"), "USD")).toBe(1500);
-  });
 });
 
 describe("moeda sem casas decimais (JPY)", () => {
-  it("milhar vale; qualquer decimal é recusado; o blur escreve sem casas", () => {
+  it("milhar vale; qualquer decimal é recusado", () => {
     expect(parseMoneyInputFor("1,500", "JPY")).toBe(1500);
     expect(parseMoneyInputFor("1500", "JPY")).toBe(1500);
     expect(parseMoneyInputFor("1,500.50", "JPY")).toBeNull();
     expect(parseMoneyInputFor("52,4", "JPY")).toBeNull();
     expect(moneyInputStatus("1.5", "JPY")).toBe("invalid");
-    expect(reformatMoneyInputOnBlur("1,500", "JPY")).toBe("1.500");
   });
 });
 

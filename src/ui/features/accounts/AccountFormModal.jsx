@@ -8,9 +8,9 @@ import {
   moneyInputPlaceholder,
   moneyInputStatus,
   parseMoneyInputFor,
-  reformatMoneyInputOnBlur,
-  rewriteMoneyInputForCurrency,
 } from "../../money/moneyInput.js";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
+import { rewriteMoneyInputForCurrency } from "../../money/moneyMask.js";
 import { useCurrencyOptions } from "../../money/useCurrencyRegistry.js";
 
 const inputStyle = {
@@ -207,13 +207,13 @@ export function AccountFormModal({ account, onClose, onSubmit, isSaving, error, 
       {!editing ? (
         <div style={{ marginTop: 14 }}>
           <label style={labelStyle}>Saldo inicial</label>
-          <input
+          <MoneyInput
             style={{ ...inputStyle, fontVariantNumeric: "tabular-nums" }}
             value={initial}
-            onChange={(e) => { setInitial(e.target.value); setInitialNotice(""); }}
-            onBlur={() => setInitial((cur) => reformatMoneyInputOnBlur(cur, currency))}
+            currency={currency}
+            allowNegative
+            onValueChange={(text) => { setInitial(text); setInitialNotice(""); }}
             placeholder={moneyInputPlaceholder(currency)}
-            inputMode="decimal"
             aria-label="Saldo inicial"
             aria-invalid={initialInvalid || undefined}
           />

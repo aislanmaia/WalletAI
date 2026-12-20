@@ -233,11 +233,10 @@ describe("CheckValueDialog · gravar", () => {
     expect(lastSave().data.rows[0].value).toBe("0.00");
   });
 
-  it("valor negativo e quanto em branco travam antes de enviar, com o texto da A8", async () => {
+  it("valor negativo colado é recusado pela máscara (o campo não muda) e quanto em branco trava antes de enviar, com o texto da A8", async () => {
     await open();
-    typeValue("-5,00");
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    expect(await screen.findByText("O valor não pode ser negativo.")).toBeInTheDocument();
+    fireEvent.paste(screen.getByLabelText("Valor de hoje"), { clipboardData: { getData: () => "-5,00" } });
+    expect(screen.getByLabelText("Valor de hoje")).toHaveValue("");
     typeValue("100,00");
     fireEvent.change(screen.getByLabelText("Quanto colocou"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { moneyDecimalsOf } from "../../money/moneyInput.js";
+import { formatMoneyMinor, maskMoneyText } from "../../money/moneyMask.js";
+
+/** Teto do campo em unidades menores da moeda (sete dígitos: R$ 99.999,99 / ¥ 9.999.999). */
 const MAX_CENTS = 9999999;
 
-function formatBrlFromCents(cents) {
-  return cents === 0
-    ? ""
-    : (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+/** Texto do campo na moeda dele ("1.234,56" em R$, "1,234.56" em US$, "1,234" em ¥); vazio para zero. */
+function formatFromMinor(minor, currency) {
+  return minor === 0 ? "" : formatMoneyMinor(String(minor), currency);
 }
 
 function inputHasSelection(el) {
@@ -19,13 +22,15 @@ function inputHasSelection(el) {
 
 /**
  * Input "banking-style" do campo Valor do drawer Nova Transação.
- * Mantém duas formas do mesmo número (inteiro em centavos + string formatada
- * em pt-BR) e dois caminhos de digitação:
+ * Mantém duas formas do mesmo número (inteiro em unidades menores da moeda do
+ * campo — centavos; em ¥ são inteiros — + o texto mascarado na convenção dessa
+ * moeda) e três caminhos de entrada (`cents` abaixo é sempre em unidades menores):
  *
  *  1. `handleAmountKey` — onKeyDown direto no <input>; faz digit-shift e
  *     trata Backspace/Delete com seleção.
  *  2. Listener global no document — quando o usuário digita dígitos com
  *     foco fora de qualquer input, foca o Valor e processa a tecla.
+ *  3. `handleAmountPaste` — colar "1.234,56", "1234.56" ou "R$ 1.234,56".
  *
  * `onCancelInstallmentCalc` é chamado sempre que o usuário digita dígitos — o
  * caller é responsável por no-op-ar quando o modo não estiver ativo
@@ -35,16 +40,25 @@ export function useAmountInput({
   open,
   descFocused,
   onCancelInstallmentCalc,
+  currency = "BRL",
 }) {
-  const [cents, setCents] = useState(0);
-  const [amount, setAmount] = useState("");
+  const decimals = moneyDecimalsOf(currency);
+  const [store, setStore] = useState({ cents: 0, decimals });
+  // Trocar de conta troca a moeda: o NÚMERO fica (R$ 12,50 → US$ 12.50), só as casas mudam.
+  let current = store;
+  if (store.decimals !== decimals) {
+    const scaled = Math.round((store.cents / 10 ** store.decimals) * 10 ** decimals);
+    current = { cents: Math.min(scaled, MAX_CENTS), decimals };
+    setStore(current);
+  }
+  const cents = current.cents;
+  const amount = formatFromMinor(cents, currency);
   const amountInputRef = useRef(null);
 
   const setAmountCents = useCallback((next) => {
     const clamped = Math.max(0, Math.min(Number(next) || 0, MAX_CENTS));
-    setCents(clamped);
-    setAmount(formatBrlFromCents(clamped));
-  }, []);
+    setStore({ cents: clamped, decimals });
+  }, [decimals]);
 
   const resetAmount = useCallback(() => {
     setAmountCents(0);
@@ -56,11 +70,24 @@ export function useAmountInput({
         setAmountCents(0);
         return;
       }
-      const nextCents = Math.round(Number(decimal) * 100);
+      const nextCents = Math.round(Number(decimal) * 10 ** decimals);
       if (Number.isFinite(nextCents)) setAmountCents(nextCents);
       else setAmountCents(0);
     },
-    [setAmountCents],
+    [setAmountCents, decimals],
+  );
+
+  const handleAmountPaste = useCallback(
+    (e) => {
+      const pasted = e.clipboardData?.getData?.("text");
+      if (pasted == null) return;
+      e.preventDefault();
+      const masked = maskMoneyText(pasted, currency);
+      if (masked == null) return;
+      setAmountCents(Number(masked.replace(/\D/g, "")));
+      onCancelInstallmentCalc?.();
+    },
+    [currency, onCancelInstallmentCalc, setAmountCents],
   );
 
   const handleAmountKey = useCallback(
@@ -117,7 +144,7 @@ export function useAmountInput({
     return () => document.removeEventListener("keydown", handler);
   }, [open, cents, descFocused, onCancelInstallmentCalc, setAmountCents]);
 
-  const amountNum = cents / 100;
+  const amountNum = cents / 10 ** decimals;
 
   return {
     amount,
@@ -125,6 +152,7 @@ export function useAmountInput({
     amountNum,
     amountInputRef,
     handleAmountKey,
+    handleAmountPaste,
     setAmountCents,
     setAmountFromDecimal,
     resetAmount,

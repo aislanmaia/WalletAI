@@ -11,6 +11,7 @@ import { SkelBlock } from "../../../components/Skeleton.jsx";
 import { useFocusTrap } from "../../../components/useFocusTrap.js";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { moneyInputStatus, parseMoneyInputFor } from "../../../money/moneyInput.js";
+import { formatMoneyValue } from "../../../money/moneyMask.js";
 import { CONTROL_H, PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
 import { ClientAccountStrip } from "../../clientView/ClientAccountStrip.jsx";
@@ -113,8 +114,7 @@ export function DialogFrame({ title, subtitle = null, ariaLabel = null, onClose,
 export function moneyFieldText(decimal, currency) {
   const text = amountOf(decimal);
   if (text == null) return "";
-  const places = currencyInfo(currency).decimalPlaces;
-  return Number(text).toLocaleString("pt-BR", { minimumFractionDigits: places, maximumFractionDigits: places });
+  return formatMoneyValue(Number(text), currency);
 }
 
 /** O texto do campo → decimal do fio (“68.384,20” → “68384.20”); vazio, ilegível ou negativo → `null`. */

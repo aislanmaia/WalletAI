@@ -62,7 +62,7 @@ function fillIncome() {
 
 function fillGoal() {
   click("Reserva de emergência");
-  type("Quanto você quer juntar?", "18.000");
+  type("Quanto você quer juntar?", "18.000,00");
   chip("Em quanto tempo?", "1 ano");
   click("Continuar");
 }
@@ -179,7 +179,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
       account: { name: "Nubank", type: "checking", balance: "2.450,00" },
       card: { nickname: "Roxinho", brand: "visa", last4: "7728", closingDay: 3, dueDay: 10, limit: "" },
       income: { kind: "fixed", amount: "4.800,00", day: 5 },
-      goal: { name: "Reserva de emergência", amount: "18.000", deadline: oneYearAhead().iso },
+      goal: { name: "Reserva de emergência", amount: "18.000,00", deadline: oneYearAhead().iso },
       categories: [
         { key: "assinaturas", name: "Assinaturas", flowId: "assinaturas" },
         { key: "c:pet", name: "Pet", flowId: null },
@@ -351,7 +351,9 @@ describe("ConversationalOnboarding — validações", () => {
     goToStep(2);
     type("Nome da conta", "Itaú");
     expect(btn("Criar conta e continuar").disabled).toBe(true); // saldo vazio
-    type("Saldo inicial (R$)", "abc");
+    type("Saldo inicial (R$)", "abc"); // letras não entram no campo mascarado
+    expect(screen.getByLabelText("Saldo inicial (R$)").value).toBe("");
+    type("Saldo inicial (R$)", "-"); // o sinal sozinho não é número
     fireEvent.blur(screen.getByLabelText("Saldo inicial (R$)"));
     expect(btn("Criar conta e continuar").disabled).toBe(true);
     expect(screen.getByRole("alert").textContent).toMatch(/saldo/i);
@@ -543,26 +545,26 @@ describe("ConversationalOnboarding — meta é opcional, mas a escolhida exige v
     click("Viagem");
     expect(btn("Continuar").disabled).toBe(true);
     expect(said(/Informe o valor e o prazo para continuar/)).toBe(true);
-    type("Quanto você quer juntar?", "6.000");
+    type("Quanto você quer juntar?", "6.000,00");
     expect(btn("Continuar").disabled).toBe(true); // falta o prazo
     chip("Em quanto tempo?", "6 meses");
     expect(btn("Continuar").disabled).toBe(false);
     expect(screen.getByTestId("goal-monthly").textContent.replace(/\s+/g, " ")).toMatch(/Dá cerca de R\$ 1\.000 por mês, até /);
-    type("Quanto você quer juntar?", "xx");
+    type("Quanto você quer juntar?", "xx"); // letras não entram: o campo volta a vazio
+    expect(screen.getByLabelText("Quanto você quer juntar?").value).toBe("");
     expect(btn("Continuar").disabled).toBe(true);
     expect(screen.queryByTestId("goal-monthly")).toBeNull();
-    expect(said(/Informe o valor e o prazo para continuar/)).toBe(false); // o erro do campo já explica
     type("Quanto você quer juntar?", "0");
     expect(btn("Continuar").disabled).toBe(true);
     expect(said(/Informe um valor maior que zero/)).toBe(true);
-    type("Quanto você quer juntar?", "6.000");
+    type("Quanto você quer juntar?", "6.000,00");
     click("Continuar");
     click("Montar minhas categorias");
     click("Ficou ótimo");
     click("Conectar depois");
     expect(within(screen.getByRole("list", { name: "Resumo" })).getByText(/^Viagem: R\$ 6\.000,00 até [a-z]{3}\/\d{4}$/)).toBeTruthy();
     click("Ver meu Fincla");
-    expect(onComplete.mock.calls[0][0].goal).toMatchObject({ name: "Viagem", amount: "6.000" });
+    expect(onComplete.mock.calls[0][0].goal).toMatchObject({ name: "Viagem", amount: "6.000,00" });
     expect(onComplete.mock.calls[0][0].goal.deadline).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
@@ -570,7 +572,7 @@ describe("ConversationalOnboarding — meta é opcional, mas a escolhida exige v
     mount();
     goToStep(5);
     click("Quitar dívidas");
-    type("Quanto você quer juntar?", "2.000");
+    type("Quanto você quer juntar?", "2.000,00");
     chip("Em quanto tempo?", "Outra data");
     const year = new Date().getFullYear();
     fireEvent.change(screen.getByLabelText("Mês do prazo"), { target: { value: String(new Date().getMonth() + 1) } });
@@ -585,7 +587,7 @@ describe("ConversationalOnboarding — meta é opcional, mas a escolhida exige v
     mount();
     goToStep(5);
     click("Viagem");
-    type("Quanto você quer juntar?", "6.000");
+    type("Quanto você quer juntar?", "6.000,00");
     chip("Em quanto tempo?", "1 ano");
     click("Mudar resposta");
     click("Viagem");

@@ -12,7 +12,8 @@ import { PLAIN_DECIMAL_RE } from "../../../money/convertAmount.js";
 import { formatMoneyPlainSpace } from "../../../money/formatMoney.js";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { conversionHeadline, parseAmountInput } from "../../novaTransacao/accountConversion.js";
-import { moneyInputStatus, reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
+import { moneyInputStatus } from "../../../money/moneyInput.js";
+import { MoneyInput } from "../../../money/MoneyInput.jsx";
 import { formatTransactionsApiError, updateTransactionForUi } from "../../../data/transactionsAdapter.js";
 import { buildMovePayload, planBulkMove, rowCurrency, runWithConcurrency, suggestedMoveValue } from "./bulkMoveModel.js";
 import { fmtCount } from "../../../formatters.js";
@@ -54,7 +55,7 @@ function AccountPicker({ accounts, onPick }) {
 /** Antes de a busca começar (a moeda base ainda chegando), a cotação já está "buscando". */
 const QUOTE_PENDING = { status: "loading" };
 
-function CrossCurrencyGroup({ group, target, quote, mode, onMode, values, onValue }) {
+function CrossCurrencyGroup({ group, target, quote, mode, onMode, values, onValue, onNormalize }) {
   const toSymbol = currencyInfo(target.currency).symbol;
   const headline = quote?.status === "ready" ? conversionHeadline({ to: target.currency, quote, direction: quote.direction }) : null;
   return (
@@ -89,12 +90,8 @@ function CrossCurrencyGroup({ group, target, quote, mode, onMode, values, onValu
             <span aria-hidden>→</span>
             <label style={{ display: "flex", alignItems: "center", gap: 4, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: "4px 6px" }}>
               <span style={{ color: T.inkMid, fontWeight: 600 }}>{toSymbol}</span>
-              <input aria-label={`Valor de ${tx.desc} em ${toSymbol}`} inputMode="decimal" placeholder="0,00" value={values[tx.id] ?? ""}
-                onChange={(e) => onValue(tx.id, e.target.value)}
-                onBlur={() => {
-                  const shown = reformatMoneyInputOnBlur(text, target.currency);
-                  if (shown !== text) onValue(tx.id, shown);
-                }}
+              <MoneyInput aria-label={`Valor de ${tx.desc} em ${toSymbol}`} placeholder="0,00" value={values[tx.id] ?? ""} currency={target.currency}
+                onValueChange={(next) => onValue(tx.id, next)} onNormalize={(next) => onNormalize(tx.id, next)}
                 style={{ ...G, ...NUM, width: 76, border: "none", outline: "none", background: "transparent", fontSize: 12.5, fontWeight: 700, color: T.ink }} />
             </label>
             {invalid || zeroed ? (
@@ -129,7 +126,7 @@ function Results({ results }) {
 }
 
 /** Corpo do diálogo (mesmo conteúdo no sheet do celular e no modal do desktop). */
-function BulkMoveBody({ state, accounts, onPick, quotes, modes, setMode, values, setValue, plan, results }) {
+function BulkMoveBody({ state, accounts, onPick, quotes, modes, setMode, values, setValue, normalizeValue, plan, results }) {
   if (state === "pick") return <AccountPicker accounts={accounts} onPick={onPick} />;
   if (state === "results") return <Results results={results} />;
   return (
@@ -141,7 +138,7 @@ function BulkMoveBody({ state, accounts, onPick, quotes, modes, setMode, values,
       ) : null}
       {plan.crossGroups.map((group) => (
         <CrossCurrencyGroup key={group.from} group={group} target={plan.target} quote={quotes[group.from] ?? QUOTE_PENDING} mode={modes[group.from] || "convert"}
-          onMode={(m) => setMode(group.from, m)} values={values} onValue={setValue} />
+          onMode={(m) => setMode(group.from, m)} values={values} onValue={setValue} onNormalize={normalizeValue} />
       ))}
       {plan.ineligible.length ? (
         <div data-testid="bulk-move-ineligible" style={{ ...G, fontSize: 12, color: T.inkMid }}>
@@ -214,7 +211,7 @@ export function BulkMoveDialog({ isMobile = false, organizationId, accounts, tra
       for (const group of plan.crossGroups) {
         const mode = modes[group.from] || "convert";
         const q = quotes[group.from]?.status === "ready" ? quotes[group.from] : null;
-        for (const tx of group.rows) if (!touched[tx.id]) next[tx.id] = suggestedMoveValue(tx, mode, q?.rate ?? null, q?.direction.op);
+        for (const tx of group.rows) if (!touched[tx.id]) next[tx.id] = suggestedMoveValue(tx, mode, q?.rate ?? null, q?.direction.op, plan.target.currency);
       }
       return next;
     });
@@ -233,6 +230,8 @@ export function BulkMoveDialog({ isMobile = false, organizationId, accounts, tra
     setTouched((cur) => ({ ...cur, [id]: true }));
     setValues((cur) => ({ ...cur, [id]: text }));
   };
+  // A máscara reescrevendo o texto que chegou de fora não é a pessoa editando: não marca a linha como tocada.
+  const normalizeValue = (id, text) => setValues((cur) => ({ ...cur, [id]: text }));
 
   const crossItems = plan ? plan.crossGroups.flatMap((g) => g.rows) : [];
   // Só a cotação de um grupo que vai CONVERTER segura o botão; "Manter os números" não precisa dela.
@@ -296,7 +295,7 @@ export function BulkMoveDialog({ isMobile = false, organizationId, accounts, tra
 
   const body = (
     <BulkMoveBody state={state} accounts={pickable} onPick={(a) => { setTarget(a); setState("confirm"); }} quotes={quotes} modes={modes}
-      setMode={setMode} values={values} setValue={setValue} plan={plan} results={results} />
+      setMode={setMode} values={values} setValue={setValue} normalizeValue={normalizeValue} plan={plan} results={results} />
   );
 
   if (isMobile) {

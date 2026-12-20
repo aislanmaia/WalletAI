@@ -12,6 +12,7 @@ import { APRIL_NOW, scene } from "../../../test/fakeOverviewScreenA.js";
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
+import { setMoney } from "../../money/__tests__/moneyTyping.js";
 
 /**
  * "Ajustar orçamento" a partir do aviso (#377), com a API dublada pela rede (MSW) e o hook de
@@ -153,7 +154,12 @@ async function openAdjust() {
   return screen.findByRole("dialog", { name: ADJUST });
 }
 
-const writeLimit = (dialog, value) => fireEvent.change(within(dialog).getByLabelText("Novo limite mensal"), { target: { value } });
+// O campo é mascarado (F53): os dígitos entram pelos centavos. `value` é o que a pessoa quer escrever em reais
+// ("700", "750,50"); aqui vira a digitação tecla a tecla ("70000", "75050"). Texto que não é número não entra.
+const writeLimit = (dialog, value) => {
+  const field = within(dialog).getByLabelText("Novo limite mensal");
+  setMoney(field, /^\d+,\d+$/.test(value) ? value.replace(",", "") : /^\d+$/.test(value) ? `${value}00` : value);
+};
 
 describe("Ajustar orçamento a partir do aviso", () => {
   it("a janela mostra o limite de hoje, o gasto do mês e a pílula da média, e o campo vem com o limite atual", async () => {
@@ -162,7 +168,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
     const dialog = await openAdjust();
     expect(norm(dialog)).toContain("Hoje: R$ 600 por mês · gasto em abril: R$ 516");
     expect(within(dialog).getByRole("button", { name: "Sua média: R$ 577" })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("600");
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("600,00");
     expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeEnabled();
     expect(within(dialog).getAllByRole("radio").map((r) => r.closest("label").textContent)).toEqual(["Só abril", "Abril em diante"]);
     expect(within(dialog).getByRole("radio", { name: "Só abril" })).toBeChecked();
@@ -206,7 +212,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
     await renderDash();
     const dialog = await openAdjust();
     fireEvent.click(within(dialog).getByRole("button", { name: "Sua média: R$ 577" }));
-    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("577");
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("577,00");
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
     expect(log.filter((l) => l.call === "PUT month-limit").map((l) => l.body)).toEqual([{ amount: 577 }]);
@@ -335,7 +341,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
     expect(within(dialog).getAllByRole("button", { pressed: true }).map(norm)).toEqual(["Só abril"]);
     expect(within(dialog).getByRole("button", { name: "Daqui em diante", pressed: false })).toBeInTheDocument();
     const field = within(dialog).getByLabelText("Novo limite mensal");
-    expect(field).toHaveAttribute("inputmode", "decimal");
+    expect(field).toHaveAttribute("inputmode", "numeric");
     writeLimit(dialog, "800");
     fireEvent.click(within(dialog).getByRole("button", { name: "Daqui em diante" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
@@ -351,7 +357,7 @@ describe("ajuste do mês já ativo e 'daqui em diante'", () => {
     const { log, state } = serve({ activeMonthLimit: 400 });
     await renderDash();
     const dialog = await openAdjust();
-    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("400");
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("400,00");
     writeLimit(dialog, "600");
     fireEvent.click(within(dialog).getByRole("radio", { name: "Abril em diante" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));

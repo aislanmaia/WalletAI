@@ -62,6 +62,7 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
 }));
 
 import { OrcamentosPage } from "../OrcamentosPage.jsx";
+import { setMoney } from "../../money/__tests__/moneyTyping.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 beforeEach(() => { budgets = []; releaseBudgets = null; releaseAlerts = null; alertsResponse = { alerts: [] }; });
@@ -76,11 +77,11 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
     page();
     expect(await screen.findByRole("dialog", { name: "Novo orçamento" })).toBeInTheDocument();
     expect(await screen.findByText(/Limite mensal — Alimentação/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Limite mensal")).toHaveValue("900");
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("900,00");
     // The pill states the TRUE average (what the alert shows); only the automatic pre-fill is rounded up.
     expect(screen.getByRole("button", { name: /Sua média: R\$\s?873/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Sua média: R\$\s?873/ }));
-    expect(screen.getByLabelText("Limite mensal")).toHaveValue("873");
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("873,00");
     expect(router.search).toEqual(NEW);
     expect(router.calls).toHaveLength(0);
   });
@@ -118,11 +119,11 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
     fireEvent.click(await screen.findByText("Alimentação"));
     const field = screen.getByLabelText("Limite mensal");
-    await waitFor(() => expect(field).toHaveValue("900"));
-    fireEvent.change(field, { target: { value: "123" } });
-    expect(field).toHaveValue("123");
+    await waitFor(() => expect(field).toHaveValue("900,00"));
+    setMoney(field, "12300");
+    expect(field).toHaveValue("123,00");
     fireEvent.click(screen.getByRole("button", { name: /Sua média: R\$\s?873/ }));
-    expect(field).toHaveValue("873");
+    expect(field).toHaveValue("873,00");
   });
 
   it("escolha manual de categoria sem média: campo vazio", async () => {
@@ -141,7 +142,7 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
     router.search = { ...NEW };
     page();
     await screen.findByText(/Limite mensal — Alimentação/);
-    await waitFor(() => expect(screen.getByLabelText("Limite mensal")).toHaveValue("900"));
+    await waitFor(() => expect(screen.getByLabelText("Limite mensal")).toHaveValue("900,00"));
   });
 
   describe("avisos que chegam depois (leitura adiada)", () => {
@@ -154,7 +155,7 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
       expect(screen.getByLabelText("Limite mensal")).toHaveValue("");
       expect(getOverviewAlertsMock).toHaveBeenCalled();
       gate.resolve();
-      await waitFor(() => expect(screen.getByLabelText("Limite mensal")).toHaveValue("900"));
+      await waitFor(() => expect(screen.getByLabelText("Limite mensal")).toHaveValue("900,00"));
     });
 
     it("(c) URL: o que a pessoa digitou antes dos avisos NUNCA é sobrescrito", async () => {
@@ -163,11 +164,11 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
       router.search = { ...NEW };
       page();
       await screen.findByText(/Limite mensal — Alimentação/);
-      fireEvent.change(screen.getByLabelText("Limite mensal"), { target: { value: "321" } });
+      setMoney(screen.getByLabelText("Limite mensal"), "32100");
       gate.resolve();
       await waitFor(() => expect(getOverviewAlertsMock).toHaveBeenCalled());
       await new Promise((r) => setTimeout(r, 80));
-      expect(screen.getByLabelText("Limite mensal")).toHaveValue("321");
+      expect(screen.getByLabelText("Limite mensal")).toHaveValue("321,00");
     });
 
     it("(c) apagar o campo também é mexer: a média tardia não o reabastece", async () => {
@@ -202,7 +203,7 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
       const field = screen.getByLabelText("Limite mensal");
       expect(field).toHaveValue("");
       gate.resolve();
-      await waitFor(() => expect(field).toHaveValue("900"));
+      await waitFor(() => expect(field).toHaveValue("900,00"));
     });
 
     it("(d) escolha manual e digitação antes dos avisos: sem sobrescrever", async () => {
@@ -212,10 +213,10 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
       page();
       fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
       fireEvent.click(await screen.findByText("Alimentação"));
-      fireEvent.change(screen.getByLabelText("Limite mensal"), { target: { value: "42" } });
+      setMoney(screen.getByLabelText("Limite mensal"), "4200");
       gate.resolve();
       await new Promise((r) => setTimeout(r, 80));
-      expect(screen.getByLabelText("Limite mensal")).toHaveValue("42");
+      expect(screen.getByLabelText("Limite mensal")).toHaveValue("42,00");
     });
   });
 

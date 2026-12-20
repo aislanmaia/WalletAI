@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
 import { currencyInfo } from "../../money/currencyRegistry.js";
-import { currencyUsesDotDecimal, readDotDecimalMoney, reformatMoneyInputOnBlur } from "../../money/moneyInput.js";
+import { currencyUsesDotDecimal, readDotDecimalMoney } from "../../money/moneyInput.js";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
 import {
   buildUpdateCreditCardPayload,
   formatCreditCardsApiError,
@@ -111,7 +112,7 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
         {input("4 últimos dígitos", last4, (value) => setLast4(value.replace(/\D/g, "").slice(0, 4)), { inputMode: "numeric", maxLength: 4, required: true })}
         <label><span style={label}>Limite total ({currencyInfo(card.currency).symbol})</span>
-          <input ref={limitRef} value={limit} onChange={(event) => setLimit(event.target.value)} onBlur={() => setLimit((cur) => reformatMoneyInputOnBlur(cur, card.currency))} inputMode="decimal" placeholder="Não cadastrado" style={field} />
+          <MoneyInput ref={limitRef} value={limit} currency={card.currency} onValueChange={setLimit} placeholder="Não cadastrado" style={field} />
         </label>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>

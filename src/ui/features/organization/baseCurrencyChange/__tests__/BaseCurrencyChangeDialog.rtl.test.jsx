@@ -179,7 +179,7 @@ describe("impact screen", () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
-  it("a typed value that is not a number blocks the confirmation on the row", async () => {
+  it("a value field the money mask leaves empty (letters do not enter) blocks the confirmation on the row", async () => {
     backend();
     const user = userEvent.setup();
     renderDialog();
@@ -187,8 +187,10 @@ describe("impact screen", () => {
     await user.click(await screen.findByRole("radio", { name: /Manter os números/ }));
     await user.click(screen.getByRole("button", { name: /Renda declarada \(1\)/ }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Escolha para Renda mensal declarada" }), "value");
-    await user.type(screen.getByRole("textbox", { name: "Valor de Renda mensal declarada em US$" }), "abc");
-    expect(within(screen.getByTestId("bcc-item-organization:x:monthly_income")).getByRole("alert")).toHaveTextContent("Valor inválido");
+    const field = screen.getByRole("textbox", { name: "Valor de Renda mensal declarada em US$" });
+    await user.type(field, "abc");
+    expect(field).toHaveValue("");
+    expect(within(screen.getByTestId("bcc-item-organization:x:monthly_income")).getByRole("alert")).toHaveTextContent("Informe o valor");
     expect(screen.getByRole("button", { name: "Trocar para US$" })).toBeDisabled();
   });
 

@@ -10,6 +10,7 @@ import { createConsultantClient, listConsultantCategoryTemplates } from "../../.
 import { handleApiError } from "../../../api/client";
 import { Icon } from "./consultantUi";
 import { CategoryLucideIcon } from "../../components/CategoryLucideIcon";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
 
 /**
  * Wizard "Adicionar cliente" (S5) — modal de 7 passos fiel à referência
@@ -97,12 +98,18 @@ function Field({ label, required, hint, children }) {
   );
 }
 
-function TextInput({ value, onChange, placeholder, pre, type = "text" }) {
+function TextInput({ value, onChange, placeholder, pre, type = "text", money = false }) {
   return (
     <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
       {pre && <span style={{ position: "absolute", left: 13, ...G, fontSize: 14, fontWeight: 700, color: T.inkLight }}>{pre}</span>}
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-        style={{ ...inputBase, paddingLeft: pre ? 38 : 13 }} />
+      {money ? (
+        // O wizard cria o cliente em R$: o servidor lê "1.234,56" (pontos fora, vírgula decimal).
+        <MoneyInput value={value} currency="BRL" onValueChange={onChange} placeholder={placeholder}
+          style={{ ...inputBase, paddingLeft: pre ? 38 : 13 }} />
+      ) : (
+        <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+          style={{ ...inputBase, paddingLeft: pre ? 38 : 13 }} />
+      )}
     </div>
   );
 }
@@ -241,7 +248,7 @@ export function ConsultantAddClientWizard({ open, onClose, onCreated, quota = nu
           })}
         </div>
       </Field>
-      <Field label="Renda mensal estimada" hint="Base para metas e índice de comprometimento."><TextInput value={f.renda} onChange={(v) => set("renda", v.replace(/[^0-9.,]/g, ""))} placeholder="0,00" pre="R$" /></Field>
+      <Field label="Renda mensal estimada" hint="Base para metas e índice de comprometimento."><TextInput money value={f.renda} onChange={(v) => set("renda", v)} placeholder="0,00" pre="R$" /></Field>
       <Field label="Modelo de categorias" hint="Opcional. O modelo é copiado para esta nova organização.">
         <select value={f.categoryTemplateId} onChange={(event) => {
           const templateId = event.target.value;
@@ -260,7 +267,7 @@ export function ConsultantAddClientWizard({ open, onClose, onCreated, quota = nu
   );
   else if (step.id === "inicio") body = (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <Field label="Saldo inicial em conta" hint="Quanto o cliente tem hoje somando contas e dinheiro."><TextInput value={f.saldo} onChange={(v) => set("saldo", v.replace(/[^0-9.,]/g, ""))} placeholder="0,00" pre="R$" /></Field>
+      <Field label="Saldo inicial em conta" hint="Quanto o cliente tem hoje somando contas e dinheiro."><TextInput money value={f.saldo} onChange={(v) => set("saldo", v)} placeholder="0,00" pre="R$" /></Field>
       <Field label="Categorias em destaque" hint="As selecionadas aparecem primeiro ao lançar transações.">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {visibleCategories.map((cat) => {
@@ -287,7 +294,7 @@ export function ConsultantAddClientWizard({ open, onClose, onCreated, quota = nu
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <Field label="Banco / apelido do cartão"><TextInput value={f.cardBanco} onChange={(v) => set("cardBanco", v)} placeholder="Ex.: Nubank Roxinho" /></Field>
           <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 14 }}>
-            <Field label="Limite"><TextInput value={f.cardLimite} onChange={(v) => set("cardLimite", v.replace(/[^0-9.,]/g, ""))} placeholder="0,00" pre="R$" /></Field>
+            <Field label="Limite"><TextInput money value={f.cardLimite} onChange={(v) => set("cardLimite", v)} placeholder="0,00" pre="R$" /></Field>
             <Field label="Dia de vencimento"><TextInput value={f.cardVenc} onChange={(v) => set("cardVenc", v.replace(/[^0-9]/g, "").slice(0, 2))} placeholder="10" /></Field>
           </div>
           <Field label="Dia de fechamento"><TextInput value={f.cardFech} onChange={(v) => set("cardFech", v.replace(/[^0-9]/g, "").slice(0, 2))} placeholder="3" /></Field>
@@ -306,7 +313,7 @@ export function ConsultantAddClientWizard({ open, onClose, onCreated, quota = nu
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <Field label="Descrição"><TextInput value={f.recDesc} onChange={(v) => set("recDesc", v)} placeholder="Ex.: Salário, Pró-labore…" /></Field>
           <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 14 }}>
-            <Field label="Valor mensal"><TextInput value={f.recValor} onChange={(v) => set("recValor", v.replace(/[^0-9.,]/g, ""))} placeholder="0,00" pre="R$" /></Field>
+            <Field label="Valor mensal"><TextInput money value={f.recValor} onChange={(v) => set("recValor", v)} placeholder="0,00" pre="R$" /></Field>
             <Field label="Dia de recebimento"><TextInput value={f.recDia} onChange={(v) => set("recDia", v.replace(/[^0-9]/g, "").slice(0, 2))} placeholder="5" /></Field>
           </div>
         </div>

@@ -29,7 +29,8 @@ import { formatMoney } from "../money/formatMoney.js";
 import { formatAmountInput } from "../features/novaTransacao/accountConversion.js";
 import { currencyInfo } from "../money/currencyRegistry.js";
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
-import { moneyInputStatus } from "../money/moneyInput.js";
+import { moneyInputStatus, parseMoneyInputFor } from "../money/moneyInput.js";
+import { MoneyInput } from "../money/MoneyInput.jsx";
 import { ContributionModal } from "../features/goals/ContributionModal.jsx";
 import { createAccount } from "../../api/accounts";
 import { handleApiError } from "../../api/client";
@@ -269,11 +270,11 @@ export function LifeProjectsPage({ organizationId = null, dataMode = "live", isM
       } catch { /* erro em goalsData.error */ }
     } else {
       // modo mock/empty: atualiza estado local
-      const meta = Number(String(form.meta).replace(/\./g, "").replace(",", ".")) || 0;
+      const meta = parseMoneyInputFor(form.meta, formCurrency) || 0;
       const next = {
         id: editing?.id || `local-${Date.now()}`, nome: form.nome, desc: form.desc, type: form.type,
         meta, atual: editing?.atual || 0, progress: editing ? editing.progress : 0,
-        monthly_target: form.monthly_target ? Number(String(form.monthly_target).replace(/\./g, "").replace(",", ".")) : null,
+        monthly_target: form.monthly_target ? (parseMoneyInputFor(form.monthly_target, formCurrency) ?? null) : null,
         annual_return_rate: form.annual_return_rate ? Number(String(form.annual_return_rate).replace(",", ".")) / 100 : null,
         deadline: form.deadline ? `${form.deadline}-01` : null,
         prazo: form.deadline ? form.deadline.split("-").reverse().join("/") : "Sem prazo",
@@ -467,12 +468,12 @@ function ProjectFormModal({ editing, form, setF, onClose, onSubmit, isSaving, cu
         </Field>
 
         <div style={{ display: "flex", gap: 12 }}>
-          <div style={{ flex: 1 }}><Field label={`Valor da meta (${symbol})`}><input style={inputStyle} value={form.meta} onChange={(e) => setF("meta", e.target.value)} placeholder="30.000,00" inputMode="decimal" aria-invalid={invalid.meta || undefined} /><InvalidHint show={invalid.meta} /></Field></div>
+          <div style={{ flex: 1 }}><Field label={`Valor da meta (${symbol})`}><MoneyInput style={inputStyle} value={form.meta} currency={currency} onValueChange={(text) => setF("meta", text)} placeholder="30.000,00" aria-invalid={invalid.meta || undefined} /><InvalidHint show={invalid.meta} /></Field></div>
           <div style={{ flex: 1 }}><Field label="Prazo (mês/ano)"><input type="month" style={inputStyle} value={form.deadline} onChange={(e) => setF("deadline", e.target.value)} /></Field></div>
         </div>
 
         <div style={{ display: "flex", gap: 12 }}>
-          <div style={{ flex: 1 }}><Field label={`Aporte mensal alvo (${symbol})`}><input style={inputStyle} value={form.monthly_target} onChange={(e) => setF("monthly_target", e.target.value)} placeholder="1.000,00" inputMode="decimal" aria-invalid={invalid.monthly_target || undefined} /><InvalidHint show={invalid.monthly_target} /></Field></div>
+          <div style={{ flex: 1 }}><Field label={`Aporte mensal alvo (${symbol})`}><MoneyInput style={inputStyle} value={form.monthly_target} currency={currency} onValueChange={(text) => setF("monthly_target", text)} placeholder="1.000,00" aria-invalid={invalid.monthly_target || undefined} /><InvalidHint show={invalid.monthly_target} /></Field></div>
           {typeSupportsReturn(form.type) ? (
             <div style={{ flex: 1 }}><Field label="Rendimento esperado (% a.a.)"><input style={inputStyle} value={form.annual_return_rate} onChange={(e) => setF("annual_return_rate", e.target.value)} placeholder="10,5" inputMode="decimal" /></Field></div>
           ) : null}

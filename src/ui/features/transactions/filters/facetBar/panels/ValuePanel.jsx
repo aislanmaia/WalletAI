@@ -3,7 +3,8 @@ import { T } from "../../../../../tokens";
 import { G } from "../../../../../typography";
 import { PanelHeader } from "./PanelHeader.jsx";
 import { currencyInfo } from "../../../../../money/currencyRegistry.js";
-import { parseMoneyInputFor, reformatMoneyInputOnBlur } from "../../../../../money/moneyInput.js";
+import { parseMoneyInputFor } from "../../../../../money/moneyInput.js";
+import { MoneyInput } from "../../../../../money/MoneyInput.jsx";
 import { fmtCount } from "../../../../../formatters.js";
 
 const MONO = { fontFamily: "'Geist Mono', ui-monospace, monospace" };
@@ -545,16 +546,12 @@ function ValueField({ label, value, placeholder, ariaLabel, currency = null, onC
         }}
       >
         <span style={{ ...G, fontSize: 12, color: T.inkLight, fontWeight: 600 }}>{currency ? currencyInfo(currency).symbol : ""}</span>
-        <input
+        <MoneyInput
           value={value || ""}
+          currency={currency}
           placeholder={placeholder}
           aria-label={ariaLabel}
-          inputMode="decimal"
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={() => {
-            const shown = reformatMoneyInputOnBlur(value || "", currency);
-            if (shown !== (value || "")) onChange(shown);
-          }}
+          onValueChange={onChange}
           style={{
             ...G,
             ...MONO,

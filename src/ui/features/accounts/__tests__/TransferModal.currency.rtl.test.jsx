@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TransferModal } from "../TransferModal.jsx";
+import { setMoney } from "../../../money/__tests__/moneyTyping.js";
 
 afterEach(cleanup);
 
@@ -73,7 +74,7 @@ describe("TransferModal entre moedas", () => {
     renderModal();
     escolher(0, "eur");
     escolher(1, "brl");
-    fireEvent.change(screen.getByPlaceholderText("€ 0,00"), { target: { value: "100" } });
+    setMoney(screen.getByPlaceholderText("€ 0,00"), "10000");
 
     // 100 × 6,00 = 600,00
     await waitFor(() => expect(screen.getByDisplayValue("600,00")).toBeInTheDocument());
@@ -85,7 +86,7 @@ describe("TransferModal entre moedas", () => {
     renderModal({ onQuote: vi.fn().mockResolvedValue({ base: "EUR", quote: "BRL", rate: "0.25", quoted_on: "2026-09-03" }) });
     escolher(0, "eur");
     escolher(1, "brl");
-    fireEvent.change(screen.getByPlaceholderText("€ 0,00"), { target: { value: "10,10" } });
+    setMoney(screen.getByPlaceholderText("€ 0,00"), "1010");
     // 10,10 × 0,25 = 2,525 → 2,53. Em float, 2.525.toFixed(2) dá "2.52".
     await waitFor(() => expect(screen.getByDisplayValue("2,53")).toBeInTheDocument());
   });
@@ -94,11 +95,11 @@ describe("TransferModal entre moedas", () => {
     const { onSubmit } = renderModal();
     escolher(0, "eur");
     escolher(1, "brl");
-    fireEvent.change(screen.getByPlaceholderText("€ 0,00"), { target: { value: "100" } });
+    setMoney(screen.getByPlaceholderText("€ 0,00"), "10000");
     await waitFor(() => expect(screen.getByDisplayValue("600,00")).toBeInTheDocument());
 
     // O extrato do banco disse 592,30: spread e IOF comeram a diferença.
-    fireEvent.change(screen.getByDisplayValue("600,00"), { target: { value: "592,30" } });
+    setMoney(screen.getByDisplayValue("600,00"), "59230");
     fireEvent.click(screen.getByText("Transferir"));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -110,7 +111,7 @@ describe("TransferModal entre moedas", () => {
     const { onSubmit } = renderModal();
     escolher(0, "brl");
     escolher(1, "brl2");
-    fireEvent.change(screen.getByPlaceholderText("R$ 0,00"), { target: { value: "30" } });
+    setMoney(screen.getByPlaceholderText("R$ 0,00"), "3000");
     fireEvent.click(screen.getByText("Transferir"));
 
     const enviado = onSubmit.mock.calls[0][0];
@@ -122,7 +123,7 @@ describe("TransferModal entre moedas", () => {
     const { onSubmit, onQuote } = renderModal({ onQuote: vi.fn().mockRejectedValue(new Error("fora")) });
     escolher(0, "eur");
     escolher(1, "brl");
-    fireEvent.change(screen.getByPlaceholderText("€ 0,00"), { target: { value: "100" } });
+    setMoney(screen.getByPlaceholderText("€ 0,00"), "10000");
     await screen.findByText(/informe o valor que entrou/i);
 
     fireEvent.click(screen.getByText("Transferir"));
@@ -136,12 +137,12 @@ describe("TransferModal entre moedas", () => {
     const { onSubmit } = renderModal({ onQuote: vi.fn().mockRejectedValue(new Error("fora")) });
     escolher(0, "eur");
     escolher(1, "brl");
-    fireEvent.change(screen.getByPlaceholderText("€ 0,00"), { target: { value: "100" } });
+    setMoney(screen.getByPlaceholderText("€ 0,00"), "10000");
     await screen.findByText(/informe o valor que entrou/i);
 
     // Os dois campos têm placeholder com "0,00"; o de destino é o segundo.
     const campos = screen.getAllByPlaceholderText(/0,00/);
-    fireEvent.change(campos[1], { target: { value: "580,00" } });
+    setMoney(campos[1], "58000");
     fireEvent.click(screen.getByText("Transferir"));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ to_amount: 580 }));

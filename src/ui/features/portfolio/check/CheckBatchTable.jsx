@@ -5,7 +5,7 @@ import { SkelBlock, SkelText } from "../../../components/Skeleton.jsx";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../../tokens";
 import { TYPE } from "../../../typography";
-import { reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
+import { MoneyInput } from "../../../money/MoneyInput.jsx";
 import { Field } from "../../debts/create/fields.jsx";
 import { ABSENT, fmtPercent, fmtSignedMoney, gainTone } from "../model/portfolioFormat.js";
 import { valueDropText } from "../shared/CheckValueDialog.jsx";
@@ -90,9 +90,9 @@ export function ValueInput({ id, value, currency, disabled, invalid, onChange, i
   return (
     <div data-value-input style={{ display: "flex", alignItems: "center", gap: SPACE[6], height: isMobile ? CONTROL_H.xl : CONTROL_H.md, boxSizing: "border-box", padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.control, background: T.surface, opacity: disabled ? DISABLED_OPACITY : 1, border: `1px solid ${focused ? T.ink : invalid ? T.redBorder : T.border}`, boxShadow: focused ? `0 0 0 1px ${T.ink}` /* tokens-ok: anel de foco de 1px que engrossa a borda, como o campo de Dívidas */ : "none" }}>
       <span aria-hidden="true" style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), color: value ? T.ink : T.inkGhost }}>{symbol}</span>
-      <input
-        id={id} aria-label={label} aria-invalid={invalid || undefined} inputMode="decimal" disabled={disabled} value={value} placeholder="—"
-        onChange={(e) => onChange(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); const next = reformatMoneyInputOnBlur(value, currency); if (next !== value) onChange(next); }}
+      <MoneyInput
+        id={id} aria-label={label} aria-invalid={invalid || undefined} disabled={disabled} value={value} currency={currency} placeholder="—"
+        onValueChange={onChange} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
         style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", color: T.ink, padding: 0 }}
       />
     </div>

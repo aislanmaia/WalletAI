@@ -46,13 +46,13 @@ describe("editar meta com centavos", () => {
     expect(updateGoal.mock.calls[0][1]).toMatchObject({ target_amount: 1500.5, monthly_target: 250.75 });
   });
 
-  it("meta em iene (sem casas): o campo vem '150.000' e salvar sem mexer grava 150000", async () => {
+  it("meta em iene (sem casas): o campo vem '150,000' (convenção do iene) e salvar sem mexer grava 150000", async () => {
     goals = [{ ...META, nome: "Tóquio", meta: 150000, monthly_target: 12000, moeda: "JPY" }];
     const user = userEvent.setup();
     render(<LifeProjectsPage organizationId="org-1" dataMode="live" />);
     await user.click(screen.getAllByText("Tóquio")[0]);
-    expect(screen.getByPlaceholderText("30.000,00")).toHaveValue("150.000");
-    expect(screen.getByPlaceholderText("1.000,00")).toHaveValue("12.000");
+    expect(screen.getByPlaceholderText("30.000,00")).toHaveValue("150,000");
+    expect(screen.getByPlaceholderText("1.000,00")).toHaveValue("12,000");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(updateGoal).toHaveBeenCalled());
     expect(updateGoal.mock.calls[0][1]).toMatchObject({ target_amount: 150000, monthly_target: 12000 });

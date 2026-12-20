@@ -78,6 +78,17 @@ vi.mock("../../../api/organizations", () => ({
 
 import { TransacoesPage, computePageSize } from "../TransacoesPage.jsx";
 import { readListPrefs, rowCost } from "../../features/transactions/listPrefs.js";
+
+/**
+ * O campo de valor é mascarado (F53): os dígitos entram pelos centavos. `moneyKeys` traduz o valor que o teste
+ * quer ("1,500", "52.40", "10") nas teclas que a pessoa digitaria para chegar nele ("150000", "5240", "1000").
+ */
+const moneyKeys = (text) => {
+  const digits = String(text).replace(/\D/g, "");
+  const decimals = /[.,](\d{1,2})$/.exec(String(text));
+  if (!decimals) return `${digits}00`;
+  return decimals[1].length === 1 ? `${digits}0` : digits;
+};
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 const ACC_A = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -378,7 +389,7 @@ describe("<TransacoesPage> — filtro Conta (#268)", () => {
       await waitFor(() => expect(listAccountsMock).toHaveBeenCalled());
       await openFilters();
       await userEvent.click(await screen.findByRole("button", { name: /^Valor\b/ }));
-      await userEvent.type(await screen.findByRole("textbox", { name: "Valor mínimo" }), text);
+      await userEvent.type(await screen.findByRole("textbox", { name: "Valor mínimo" }), moneyKeys(text));
     }
 
     it("organização em US$: '1,500' chega ao hook como 1500", async () => {
@@ -412,7 +423,7 @@ describe("<TransacoesPage> — filtro Conta (#268)", () => {
       await openFilters();
       await userEvent.click(await screen.findByRole("button", { name: /^Valor\b/ }));
       await userEvent.click(await screen.findByRole("tab", { name: /USD|US\$/ }));
-      await userEvent.type(await screen.findByRole("textbox", { name: "Valor mínimo" }), "1,500");
+      await userEvent.type(await screen.findByRole("textbox", { name: "Valor mínimo" }), moneyKeys("1,500"));
       await waitFor(() => expect(lastFilters().valueMin).toBe(1500));
       expect(lastFilters().valueCurrency).toBe("USD");
     });
@@ -497,7 +508,7 @@ describe("<TransacoesPage> — filtro Conta (#268)", () => {
       await waitFor(() => expect(listAccountsMock).toHaveBeenCalled());
       await openFilters();
       await userEvent.click(await screen.findByRole("button", { name: /^Valor\b/ }));
-      await userEvent.type(await screen.findByRole("textbox", { name: "Valor mínimo" }), text);
+      await userEvent.type(await screen.findByRole("textbox", { name: "Valor mínimo" }), moneyKeys(text));
     }
 
     it("conta em US$: chip, totais e subtotal do dia em US$, nenhum R$", async () => {

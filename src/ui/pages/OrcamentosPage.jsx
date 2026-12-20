@@ -25,6 +25,7 @@ import { formatMoney, formatMoneyAbs } from "../money/formatMoney.js";
 import { MOEDA_PADRAO, currencyInfo } from "../money/currencyRegistry.js";
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
 import { moneyInputStatus } from "../money/moneyInput.js";
+import { MoneyInput } from "../money/MoneyInput.jsx";
 import { BudgetSuggestionPills } from "../features/budgets/BudgetSuggestionPills.jsx";
 import { averageFor, suggestedLimitFromAverage } from "../features/budgets/budgetAverageSuggestion.js";
 import { useCategoryAverages } from "../features/budgets/useCategoryAverages.js";
@@ -658,8 +659,8 @@ export function OrcamentosPage({
                   </div>
                   <div style={{ position:"relative", display:"flex", alignItems:"center" }}>
                     <span style={{ ...G, position:"absolute", left:13, fontSize:14, fontWeight:700, color:T.inkLight, pointerEvents:"none" }}>{limitPrefix(baseCurrency)}</span>
-                    <input value={addLimStr} onChange={e => { setAddTouched(true); setAddLimStr(e.target.value); }}
-                      placeholder="0,00" type="text" inputMode="decimal" autoFocus aria-label="Limite mensal"
+                    <MoneyInput value={addLimStr} currency={orgBase.currency} onValueChange={text => { setAddTouched(true); setAddLimStr(text); }} onNormalize={setAddLimStr}
+                      placeholder="0,00" autoFocus aria-label="Limite mensal"
                       style={{ ...G, ...NUM, width:"100%", padding:limitPadding(baseCurrency), fontSize:15,
                         color:T.ink, background:T.bg, border:`1.5px solid ${T.ink}`, borderRadius:10, outline:"none" }}
                       onKeyDown={e => { if (e.key==="Enter") void handleSave(); }}/>
@@ -771,8 +772,8 @@ export function OrcamentosPage({
                 </div>
                 <div style={{ position:"relative", display:"flex", alignItems:"center" }}>
                   <span style={{ ...G, position:"absolute", left:13, fontSize:14, fontWeight:700, color:T.inkLight, pointerEvents:"none" }}>{limitPrefix(editCat.moeda ?? baseCurrency)}</span>
-                  <input value={editLimStr} onChange={e => setEditLimStr(e.target.value)}
-                    placeholder="0,00" type="text" inputMode="decimal" autoFocus aria-label="Limite mensal"
+                  <MoneyInput value={editLimStr} currency={editCat.moeda ?? orgBase.currency} onValueChange={setEditLimStr}
+                    placeholder="0,00" autoFocus aria-label="Limite mensal"
                     style={{ ...G, ...NUM, width:"100%", padding:limitPadding(editCat.moeda ?? baseCurrency), fontSize:15,
                       color:T.ink, background:T.bg, border:`1.5px solid ${T.ink}`, borderRadius:10, outline:"none" }}
                     onKeyDown={e => { if (e.key === "Enter") void handleEditSave(); }}/>

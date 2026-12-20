@@ -7,6 +7,7 @@ import { G, NUM } from "../../typography";
 import { M_MONO } from "../moodV4";
 import { CARD_BRAND_OPTIONS } from "../../data/creditCardsAdapter.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
 import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { ClosingDaySuggestion } from "./ClosingDaySuggestion.jsx";
 import { isValidMonthDay } from "./closingDay.js";
@@ -184,7 +185,7 @@ export function CardFormSheet({
             {currency ? (
               <span style={{ ...G, fontSize: 13, fontWeight: 700, color: T.inkLight, marginRight: 4 }}>{currencyInfo(currency).symbol}</span>
             ) : null}
-            <input value={draftLimit} onChange={(e) => setDraftLimit(e.target.value)} placeholder="0,00" type="text" aria-label="Limite total" aria-required="true"
+            <MoneyInput value={draftLimit} currency={currency} onValueChange={setDraftLimit} placeholder="0,00" aria-label="Limite total" aria-required="true"
               style={{ ...G, ...NUM, flex: 1, border: "none", outline: "none", background: "transparent", fontSize: 13, color: T.ink }} />
           </div>
         </div>
