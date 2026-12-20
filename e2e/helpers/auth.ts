@@ -31,7 +31,7 @@ export type SidebarLabel =
   | "Recorrências"
   | "Ritmo de Gastos"
   | "Planejamento"
-  | "Contas & Saldo"
+  | "Minhas Contas"
   | "Cartões"
   | "Relatórios"
   | "Perfil";
