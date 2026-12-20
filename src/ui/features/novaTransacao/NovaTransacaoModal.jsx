@@ -692,6 +692,8 @@ export const NovaTransacaoModal = ({
     amount,
     cents,
     amountNum,
+    amountConflict,
+    pasteRefused,
     amountInputRef,
     handleAmountKey,
     handleAmountPaste,
@@ -704,6 +706,14 @@ export const NovaTransacaoModal = ({
     onCancelInstallmentCalc: () => setCalcOpenRef.current?.(false),
     currency: formCurrency,
   });
+  const amountNote = amountConflict
+    ? "Confira o valor: ele não cabe exato nesta moeda. Digite de novo."
+    : pasteRefused
+      ? "Não entendi o valor colado"
+      : null;
+  const amountNoteEl = amountNote ? (
+    <div role="alert" data-testid="amount-note" style={{ ...G, fontSize:12, fontWeight:600, color: amountConflict ? T.red : T.inkLight, marginTop:4 }}>{amountNote}</div>
+  ) : null;
 
   // Cotação e rascunho POR PAR de moedas, enquanto o drawer está aberto: alternar
   // entre contas não rebusca a cotação nem apaga o valor que a pessoa digitou.
@@ -2122,7 +2132,7 @@ export const NovaTransacaoModal = ({
         return;
       }
       if (!(amountNum > 0)) {
-        setTxSubmitError("Informe um valor válido.");
+        setTxSubmitError(amountConflict ? "Confira o valor." : "Informe um valor válido.");
         return;
       }
       if (method === "credito") {
@@ -2806,6 +2816,7 @@ export const NovaTransacaoModal = ({
                       }}
                     />
                   </div>
+                  {amountNoteEl}
                   {/* Parcela + saldo — same row, pill style */}
                   <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:8, marginTop:6, flexWrap:"wrap" }}>
                     {!isRefund && method === "credito" && modalityChoice === "parcelado" && installments > 1 && amountNum > 0 && (
@@ -3699,6 +3710,7 @@ export const NovaTransacaoModal = ({
                         letterSpacing:"-0.02em", caretColor:T.ink, cursor:"text",
                         minWidth:0 }} />
                   </div>
+                  {amountNoteEl}
                   {!isRefund && method === "credito" && modalityChoice === "parcelado" && installments > 1 && amountNum > 0 && (
                     <div style={{ display:"flex", alignItems:"baseline", gap:5, marginTop:4 }}>
                       <span style={{ ...G, fontSize:11, color:T.inkGhost, fontWeight:400 }}>em</span>

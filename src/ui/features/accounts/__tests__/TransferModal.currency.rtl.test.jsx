@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TransferModal } from "../TransferModal.jsx";
-import { setMoney } from "../../../money/__tests__/moneyTyping.js";
+import { setMoney, typeMoney } from "../../../money/__tests__/moneyTyping.js";
 
 afterEach(cleanup);
 
@@ -89,6 +89,38 @@ describe("TransferModal entre moedas", () => {
     setMoney(screen.getByPlaceholderText("€ 0,00"), "1010");
     // 10,10 × 0,25 = 2,525 → 2,53. Em float, 2.525.toFixed(2) dá "2.52".
     await waitFor(() => expect(screen.getByDisplayValue("2,53")).toBeInTheDocument());
+  });
+
+  it("com a cotação já resolvida, a sugestão acompanha cada dígito digitado", async () => {
+    const { onQuote } = renderModal();
+    escolher(0, "eur");
+    escolher(1, "brl");
+    await waitFor(() => expect(onQuote).toHaveBeenCalled());
+    await act(async () => {}); // a cotação chega ANTES de qualquer tecla
+    const from = screen.getByPlaceholderText("€ 0,00");
+    fireEvent.change(from, { target: { value: "1" } });
+    await waitFor(() => expect(screen.getByDisplayValue("0,06")).toBeInTheDocument()); // 0,01 × 6
+    typeMoney(from, "0");
+    await waitFor(() => expect(screen.getByDisplayValue("0,60")).toBeInTheDocument());
+    typeMoney(from, "000");
+    await waitFor(() => expect(screen.getByDisplayValue("600,00")).toBeInTheDocument());
+  });
+
+  it("depois que a pessoa digita no destino a sugestão para; trocar o par recomeça do zero", async () => {
+    const { onQuote } = renderModal();
+    escolher(0, "eur");
+    escolher(1, "brl");
+    await waitFor(() => expect(onQuote).toHaveBeenCalled());
+    await act(async () => {});
+    setMoney(screen.getByPlaceholderText("€ 0,00"), "10000");
+    await waitFor(() => expect(screen.getByDisplayValue("600,00")).toBeInTheDocument());
+    setMoney(screen.getByDisplayValue("600,00"), "59230");
+    typeMoney(screen.getByPlaceholderText("€ 0,00"), "0");
+    expect(screen.getByDisplayValue("592,30")).toBeInTheDocument(); // tocado: não sobrescreve
+    escolher(0, "brl"); // BRL → BRL: o campo de destino some e o par acaba
+    escolher(0, "eur"); // EUR → BRL de novo: par novo, recomeça
+    await waitFor(() => expect(screen.queryByDisplayValue("592,30")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByDisplayValue("6.000,00")).toBeInTheDocument());
   });
 
   it("o valor sugerido é sobrescrevível — é ele que vai gravado", async () => {

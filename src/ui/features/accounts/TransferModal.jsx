@@ -99,18 +99,20 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
     };
   }, [crossCurrency, fromCurrency, toCurrency, onQuote]);
 
-  // Um par de moedas novo recomeça: a sugestão volta a valer até a pessoa digitar de novo.
-  useEffect(() => { setToTouched(false); }, [fromCurrency, toCurrency]);
-
-  // Pré-preenche enquanto o usuário não digitou nada no campo de destino.
+  // Um par de moedas novo recomeça: o valor de destino (que era na moeda antiga) sai e a
+  // sugestão volta a valer até a pessoa digitar de novo.
   useEffect(() => {
-    if (!crossCurrency || !quotation || toAmount !== "" || toTouched) return;
+    setToTouched(false);
+    setToAmount("");
+  }, [fromCurrency, toCurrency]);
+
+  // Sugere o valor de destino a cada mudança do valor de origem, até a pessoa digitar no destino.
+  useEffect(() => {
+    if (!crossCurrency || !quotation || toTouched) return;
     // Conversão exata (HALF_UP em inteiros), a mesma do Editar e do backend.
     const sugerido = convertAmountExact(Number(amountNum).toFixed(2), quotation.rate);
-    if (sugerido != null && Number(sugerido) > 0) {
-      setToAmount(formatMoneyValue(sugerido, toCurrency));
-    }
-  }, [crossCurrency, quotation, amountNum, toAmount, toTouched, toCurrency]);
+    setToAmount(sugerido != null && Number(sugerido) > 0 ? formatMoneyValue(sugerido, toCurrency) : "");
+  }, [crossCurrency, quotation, amountNum, toTouched, toCurrency]);
 
   async function handleSubmit() {
     if (!canSave) return;

@@ -5,6 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MoneyInput } from "../MoneyInput.jsx";
+import { clearCurrencyRegistry, setCurrencyRegistry } from "../currencyRegistry.js";
+import { formatMoneyMinor } from "../moneyMask.js";
 import { useAmountInput } from "../../features/novaTransacao/useValorInput.js";
 import { backspaceMoney, pasteMoney, typeMoney } from "./moneyTyping.js";
 
@@ -93,13 +95,54 @@ describe("<MoneyInput>", () => {
     expect(field()).toHaveValue("1,00");
   });
 
-  it("campo que aceita negativo mantém o '-' (teclado com texto) e alterna o sinal", () => {
+  it("campo que aceita negativo mantém o teclado numérico e tem um botão de sinal", () => {
     render(<Harness allowNegative />);
-    expect(field()).toHaveAttribute("inputmode", "text");
-    typeMoney(field(), "-1500");
+    expect(field()).toHaveAttribute("inputmode", "numeric");
+    const toggle = screen.getByRole("button", { name: "Valor negativo" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(field()).toHaveValue("-");
+    typeMoney(field(), "1500");
     expect(field()).toHaveValue("-15,00");
-    typeMoney(field(), "-");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle);
     expect(field()).toHaveValue("15,00");
+    fireEvent.click(toggle);
+    expect(field()).toHaveValue("-15,00");
+  });
+
+  it("colar um negativo continua valendo no campo com sinal", () => {
+    render(<Harness allowNegative />);
+    pasteMoney(field(), "-1.234,56");
+    expect(field()).toHaveValue("-1.234,56");
+  });
+
+  it("campo sem negativo não mostra o botão de sinal", () => {
+    render(<Harness />);
+    expect(screen.queryByRole("button", { name: "Valor negativo" })).not.toBeInTheDocument();
+  });
+
+  it("colar ilegível mostra o aviso e ele some na próxima digitação", () => {
+    render(<Harness initial="1,00" />);
+    pasteMoney(field(), "abc");
+    expect(screen.getByText("Não entendi o valor colado")).toBeInTheDocument();
+    expect(field()).toHaveValue("1,00");
+    typeMoney(field(), "5");
+    expect(screen.queryByText("Não entendi o valor colado")).not.toBeInTheDocument();
+    expect(field()).toHaveValue("10,05");
+  });
+
+  it("texto já mascarado na moeda não é reescrito (3 casas não se relê como milhar)", () => {
+    setCurrencyRegistry([
+      { code: "BRL", name: "Real", symbol: "R$", decimal_places: 2, is_active: true },
+      { code: "KWD", name: "Dinar", symbol: "KD", decimal_places: 3, is_active: true },
+    ]);
+    const spy = vi.fn();
+    const initial = formatMoneyMinor("1500", "KWD");
+    render(<Harness initial={initial} currency="KWD" spy={spy} />);
+    expect(field()).toHaveValue(initial);
+    expect(spy).not.toHaveBeenCalled();
+    clearCurrencyRegistry();
   });
 
   it("campo sem negativo ignora o '-'", () => {
@@ -151,7 +194,52 @@ describe("campo de valor da Nova Transação (useAmountInput)", () => {
     rerender({ currency: "USD" });
     expect(result.current.amount).toBe("1,234.50");
     expect(result.current.amountNum).toBe(1234.5);
+  });
+
+  it("trocar para uma moeda que não carrega o número exato mantém o texto e avisa (nunca arredonda)", () => {
+    const { result, rerender } = renderHook(({ currency }) => useAmountInput({ open: true, descFocused: true, currency }), { initialProps: { currency: "BRL" } });
+    press(result, "1250");
+    expect(result.current.amount).toBe("12,50");
     rerender({ currency: "JPY" });
-    expect(result.current.amount).toBe("1,235");
+    expect(result.current.amountConflict).toBe(true);
+    expect(result.current.amount).toBe("12,50");
+    expect(result.current.amountNum).toBe(0); // bloqueia salvar
+    rerender({ currency: "BRL" }); // voltou: o número está intacto
+    expect(result.current.amountConflict).toBe(false);
+    expect(result.current.amountNum).toBe(12.5);
+  });
+
+  it("o número inteiro cabe em ¥ e passa; valor grande que estoura o teto na outra moeda avisa", () => {
+    const { result, rerender } = renderHook(({ currency }) => useAmountInput({ open: true, descFocused: true, currency }), { initialProps: { currency: "BRL" } });
+    press(result, "1200");
+    rerender({ currency: "JPY" });
+    expect(result.current.amountConflict).toBe(false);
+    expect(result.current.amount).toBe("12");
+    const big = renderHook(({ currency }) => useAmountInput({ open: true, descFocused: true, currency }), { initialProps: { currency: "JPY" } });
+    press(big.result, "9999999");
+    big.rerender({ currency: "USD" }); // ¥ 9.999.999 → US$ 999.999.900 (passa do teto)
+    expect(big.result.current.amountConflict).toBe(true);
+    expect(big.result.current.amountNum).toBe(0);
+  });
+
+  it("digitar depois do aviso recomeça o valor e limpa o aviso", () => {
+    const { result, rerender } = renderHook(({ currency }) => useAmountInput({ open: true, descFocused: true, currency }), { initialProps: { currency: "BRL" } });
+    press(result, "1250");
+    rerender({ currency: "JPY" });
+    press(result, "5");
+    expect(result.current.amountConflict).toBe(false);
+    expect(result.current.amount).toBe("5");
+  });
+
+  it("colar acima do teto recusa e deixa o campo como está", () => {
+    const { result } = renderHook(() => useAmountInput({ open: true, descFocused: true, currency: "BRL" }));
+    press(result, "1234");
+    act(() => result.current.handleAmountPaste({ clipboardData: { getData: () => "R$ 150.000,00" }, preventDefault() {} }));
+    expect(result.current.amount).toBe("12,34");
+    expect(result.current.pasteRefused).toBe(true);
+    press(result, "5");
+    expect(result.current.pasteRefused).toBe(false);
+    act(() => result.current.handleAmountPaste({ clipboardData: { getData: () => "99.999,99" }, preventDefault() {} }));
+    expect(result.current.amount).toBe("99.999,99");
   });
 });

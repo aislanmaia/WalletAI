@@ -11,6 +11,17 @@ function formatFromMinor(minor, currency) {
   return minor === 0 ? "" : formatMoneyMinor(String(minor), currency);
 }
 
+/** `minor` re-escalado de `from` para `to` casas, ou null se não for exato / passar do teto. */
+function carryMinor(minor, from, to) {
+  if (minor === 0 || from === to) return minor;
+  if (to > from) {
+    const up = minor * 10 ** (to - from);
+    return up > MAX_CENTS ? null : up;
+  }
+  const div = 10 ** (from - to);
+  return minor % div === 0 ? minor / div : null;
+}
+
 function inputHasSelection(el) {
   return (
     el &&
@@ -43,22 +54,31 @@ export function useAmountInput({
   currency = "BRL",
 }) {
   const decimals = moneyDecimalsOf(currency);
-  const [store, setStore] = useState({ cents: 0, decimals });
+  const [store, setStore] = useState({ cents: 0, currency });
+  const [pasteRefused, setPasteRefused] = useState(false);
   // Trocar de conta troca a moeda: o NÚMERO fica (R$ 12,50 → US$ 12.50), só as casas mudam.
-  let current = store;
-  if (store.decimals !== decimals) {
-    const scaled = Math.round((store.cents / 10 ** store.decimals) * 10 ** decimals);
-    current = { cents: Math.min(scaled, MAX_CENTS), decimals };
-    setStore(current);
+  // Se o número não cabe exato na outra moeda (R$ 12,50 → ¥ 13, ou estoura o teto), o texto
+  // fica como estava e `amountConflict` avisa — nunca arredonda nem corta em silêncio.
+  let current = { cents: store.cents, currency: store.currency, kept: null };
+  if (store.currency !== currency) {
+    const carried = carryMinor(store.cents, moneyDecimalsOf(store.currency), decimals);
+    if (carried != null) {
+      current = { cents: carried, currency, kept: null };
+      setStore({ cents: carried, currency });
+    } else {
+      current = { ...current, kept: formatFromMinor(store.cents, store.currency) };
+    }
   }
-  const cents = current.cents;
-  const amount = formatFromMinor(cents, currency);
+  const amountConflict = current.kept != null;
+  const cents = amountConflict ? 0 : current.cents;
+  const amount = amountConflict ? current.kept : formatFromMinor(cents, currency);
   const amountInputRef = useRef(null);
 
   const setAmountCents = useCallback((next) => {
     const clamped = Math.max(0, Math.min(Number(next) || 0, MAX_CENTS));
-    setStore({ cents: clamped, decimals });
-  }, [decimals]);
+    setStore({ cents: clamped, currency });
+    setPasteRefused(false);
+  }, [currency]);
 
   const resetAmount = useCallback(() => {
     setAmountCents(0);
@@ -83,8 +103,13 @@ export function useAmountInput({
       if (pasted == null) return;
       e.preventDefault();
       const masked = maskMoneyText(pasted, currency);
-      if (masked == null) return;
-      setAmountCents(Number(masked.replace(/\D/g, "")));
+      const pastedMinor = masked == null ? null : Number(masked.replace(/\D/g, ""));
+      // Ilegível ou acima do teto: recusa e deixa o campo como está (nunca corta o valor).
+      if (pastedMinor == null || pastedMinor > MAX_CENTS) {
+        setPasteRefused(true);
+        return;
+      }
+      setAmountCents(pastedMinor);
       onCancelInstallmentCalc?.();
     },
     [currency, onCancelInstallmentCalc, setAmountCents],
@@ -144,12 +169,14 @@ export function useAmountInput({
     return () => document.removeEventListener("keydown", handler);
   }, [open, cents, descFocused, onCancelInstallmentCalc, setAmountCents]);
 
-  const amountNum = cents / 10 ** decimals;
+  const amountNum = amountConflict ? 0 : cents / 10 ** decimals;
 
   return {
     amount,
     cents,
     amountNum,
+    amountConflict,
+    pasteRefused,
     amountInputRef,
     handleAmountKey,
     handleAmountPaste,

@@ -193,8 +193,8 @@ function PlannedVsActualContent({ organizationId = null, dataMode = "live", isMo
           )}
 
           <div style={{ display: "grid", gridTemplateColumns: isWide && incomes.length ? "1fr 1fr" : "1fr", gap: 16, alignItems: "start" }}>
-            <Section title="Despesas por categoria" items={expenses} editing={editing} form={form} setForm={setForm} inputStyle={inputStyle} fmt={fmt} />
-            {incomes.length ? <Section title="Receitas por categoria" items={incomes} editing={editing} form={form} setForm={setForm} inputStyle={inputStyle} fmt={fmt} /> : null}
+            <Section title="Despesas por categoria" items={expenses} editing={editing} form={form} setForm={setForm} inputStyle={inputStyle} fmt={fmt} currency={orgBase.currency} />
+            {incomes.length ? <Section title="Receitas por categoria" items={incomes} editing={editing} form={form} setForm={setForm} inputStyle={inputStyle} fmt={fmt} currency={orgBase.currency} /> : null}
           </div>
 
           {!editing ? (
@@ -206,7 +206,7 @@ function PlannedVsActualContent({ organizationId = null, dataMode = "live", isMo
   );
 }
 
-function Section({ title, items, editing, form, setForm, inputStyle, fmt }) {
+function Section({ title, items, editing, form, setForm, inputStyle, fmt, currency }) {
   if (!items.length) return null;
   return (
     <Card style={{ marginTop: 14, padding: "4px 16px 12px" }}>
@@ -225,7 +225,7 @@ function Section({ title, items, editing, form, setForm, inputStyle, fmt }) {
               {!i.in_plan ? <span style={{ ...G, fontSize: 11, fontWeight: 700, borderRadius: 9999, padding: "1px 7px", background: T.grayLight, color: T.inkMid }}>fora do plano</span> : null}
             </span>
             {editing ? (
-              <MoneyInput style={inputStyle} value={form.items[k] ?? ""} currency={orgBase.currency} onValueChange={(text) => setForm((f) => ({ ...f, items: { ...f.items, [k]: text } }))} placeholder={String(Math.round(i.actual))} />
+              <MoneyInput style={inputStyle} value={form.items[k] ?? ""} currency={currency} onValueChange={(text) => setForm((f) => ({ ...f, items: { ...f.items, [k]: text } }))} placeholder={String(Math.round(i.actual))} />
             ) : (
               <span style={{ ...G, ...NUM, fontSize: 13.5, color: T.inkLight, textAlign: "right" }}>{i.planned ? fmt(i.planned) : "—"}</span>
             )}

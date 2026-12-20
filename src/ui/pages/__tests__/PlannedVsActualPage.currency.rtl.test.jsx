@@ -8,7 +8,7 @@
  */
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse, delay } from "msw";
 import { setupServer } from "msw/node";
 
@@ -78,5 +78,16 @@ describe("Planejado × Realizado — valores na moeda base (#315)", () => {
   it("modo demonstração (sem organização) segue em real", () => {
     render(<PlannedVsActualPage dataMode="mock" organizationId={null} />);
     expect(text()).toContain("R$\u00a07.500,00");
+  });
+
+  it("modo edição com linhas de categoria renderiza e mascara na moeda base", async () => {
+    baseCurrency = "USD";
+    render(<PlannedVsActualPage dataMode="live" organizationId={ORG} />);
+    await waitFor(() => expect(text()).toContain("US$\u00a07.500,00"));
+    fireEvent.click(screen.getByRole("button", { name: "Editar plano" }));
+    // 2 campos de cabeçalho + 2 linhas de categoria (pré-preenchidas em US$ "1,200.00")
+    const inputs = document.querySelectorAll("input");
+    expect(inputs.length).toBeGreaterThanOrEqual(4);
+    await waitFor(() => expect(Array.from(inputs).map((i) => i.value)).toContain("1,200.00"));
   });
 });

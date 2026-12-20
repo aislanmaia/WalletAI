@@ -1,5 +1,6 @@
-import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { maskMoneyText, moneyMaskProps } from "./moneyMask.js";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { maskMoneyInput, maskMoneyText, moneyMaskProps } from "./moneyMask.js";
+import { MoneyPasteNote, MoneySignToggle } from "./MoneyInputExtras.jsx";
 
 /**
  * `<input>` de dinheiro com a máscara de app de banco (F53) — ver `moneyMask.js`.
@@ -13,6 +14,8 @@ import { maskMoneyText, moneyMaskProps } from "./moneyMask.js";
  * - Texto que chega de fora (valor pré-preenchido, cotação, troca de moeda) é re-mascarado
  *   na moeda do campo; texto que não dá para ler, ou que perderia casas, fica como está.
  * - O cursor fica sempre no fim.
+ * - `allowNegative`: botão de sinal ("−"/"+") ao lado do campo; o teclado segue numérico.
+ * - Colar texto ilegível deixa o campo como está e mostra "Não entendi o valor colado" até a próxima digitação.
  */
 export const MoneyInput = forwardRef(function MoneyInputField(
   { value, onValueChange, onNormalize, currency, allowNegative = false, onPaste, onChange, inputMode, ...rest },
@@ -24,7 +27,8 @@ export const MoneyInput = forwardRef(function MoneyInputField(
     if (typeof forwardedRef === "function") forwardedRef(node);
     else if (forwardedRef) forwardedRef.current = node;
   }, [forwardedRef]);
-  const mask = moneyMaskProps({ value, currency, allowNegative, onValueChange });
+  const [pasteRefused, setPasteRefused] = useState(false);
+  const mask = moneyMaskProps({ value, currency, allowNegative, onValueChange, onPasteRefused: setPasteRefused });
 
   // Texto que chega de fora (pré-preenchido, cotação, troca de moeda) volta mascarado na
   // moeda do campo. O que a pessoa digita já sai mascarado, então aqui não há nada a fazer.
@@ -32,6 +36,8 @@ export const MoneyInput = forwardRef(function MoneyInputField(
   emitRef.current = onNormalize ?? onValueChange;
   useEffect(() => {
     if (!value) return;
+    // Já mascarado na moeda: nada a reescrever (e moeda de 3 casas não se relê como milhar).
+    if (maskMoneyInput(value, currency, { allowNegative }) === value) return;
     const remasked = maskMoneyText(value, currency, { allowNegative });
     if (remasked != null && remasked !== value) emitRef.current?.(remasked);
   }, [value, currency, allowNegative]);
@@ -44,6 +50,7 @@ export const MoneyInput = forwardRef(function MoneyInputField(
   }, [value]);
 
   return (
+    <>
     <input
       type="text"
       {...rest}
@@ -54,5 +61,8 @@ export const MoneyInput = forwardRef(function MoneyInputField(
       onChange={(event) => { mask.onChange(event); onChange?.(event); }}
       onPaste={(event) => { mask.onPaste(event); onPaste?.(event); }}
     />
+    {allowNegative ? <MoneySignToggle value={value} onValueChange={onValueChange} disabled={rest.disabled} /> : null}
+    {pasteRefused ? <MoneyPasteNote /> : null}
+    </>
   );
 });

@@ -77,19 +77,34 @@ export function maskMoneyText(text, currency, { allowNegative = false } = {}) {
  * Props para qualquer `<input>` de dinheiro: `onChange` mascara a digitação e
  * `onPaste` lê o texto colado. `onValueChange` recebe sempre TEXTO já mascarado.
  */
-export function moneyMaskProps({ value, currency, allowNegative = false, onValueChange }) {
+export function moneyMaskProps({ value, currency, allowNegative = false, onValueChange, onPasteRefused }) {
   return {
-    inputMode: allowNegative ? "text" : "numeric",
+    // Teclado numérico também nos campos com sinal: o "-" vem do botão `MoneySignToggle`.
+    inputMode: "numeric",
     autoComplete: "off",
-    onChange: (event) => onValueChange(maskMoneyInput(event.target.value, currency, { allowNegative, previous: value })),
+    onChange: (event) => {
+      onPasteRefused?.(false);
+      onValueChange(maskMoneyInput(event.target.value, currency, { allowNegative, previous: value }));
+    },
     onPaste: (event) => {
       const pasted = event.clipboardData?.getData?.("text");
       if (pasted == null) return;
       event.preventDefault();
       const masked = maskMoneyText(pasted, currency, { allowNegative });
-      if (masked != null) onValueChange(masked);
+      if (masked == null) {
+        onPasteRefused?.(true);
+        return;
+      }
+      onPasteRefused?.(false);
+      onValueChange(masked);
     },
   };
+}
+
+/** Texto com o sinal trocado ("" → "-", "-" → "", "1,00" ↔ "-1,00"), para o botão de sinal. */
+export function toggleMoneySign(value) {
+  const text = String(value ?? "");
+  return text.startsWith("-") ? text.slice(1) : `-${text}`;
 }
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseBRL } from "../../features/accounts/accountMeta.js";
 import { moneyInputStatus, parseMoneyInputFor } from "../moneyInput.js";
-import { formatMoneyMinor, maskMoneyInput, maskMoneyText, moneyMaskProps, rewriteMoneyInputForCurrency } from "../moneyMask.js";
+import { formatMoneyMinor, maskMoneyInput, maskMoneyText, moneyMaskProps, rewriteMoneyInputForCurrency, toggleMoneySign } from "../moneyMask.js";
 
 /** Digita tecla a tecla, como o `<input>` faria: texto anterior + o caractere novo no fim. */
 function typeKeys(keys, currency, opts) {
@@ -134,10 +134,17 @@ describe("colar: o inequívoco primeiro, depois a máscara", () => {
   });
 });
 
-describe("teclado: numérico, e com texto onde o campo aceita sinal", () => {
+describe("teclado: sempre numérico (o sinal vem do botão)", () => {
   it("inputMode", () => {
     expect(moneyMaskProps({ value: "", currency: "BRL", onValueChange() {} }).inputMode).toBe("numeric");
-    expect(moneyMaskProps({ value: "", currency: "BRL", allowNegative: true, onValueChange() {} }).inputMode).toBe("text");
+    expect(moneyMaskProps({ value: "", currency: "BRL", allowNegative: true, onValueChange() {} }).inputMode).toBe("numeric");
+  });
+
+  it("toggleMoneySign alterna o sinal do texto", () => {
+    expect(toggleMoneySign("")).toBe("-");
+    expect(toggleMoneySign("-")).toBe("");
+    expect(toggleMoneySign("1,00")).toBe("-1,00");
+    expect(toggleMoneySign("-1,00")).toBe("1,00");
   });
 });
 
