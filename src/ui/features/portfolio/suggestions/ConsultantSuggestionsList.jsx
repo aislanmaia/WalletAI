@@ -20,7 +20,11 @@ import { noticeText, orderForConsultant, withdrawFailure } from "./suggestionMod
 function useSuggestionList(organizationId) {
   const resource = useKeyedResource({
     key: portfolioRequestKey("suggestions", organizationId),
-    load: () => listSuggestions(organizationId, { status: "all" }),
+    load: async () => {
+      const cards = await listSuggestions(organizationId, { status: "all" });
+      if (!Array.isArray(cards)) throw new Error("unexpected suggestions body"); // outro corpo (rota desconhecida) é erro da lista, não queda da aba
+      return cards;
+    },
     enabled: Boolean(organizationId),
   });
   useRefetchOnPortfolioChange({ organizationId, reload: resource.reload, enabled: Boolean(organizationId) });

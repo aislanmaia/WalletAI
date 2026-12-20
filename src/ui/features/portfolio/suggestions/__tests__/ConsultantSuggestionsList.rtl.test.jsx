@@ -113,6 +113,16 @@ describe("B13 AI12–AI15: a lista do consultor", () => {
     expect(http.count(/^\/investments$/)).toBe(1);
   });
 
+  it("resposta que não é uma lista (rota desconhecida devolvendo outro corpo): vira o erro da lista, a aba não cai", async () => {
+    http = installHttp([
+      { method: "GET", match: /^\/investments\/suggestions$/, reply: () => ok({ today: TODAY, institutions: INSTITUTIONS }) },
+      { method: "GET", match: /^\/investments$/, reply: () => ok({ today: TODAY, institutions: INSTITUTIONS, suggestions: [] }) },
+    ]);
+    mount();
+    expect(await screen.findByText("Não foi possível carregar as sugestões.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sugerir investimento" })).toBeTruthy();
+  });
+
   it("cada leitura pede a organização da cliente (nunca outra)", async () => {
     install();
     mount();
