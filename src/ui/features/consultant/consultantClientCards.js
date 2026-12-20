@@ -24,9 +24,10 @@ export function installmentsLabel(parcela) {
  * cliente); sem nenhuma, `null` e a tela escreve "—" (#314).
  */
 export function toCardView(card, fallbackCurrency = null) {
-  const limit = Number(card.limite) || 0;
-  const available = Number(card.disponivel) || 0;
-  const used = Math.max(0, limit - available);
+  // Limite não informado: `null` (a tela escreve "Limite não informado"), nunca 0 nem 0% usado.
+  const limit = Number(card.limite) > 0 ? Number(card.limite) : null;
+  const available = limit != null && Number.isFinite(Number(card.disponivel)) ? Number(card.disponivel) : null;
+  const used = limit != null && available != null ? Math.max(0, limit - available) : null;
   const invoice = card?.analytics?.currentInvoice || null;
   return {
     id: String(card.id),
@@ -38,7 +39,7 @@ export function toCardView(card, fallbackCurrency = null) {
     gradient: [card.cor1, card.cor2],
     currency: card.moeda ?? fallbackCurrency ?? null,
     invoiceTotal: Number(invoice?.total_amount) || 0,
-    usagePct: safePctOrFallback(used, limit),
+    usagePct: limit != null && used != null ? safePctOrFallback(used, limit) : null,
     available,
     limit,
     items: (card.itens || []).map((it) => ({

@@ -41,12 +41,19 @@ export const getPushBadge = async (): Promise<{ count: number }> => {
   return { count: Number.isFinite(count) && count > 0 ? Math.floor(count) : 0 };
 };
 
-export type PushNotificationType = 'invoice' | 'recurring_due' | 'budget' | 'goal' | 'debt' | 'weekly_summary' | 'idle';
+export type PushNotificationType =
+  | 'invoice' | 'recurring_due' | 'budget' | 'goal' | 'debt' | 'weekly_summary' | 'idle'
+  | 'investment_maturity' | 'investment_check';
 export type PushPreferences = Record<PushNotificationType, boolean>;
 
-const PUSH_TYPES: PushNotificationType[] = ['invoice', 'recurring_due', 'budget', 'goal', 'debt', 'weekly_summary', 'idle'];
+const PUSH_TYPES: PushNotificationType[] = [
+  'invoice', 'recurring_due', 'budget', 'goal', 'debt', 'weekly_summary', 'idle', 'investment_maturity', 'investment_check',
+];
 
-/** Qualquer chave ausente ou não booleana no corpo vira erro: a tela não mostra interruptores inventados. */
+/**
+ * Qualquer chave de PUSH_TYPES ausente ou não booleana no corpo vira erro: a tela não mostra interruptores inventados.
+ * Chaves a mais (`has_consultant`, `advisor_suggestion`) são ignoradas e não saem daqui.
+ */
 const parsePreferences = (data: Partial<PushPreferences> | undefined): PushPreferences => {
   const result = {} as PushPreferences;
   for (const key of PUSH_TYPES) {

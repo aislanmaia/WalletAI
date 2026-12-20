@@ -31,7 +31,7 @@ function render(toast, onUndo, isMobile, dataSpec) {
     document.body.appendChild(host);
     root = createRoot(host);
   }
-  root.render(<UndoToast toast={toast} onUndo={onUndo} ttlMs={null} variant="cards" isMobile={isMobile} dataSpec={dataSpec} />);
+  root.render(<UndoToast toast={toast} onUndo={onUndo} ttlMs={null} variant="cards" isMobile={isMobile} dataSpec={dataSpec} wrap />);
 }
 
 /** Tira o aviso da tela. */

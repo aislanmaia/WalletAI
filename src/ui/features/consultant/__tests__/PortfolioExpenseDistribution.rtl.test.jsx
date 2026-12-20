@@ -238,6 +238,43 @@ describe("PortfolioExpenseDistribution", () => {
     expect(getConsultantPortfolioCategoryContributors).toHaveBeenLastCalledWith({ category_name: "Alimentação", date_start: "2026-01-01", date_end: "2026-01-31", limit: 10, offset: 1 });
   });
 
+  it("sends the clicked row's category_key (not the name) when two rows share a name, including on load more", async () => {
+    const twin = { ...report, categories: [
+      { name: "Aluguel", total: money(700), percentage: 58.33, client_count: 1, category_key: "Housing" },
+      { name: "Aluguel", total: money(500), percentage: 41.67, client_count: 1, category_key: "custom:abc" },
+    ] };
+    const page = (truncated, clientId) => ({ category_name: "Aluguel", category_key: "custom:abc", category_total: money(500), reading_currency: "BRL", period_start: report.period_start, period_end: report.period_end, client_count: 2, clients_not_converted: 0, truncated, clients: [{ organization_id: clientId, client_name: `Cliente ${clientId}`, total: money(250), percentage_of_category: 50 }] });
+    vi.mocked(getConsultantPortfolioCategoryContributors).mockResolvedValueOnce(page(true, "a")).mockResolvedValueOnce(page(false, "b"));
+    vi.mocked(streamConsultantPortfolioExpenseAnalysis).mockImplementation(async (_params, onEvent) => { onEvent({ type: "report.ready", data: analysis(twin) }); onEvent({ type: "completed", data: {} }); });
+    render(<PortfolioExpenseDistribution block={twin} />);
+    await screen.findByRole("heading", { name: "Ritmo mensal da carteira" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Detalhar Aluguel" })[1]);
+    await screen.findByText("Cliente a");
+    expect(getConsultantPortfolioCategoryContributors).toHaveBeenLastCalledWith({ category_key: "custom:abc", date_start: "2026-01-01", date_end: "2026-01-31", limit: 10, offset: 0 });
+    fireEvent.click(screen.getByRole("button", { name: /Ver mais clientes/ }));
+    await screen.findByText("Cliente b");
+    expect(getConsultantPortfolioCategoryContributors).toHaveBeenLastCalledWith({ category_key: "custom:abc", date_start: "2026-01-01", date_end: "2026-01-31", limit: 10, offset: 1 });
+    for (const [args] of vi.mocked(getConsultantPortfolioCategoryContributors).mock.calls) expect(args).not.toHaveProperty("category_name");
+  });
+
+  it("falls back to category_name when the row has no category_key (old Copilot blocks), also on load more", async () => {
+    const old = { ...report, categories: [{ name: "Alimentação", total: money(1000), percentage: 100, client_count: 2, category_key: null }] };
+    const page = (truncated) => ({ category_name: "Alimentação", category_total: money(1000), reading_currency: "BRL", period_start: report.period_start, period_end: report.period_end, client_count: 2, clients_not_converted: 0, truncated, clients: [{ organization_id: "x", client_name: truncated ? "Ana" : "Bia", total: money(500), percentage_of_category: 50 }] });
+    vi.mocked(getConsultantPortfolioCategoryContributors).mockResolvedValueOnce(page(true)).mockResolvedValueOnce(page(false));
+    vi.mocked(streamConsultantPortfolioExpenseAnalysis).mockImplementation(async (_params, onEvent) => { onEvent({ type: "report.ready", data: analysis(old) }); onEvent({ type: "completed", data: {} }); });
+    render(<PortfolioExpenseDistribution block={old} />);
+    await screen.findByRole("heading", { name: "Ritmo mensal da carteira" });
+    fireEvent.click(screen.getByRole("button", { name: "Detalhar Alimentação" }));
+    await screen.findByText("Ana");
+    fireEvent.click(screen.getByRole("button", { name: /Ver mais clientes/ }));
+    await screen.findByText("Bia");
+    const calls = vi.mocked(getConsultantPortfolioCategoryContributors).mock.calls.map(([args]) => args);
+    expect(calls).toEqual([
+      { category_name: "Alimentação", date_start: "2026-01-01", date_end: "2026-01-31", limit: 10, offset: 0 },
+      { category_name: "Alimentação", date_start: "2026-01-01", date_end: "2026-01-31", limit: 10, offset: 1 },
+    ]);
+  });
+
   it("replaces the dashboard with a skeleton when the period changes", async () => {
     render(<PortfolioExpenseDistribution block={report} />);
     await screen.findByRole("heading", { name: "Ritmo mensal da carteira" });

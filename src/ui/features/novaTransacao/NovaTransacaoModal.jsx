@@ -131,6 +131,8 @@ import {
 export const fmtCardAvailable = (c) =>
   // Casas da moeda pelo registro, completas ("R$ 1.234,50", não "R$ 1.234,5") — fincla-api#534.
   (c.moeda && formatMoneyPlainSpace(c.disp, c.moeda)) || "—";
+/** Sem limite informado (`disp` nulo) não há "disponível": a linha diz isso, nunca "R$ 0,00 disponível". */
+export const cardHasNoLimit = (c) => !c.novo && c.disp == null;
 const fmtInstallmentCell = v => !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /* ─── NOVA TRANSAÇÃO DRAWER ─────────────────────────────── */
@@ -3109,8 +3111,12 @@ export const NovaTransacaoModal = ({
                           <div style={{ ...G, ...NUM, fontSize: 11, color:cardId===c.id?"rgba(255,255,255,0.5)":T.inkLight, marginTop:1 }}>···· {c.dig}</div>
                         </div>
                         <div style={{ textAlign:"right" }}>
-                          <div style={{ ...G, ...NUM, fontSize:13, fontWeight:700, color:cardId===c.id?"#86efac":T.green }}>{fmtCardAvailable(c)}</div>
-                          <div style={{ ...G, fontSize: 11, color:cardId===c.id?"rgba(255,255,255,0.4)":T.inkLight }}>disponível</div>
+                          {cardHasNoLimit(c)
+                            ? <div style={{ ...G, fontSize: 11, color:cardId===c.id?"rgba(255,255,255,0.6)":T.inkLight }}>Limite não informado</div>
+                            : <>
+                              <div style={{ ...G, ...NUM, fontSize:13, fontWeight:700, color:cardId===c.id?"#86efac":T.green }}>{fmtCardAvailable(c)}</div>
+                              <div style={{ ...G, fontSize: 11, color:cardId===c.id?"rgba(255,255,255,0.4)":T.inkLight }}>disponível</div>
+                            </>}
                         </div>
                         {cardId===c.id && <div style={{ width:16, height:16, borderRadius:9999, background:"#fff", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}><Check size={10} color={T.ink} /></div>}
                       </div>
@@ -3409,7 +3415,9 @@ export const NovaTransacaoModal = ({
                           <div style={{ ...G, fontSize: 11, fontWeight:700, color:cardId===c.id?"rgba(255,255,255,0.6)":T.inkLight, letterSpacing:"0.08em" }}>{c.banco}</div>
                           <div style={{ ...G, fontSize:12, fontWeight:700, color:cardId===c.id?"#fff":T.ink }}>{c.nome}</div>
                           <div style={{ ...G, ...NUM, fontSize: 11, color:cardId===c.id?"rgba(255,255,255,0.5)":T.inkLight }}>···· {c.dig}</div>
-                          <div style={{ ...G, ...NUM, fontSize: 11, fontWeight:700, color:cardId===c.id?"#86efac":T.green, marginTop:2 }}>{fmtCardAvailable(c)} disp.</div>
+                          {cardHasNoLimit(c)
+                            ? <div style={{ ...G, fontSize: 11, color:cardId===c.id?"rgba(255,255,255,0.6)":T.inkLight, marginTop:2 }}>Limite não informado</div>
+                            : <div style={{ ...G, ...NUM, fontSize: 11, fontWeight:700, color:cardId===c.id?"#86efac":T.green, marginTop:2 }}>{fmtCardAvailable(c)} disp.</div>}
                           {cardId===c.id && <div style={{ position:"absolute", top:7, right:7, width:14, height:14, borderRadius:9999, background:"#fff", display:"flex", alignItems:"center", justifyContent:"center" }}><Check size={9} color={T.ink} /></div>}
                         </>
                       )}
