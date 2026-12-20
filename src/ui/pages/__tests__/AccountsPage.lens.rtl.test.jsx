@@ -21,19 +21,17 @@ import userEvent from "@testing-library/user-event";
  *    que o produziu é um número que ninguém consegue conferir.
  */
 
-const useAccountsDataMock = vi.fn();
+const useOverviewMock = vi.fn();
 vi.mock("../../features/accounts/useAccountsData.js", () => ({
-  useAccountsData: (args) => useAccountsDataMock(args),
-}));
-vi.mock("../../data/transactionsAdapter.js", async (importOriginal) => ({
-  ...(await importOriginal()),
-  fetchAllTransactionsPages: vi.fn().mockResolvedValue({ data: [], pagination: { has_next: false } }),
-}));
-vi.mock("../../../api/balances", () => ({
-  getAccountBalance: vi.fn().mockResolvedValue({ balance: 0 }),
+  useAccountsOverview: (args) => useOverviewMock(args),
+  useAccountsData: () => ({
+    isLoading: false, isSaving: false, error: "", hasLoaded: true, accounts: [],
+    createAccount: vi.fn(), transfer: vi.fn(), reload: vi.fn(),
+  }),
 }));
 
 import { AccountsPage } from "../AccountsPage.jsx";
+import { buildOverview, readyOverview } from "./accountsOverviewBuilder.js";
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../money/currencyRegistry.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
@@ -43,38 +41,19 @@ const REGISTRO = [
 ];
 
 const CONTAS_MULTIMOEDA = [
-  { id: "a1", account_id: "a1", name: "Conta BRL", type: "checking", currency: "BRL", balance: 1000, include_in_total: true },
-  { id: "a2", account_id: "a2", name: "Conta EUR", type: "checking", currency: "EUR", balance: 100, include_in_total: true },
+  { id: "a1", name: "Conta BRL", balance: "1000.00" },
+  { id: "a2", name: "Conta EUR", balance: "100.00", currency: "EUR" },
 ];
+const COTACAO = [{ base: "EUR", quote: "BRL", rate: "5.9419", quoted_on: "2026-09-09" }];
 
 function estado(extra = {}) {
-  return {
-    isLoading: false,
-    isSaving: false,
-    error: "",
-    hasLoaded: true,
-    total: 1594.19,
-    totalAll: 1594.19,
-    asOf: null,
-    accounts: CONTAS_MULTIMOEDA,
-    consolidation: {
-      target_currency: "BRL",
-      rates: [{ base: "EUR", quote: "BRL", rate: "5.9419", quoted_on: "2026-09-09" }],
-      unavailable: null,
-    },
-    createAccount: vi.fn(),
-    updateAccount: vi.fn(),
-    deactivateAccount: vi.fn(),
-    transfer: vi.fn(),
-    reload: vi.fn(),
-    ...extra,
-  };
+  return readyOverview(buildOverview({ cash: CONTAS_MULTIMOEDA, rates: COTACAO, total: { amount: "1594.19", currency: "BRL" }, ...extra }));
 }
 
 beforeEach(() => {
   setCurrencyRegistry(REGISTRO);
-  useAccountsDataMock.mockReset();
-  useAccountsDataMock.mockImplementation(() => estado());
+  useOverviewMock.mockReset();
+  useOverviewMock.mockImplementation(() => estado());
 });
 afterEach(() => {
   cleanup();
@@ -98,7 +77,7 @@ describe("organização com mais de uma moeda", () => {
     await userEvent.selectOptions(screen.getByLabelText(/Ver o total em/i), "EUR");
 
     await waitFor(() => {
-      expect(useAccountsDataMock).toHaveBeenCalledWith(expect.objectContaining({ lente: "EUR" }));
+      expect(useOverviewMock).toHaveBeenCalledWith(expect.objectContaining({ lente: "EUR" }));
     });
     // Nada de localStorage: a lente é da SESSÃO da tela, não uma preferência.
     expect(Object.keys(window.localStorage)).toHaveLength(0);
@@ -107,7 +86,7 @@ describe("organização com mais de uma moeda", () => {
   it("a primeira leitura é sempre na moeda base", () => {
     render(<AccountsPage organizationId="org-1" dataMode="live" />);
 
-    expect(useAccountsDataMock).toHaveBeenCalledWith(expect.objectContaining({ lente: null }));
+    expect(useOverviewMock).toHaveBeenCalledWith(expect.objectContaining({ lente: null }));
   });
 
   it("a cotação e a data continuam à mostra", () => {
@@ -123,12 +102,7 @@ describe("organização com mais de uma moeda", () => {
 
 describe("organização de moeda única", () => {
   beforeEach(() => {
-    useAccountsDataMock.mockImplementation(() =>
-      estado({
-        accounts: [CONTAS_MULTIMOEDA[0]],
-        consolidation: { target_currency: "BRL", rates: [], unavailable: null },
-      }),
-    );
+    useOverviewMock.mockImplementation(() => estado({ cash: [CONTAS_MULTIMOEDA[0]], rates: [], total: { amount: "1000.00", currency: "BRL" } }));
   });
 
   it("não vê seletor de lente", () => {
@@ -146,16 +120,7 @@ describe("organização de moeda única", () => {
 
 describe("quando não deu para converter", () => {
   it("o aviso aparece e o total vira travessão — nunca zero", () => {
-    useAccountsDataMock.mockImplementation(() =>
-      estado({
-        total: null,
-        consolidation: {
-          target_currency: "BRL",
-          rates: [],
-          unavailable: "sem cotação EUR→BRL",
-        },
-      }),
-    );
+    useOverviewMock.mockImplementation(() => estado({ total: null, rates: [], unavailable: "sem cotação EUR→BRL" }));
     const { container } = render(<AccountsPage organizationId="org-1" dataMode="live" />);
 
     expect(container.textContent).toContain("Não deu para somar as moedas agora");

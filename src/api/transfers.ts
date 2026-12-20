@@ -1,7 +1,31 @@
 // api/transfers.ts
 import apiClient from './client';
 import { toCurrency, toFiniteNumber } from './money';
+import type { Money } from './portfolioTypes';
 import type { CreateTransferRequest, Quotation, RawTransfer, Transfer } from './types';
+
+/**
+ * `investment_effect` de `POST /v1/transfers` (B9; servidor R-D2..R-D4): a instituição da carteira antes e depois da
+ * transferência. `null` entre contas comuns e quando o servidor não conseguiu ler o efeito (a transferência foi criada
+ * do mesmo jeito). Dinheiro fica na forma do fio (`{amount, currency}`); `idle_cash_*` é `null` em instituição ainda não
+ * declarada (não há balde). Só vem no POST.
+ */
+export interface TransferInvestmentEffect {
+  account_id: string;
+  name: string;
+  value_before: Money;
+  value_after: Money;
+  value_status: 'checked' | 'estimated';
+  idle_cash_before: Money | null;
+  idle_cash_after: Money | null;
+  source_account: { account_id: string; balance_before: Money; balance_after: Money };
+}
+
+/** A transferência gravada, com o efeito sobre a carteira (só o POST traz). */
+export type CreatedTransfer = Transfer & { investment_effect: TransferInvestmentEffect | null };
+
+/** Resposta crua do POST: a transferência + `investment_effect`. */
+type RawCreatedTransfer = RawTransfer & { investment_effect?: TransferInvestmentEffect | null };
 
 /**
  * Este módulo devolvia `response.data` cru. Os valores agora chegam na forma
@@ -24,11 +48,13 @@ const normalizeTransfer = (raw: RawTransfer): Transfer => ({
 export const createTransfer = async (
   organizationId: string,
   body: CreateTransferRequest,
-): Promise<Transfer> => {
-  const response = await apiClient.post<RawTransfer>('/transfers', body, {
+): Promise<CreatedTransfer> => {
+  const response = await apiClient.post<RawCreatedTransfer>('/transfers', body, {
     params: { organization_id: organizationId },
   });
-  return normalizeTransfer(response.data);
+  // O efeito vem do servidor e passa intacto: o dinheiro dele NÃO é convertido em número (a tela mostra antes → depois
+  // como o servidor disse, R-TR2). Ausente é `null`, nunca um efeito inventado.
+  return { ...normalizeTransfer(response.data), investment_effect: response.data?.investment_effect ?? null };
 };
 
 /** Lista transferências da org (opcionalmente filtradas por conta). */

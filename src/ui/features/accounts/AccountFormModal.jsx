@@ -3,7 +3,7 @@ import { T } from "../../tokens";
 import { G } from "../../typography";
 import { Btn } from "../../components/primitives";
 import { ModalShell } from "./ModalShell.jsx";
-import { ACCOUNT_TYPES, ACCOUNT_COLORS, ACCOUNT_ICONS } from "./accountMeta.js";
+import { ACCOUNT_TYPES, ACCOUNT_COLORS, ACCOUNT_ICONS, isPortfolioAccountType } from "./accountMeta.js";
 import {
   moneyInputPlaceholder,
   moneyInputStatus,
@@ -47,6 +47,9 @@ export function AccountFormModal({ account, onClose, onSubmit, isSaving, error, 
   const [color, setColor] = useState(account?.color || ACCOUNT_COLORS[0]);
   const [iconKey, setIconKey] = useState(account?.icon_key || ACCOUNT_ICONS[0]);
   const [includeInTotal, setIncludeInTotal] = useState(account?.include_in_total ?? true);
+  // R-MC15 / P2: investimento (e cripto) nunca entra no saldo disponível. A chave some e `include_in_total` grava sempre
+  // `false`, também ao trocar o tipo de uma conta existente para investimento (Q-B3-17).
+  const portfolioType = isPortfolioAccountType(type);
 
   // Saldo inicial lido na moeda escolhida (#284): em US$, "1,500" é 1500.
   const initialInvalid = !editing && moneyInputStatus(initial, currency) === "invalid";
@@ -85,7 +88,7 @@ export function AccountFormModal({ account, onClose, onSubmit, isSaving, error, 
       institution: institution.trim() || null,
       color,
       icon_key: iconKey,
-      include_in_total: includeInTotal,
+      include_in_total: portfolioType ? false : includeInTotal,
     };
     onSubmit(editing ? base : { ...base, initial_balance: parseMoneyInputFor(initial, currency) ?? 0 });
   }
@@ -259,6 +262,7 @@ export function AccountFormModal({ account, onClose, onSubmit, isSaving, error, 
         </div>
       </div>
 
+      {portfolioType ? null : (
       <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ flex: 1 }}>
           <div style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>Incluir no saldo disponível</div>
@@ -273,6 +277,7 @@ export function AccountFormModal({ account, onClose, onSubmit, isSaving, error, 
           <span style={{ position: "absolute", top: 2, left: includeInTotal ? 20 : 2, width: 20, height: 20, borderRadius: 9999, background: "#fff", boxShadow: T.sm, transition: "left .15s" }} />
         </button>
       </div>
+      )}
     </ModalShell>
   );
 }
