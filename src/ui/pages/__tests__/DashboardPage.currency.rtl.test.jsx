@@ -6,15 +6,9 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 
 import { DashboardPage } from "../DashboardPage.jsx";
-import {
-  FAKE_TODAY,
-  apiCategory,
-  apiSeries,
-  apiTransaction,
-  balanceSummary,
-  dashboardApi,
-  defaultSummary,
-} from "../../../test/fakeDashboardApi.js";
+import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
+import { categoryRow, money } from "../../../test/fakeOverviewApi.js";
+import { APRIL_TODAY as FAKE_TODAY, balanceOf, deferred, orgGate, periodApi, txItem, upcomingItem } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -23,7 +17,7 @@ vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../f
  * vêm convertidos para a base pela API; o defeito era só a unidade, chapada em real.
  *
  * Tudo vem da rede (MSW): a moeda base (`GET /organizations/{id}`) e os números do
- * período. O que a tela ESCREVE é o que o código de produção faz com essas respostas.
+ * período (`GET /v1/overview`, já na moeda base). O que a tela ESCREVE é o que o código de produção faz com essas respostas.
  */
 
 // O eixo e o tooltip do gráfico de ritmo também escrevem dinheiro: os dublês
@@ -59,20 +53,18 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 
 /** Sobe a API com o baseline do arquivo (org em USD, uma conta de US$ 5.092,19) + o que o teste muda. */
-function serve(overrides = {}) {
-  api = dashboardApi({
-    baseCurrency: "USD",
-    summary: {
-      ...defaultSummary(),
-      total_income: 1630.17,
-      total_expenses: 27.93,
-      balance: 1602.24,
-      total_transactions: 3,
+function serve({ baseCurrency = "USD", over = {}, ...options } = {}) {
+  api = periodApi({
+    baseCurrency,
+    totalIncome: 1630.17,
+    spent: 27.93,
+    ...options,
+    over: {
+      balance: balanceOf({ total: 5092.19, currency: baseCurrency }),
+      recent_transactions: { items: [txItem({ id: 1, description: "Mercado", value: 27.93, currency: baseCurrency, date: "2026-04-10", category: "Alimentação" })] },
+      spending_by_category: { rows: [categoryRow({ tagId: "1", name: "Alimentação", amount: 27.93, share: 100, currency: baseCurrency })], total: money(27.93, baseCurrency) },
+      ...over,
     },
-    balanceSummary: balanceSummary(5092.19),
-    transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 27.93, date: "2026-04-10", category: "Alimentação" })],
-    categories: [apiCategory({ id: 1, name: "Alimentação", total: 27.93 })],
-    ...overrides,
   });
   server.resetHandlers(...api.handlers);
   return api;
@@ -82,6 +74,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(FAKE_TODAY);
   localStorage.clear();
+  clearDashboardCache();
   serve();
 });
 
@@ -124,7 +117,7 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
   });
 
   it("base EUR: escreve €", async () => {
-    api.state.baseCurrency = "EUR";
+    serve({ baseCurrency: "EUR" });
     const { container } = renderDash();
     await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("€ 5.092,19"),
@@ -133,7 +126,7 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
   });
 
   it("base BRL: a saída continua byte a byte a de antes", async () => {
-    api.state.baseCurrency = "BRL";
+    serve({ baseCurrency: "BRL" });
     renderDash();
     await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("R$ 5.092,19"),
@@ -143,11 +136,13 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
   });
 
   it("enquanto a base não chega, nenhum valor aparece em R$ e nenhum travessão afirma 'sem valor': é esqueleto", async () => {
-    api.state.orgDelayMs = 200;
+    const org = deferred();
+    server.use(orgGate(org.promise, "USD"));
     const { container } = renderDash();
     expect(container.textContent).not.toMatch(/R\$/);
     expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveTextContent("—");
     expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveAttribute("aria-busy", "true");
+    org.resolve();
     await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("US$ 5.092,19"),
     );
@@ -160,21 +155,27 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
  * US$ 50 — formatavam toda LINHA na moeda base. Uma linha é o dinheiro dela.
  */
 describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
-  beforeEach(() => {
-    api.state.baseCurrency = "BRL";
-  });
-
   it("lançamento e débito em US$ saem em US$; o total de débitos não soma moedas", async () => {
     serve({
       baseCurrency: "BRL",
-      transactions: [
-        apiTransaction({ id: "t1", description: "Loja NY", value: 50, currency: "USD", date: "2026-04-10", category: "Compras" }),
-        apiTransaction({ id: "t2", description: "Padaria", value: 30, currency: "BRL", date: "2026-04-09", category: "Alimentação" }),
-      ],
-      projection: [
-        { series_id: "d1", date: "2026-04-19", value: { amount: "20.00", currency: "USD" }, type: "expense", description: "Streaming", category: "Lazer" },
-        { series_id: "d2", date: "2026-04-22", value: { amount: "100.00", currency: "BRL" }, type: "expense", description: "Aluguel", category: "Moradia" },
-      ],
+      over: {
+        balance: balanceOf({ total: 5092.19, currency: "BRL" }),
+        recent_transactions: {
+          items: [
+            txItem({ id: 1, description: "Loja NY", value: 50, currency: "USD", date: "2026-04-10", category: "Compras" }),
+            txItem({ id: 2, description: "Padaria", value: 30, currency: "BRL", date: "2026-04-09", category: "Alimentação" }),
+          ],
+        },
+        // O servidor soma o total dos próximos débitos POR MOEDA (nunca R$ 120).
+        upcoming_recurring: {
+          items: [
+            upcomingItem({ id: "d1", date: "2026-04-19", description: "Streaming", value: 20, currency: "USD" }),
+            upcomingItem({ id: "d2", date: "2026-04-22", description: "Aluguel", value: 100, currency: "BRL" }),
+          ],
+          total_by_currency: [money(100, "BRL"), money(20, "USD")],
+        },
+        spending_by_category: { rows: [], total: money(0, "BRL") },
+      },
     });
     const { container } = renderDash();
     await waitUnderLoad(() =>
@@ -189,8 +190,15 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
   });
 
   it("categoria sem total convertido (sem cotação) mostra travessão, não zero", async () => {
-    // Sem cotação a API manda o total da categoria como `null`.
-    serve({ baseCurrency: "BRL", transactions: [], categories: [apiCategory({ id: 1, name: "Viagem", total: null })] });
+    // Sem cotação o servidor manda o total da categoria como `null`.
+    serve({
+      baseCurrency: "BRL",
+      over: {
+        balance: balanceOf({ total: 5092.19, currency: "BRL" }),
+        recent_transactions: { items: [] },
+        spending_by_category: { rows: [{ ...categoryRow({ tagId: "1", name: "Viagem", amount: 0 }), amount: null }], total: null },
+      },
+    });
     renderDash();
     const row = await screen.findByText("Viagem");
     expect(row.parentElement.parentElement).toHaveTextContent("—");
@@ -198,14 +206,14 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
   });
 
   it("categoria sem conversão mostra as somas por moeda lado a lado, sem somar", async () => {
-    // Duas moedas na mesma categoria e nenhuma cotação para convertê-las.
+    // Duas moedas na mesma categoria e nenhuma cotação para convertê-las: o servidor manda as partes (`by_currency`).
     serve({
       baseCurrency: "BRL",
-      transactions: [
-        apiTransaction({ id: "t1", description: "Hotel", value: 190.4, currency: "BRL", date: "2026-04-10", category: "Viagem", tags: { categoria: [{ id: 1, name: "Viagem", color: "#EF4444" }] } }),
-        apiTransaction({ id: "t2", description: "Hotel NY", value: 225.6, currency: "USD", date: "2026-04-11", category: "Viagem", tags: { categoria: [{ id: 1, name: "Viagem", color: "#EF4444" }] } }),
-      ],
-      categories: [apiCategory({ id: 1, name: "Viagem", total: null })],
+      over: {
+        balance: balanceOf({ total: 5092.19, currency: "BRL" }),
+        recent_transactions: { items: [] },
+        spending_by_category: { rows: [{ ...categoryRow({ tagId: "1", name: "Viagem", amount: 0 }), amount: null, by_currency: [money(190.4, "BRL"), money(225.6, "USD")] }], total: null },
+      },
     });
     renderDash();
     const row = await screen.findByText("Viagem");
@@ -222,10 +230,7 @@ describe("DashboardPage — valores do card com milhar e casas da moeda", () => 
     ["USD", "US\\$"],
     ["EUR", "€"],
   ])("base %s", async (code, symbol) => {
-    serve({
-      baseCurrency: code,
-      summary: { ...defaultSummary(), total_income: 30000, total_expenses: 29876.54, balance: 123.46, total_transactions: 1235 },
-    });
+    serve({ baseCurrency: code, totalIncome: 30000, spent: 29876.54 });
     renderDash();
     await waitUnderLoad(() => expect(screen.getByTestId("overview-saiu").textContent).toMatch(new RegExp(`^${symbol} 29\\.876,54$`)));
     expect(screen.getByTestId("overview-entrou").textContent).toMatch(new RegExp(`^${symbol} 30\\.000,00$`));

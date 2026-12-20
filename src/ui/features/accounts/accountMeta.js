@@ -1,4 +1,6 @@
-import { T } from "../../tokens";
+import React from "react";
+import { Coins, Hexagon, Landmark, TrendingUp, Wallet } from "lucide-react";
+import { RADIUS, T, colorTone } from "../../tokens";
 import { formatMoney as formatarDinheiro } from "../../money/formatMoney.js";
 import { currencyInfo, offeredCurrencies } from "../../money/currencyRegistry.js";
 
@@ -20,6 +22,37 @@ const META = {
 
 export function accountMeta(type) {
   return META[type] || META.wallet;
+}
+
+/** Conta da carteira (instituição): `investment` e `crypto`. Nunca entra no saldo disponível (P2, R-MC1). */
+export const isPortfolioAccountType = (type) => type === "investment" || type === "crypto";
+
+/**
+ * B3 §2: ícone de tipo da conta (quadrado 32, `RADIUS.control`), fundo `colorTone(base, "tint")` e traço
+ * `colorTone(base, "strong")` de 16 px. O emoji de `META` não aparece nesta tela (Q-B3-8: ícone de tipo sempre).
+ */
+const TYPE_ICON = {
+  checking: { base: T.purple, Icon: Landmark },
+  savings: { base: T.green, Icon: Coins },
+  wallet: { base: T.categoryNeutral, Icon: Wallet },
+  investment: { base: T.blue, Icon: TrendingUp },
+  crypto: { base: T.teal, Icon: Hexagon },
+};
+
+/** As cores de fundo e de traço do ícone de um tipo de conta (as de `colorTone`, sem hex solto). */
+export function accountTypeTones(type) {
+  const spec = TYPE_ICON[type] ?? TYPE_ICON.wallet;
+  return { background: colorTone(spec.base, "tint"), stroke: colorTone(spec.base, "strong") };
+}
+
+export function AccountTypeIcon({ type, size = 32 }) {
+  const spec = TYPE_ICON[type] ?? TYPE_ICON.wallet;
+  const { background, stroke } = accountTypeTones(type);
+  return React.createElement(
+    "span",
+    { "data-account-icon": type, "aria-hidden": "true", style: { width: size, height: size, flex: `0 0 ${size}px`, borderRadius: RADIUS.control, display: "grid", placeItems: "center", background } },
+    React.createElement(spec.Icon, { size: 16, color: stroke, strokeWidth: 2 }),
+  );
 }
 
 /** Swatches de cor (hex) e ícones para o formulário de conta. */

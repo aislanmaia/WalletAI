@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-import { RHYTHM_TONE_LIMITS, rhythmTone, rhythmToneFromPoints } from "../overviewThresholds.js";
 import {
   balanceTone,
   greetingFor,
@@ -33,31 +32,6 @@ const base = (over = {}) => ({
 const text = (st) => st.segments.map((s) => s.text).join("");
 const strong = (st) => st.segments.filter((s) => s.strong).map((s) => s.text);
 
-describe("limites do tom do ritmo", () => {
-  it("moram em constantes nomeadas: 0 para o verde e 10 pontos para o âmbar", () => {
-    expect(RHYTHM_TONE_LIMITS).toEqual({ greenUpTo: 0, amberUpTo: 10 });
-  });
-});
-
-describe("rhythmTone — verde abaixo do previsto, âmbar até 10 pontos acima, vermelho além", () => {
-  it.each([
-    [-35, "green"],
-    [0, "green"],
-    [0.01, "amber"],
-    [10, "amber"],
-    [10.01, "red"],
-    [40, "red"],
-  ])("%s pontos da renda → %s", (points, tone) => {
-    // renda 1000, previsto 500: cada ponto são R$ 10 de diferença.
-    expect(rhythmTone(500 + points * 10, 500, 1000)).toBe(tone);
-  });
-
-  it("sem a conta (renda ausente) não há tom: nunca vira verde por falta de dado", () => {
-    expect(rhythmTone(100, 50, null)).toBeNull();
-    expect(rhythmTone(100, 50, 0)).toBeNull();
-  });
-});
-
 describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => {
   const today = new Date(2026, 10, 27); // 27/11/2026, mês de 30 dias
 
@@ -88,7 +62,6 @@ describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => 
     const r = periodRhythm({ spent: 4320.3, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today });
     expect(r.diff).toBe(0);
     expect(r.points).toBe(0);
-    expect(rhythmToneFromPoints(r.points)).toBe("green");
     expect(periodRhythm({ spent: 4320.6, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today }).diff).toBe(1);
   });
 

@@ -170,7 +170,10 @@ export const streamConsultantPortfolioExpenseAnalysis = async (
 };
 
 export const getConsultantPortfolioCategoryContributors = async (
-  params: { category_name: string; date_start: string; date_end: string; limit?: number; offset?: number },
+  params: { date_start: string; date_end: string; limit?: number; offset?: number } & (
+    | { category_key: string; category_name?: never }
+    | { category_name: string; category_key?: never }
+  ),
 ): Promise<ConsultantPortfolioCategoryContributorsResponse> => {
   const response = await apiClient.get<ConsultantPortfolioCategoryContributorsResponse>(
     '/consultant/expenses-distribution/contributors', { params },

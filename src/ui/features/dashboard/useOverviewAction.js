@@ -38,7 +38,7 @@ export function useOverviewAction(vm) {
           setPending(true);
           try {
             // A mesma leitura do card e dos avisos: pagar aqui atualiza os três.
-            if (await invoices.markPaid(due.entry, { reportError: false })) {
+            if (await invoices.markPaid(due.entry, { reportError: false, announce: true })) {
               refetch();
               // Pagar a fatura mexe no saldo das contas: sem isto o card seguiria com o número de antes.
               reloadAccounts?.();

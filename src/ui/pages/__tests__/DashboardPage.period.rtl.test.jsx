@@ -6,20 +6,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
-import {
-  FAKE_TODAY,
-  apiAccountBalance,
-  balanceSummary,
-  dashboardApi,
-  defaultSummary,
-} from "../../../test/fakeDashboardApi.js";
+import { APRIL_TODAY as FAKE_TODAY, balanceOf, periodApi } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 
 /**
  * Seletor de período na Visão Geral (#370): fica na linha da saudação, à direita, mostra os
  * dias exatos e o estado, e as setas ‹ › trocam o período que a tela consulta. API dublada
- * pela rede (MSW), hook de dados REAL. Relógio (só `Date`): 15/04/2026 10:00.
+ * pela rede (MSW), hook de dados REAL. Relógio (só `Date`): 15/04/2026 10:00. A tela consulta o período numa chamada só
+ * (`GET /v1/overview?date_start&date_end`): os testes olham o intervalo de cada pedido.
  */
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -33,7 +28,9 @@ vi.mock("recharts", () => ({
 }));
 
 const server = setupServer();
+/** Os intervalos pedidos ao `/v1/overview`, na ordem. */
 let summaryRequests = [];
+let api;
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
@@ -43,25 +40,19 @@ beforeEach(() => {
   vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
   summaryRequests = [];
+  serveAt("2026-04-15");
+});
+/** O servidor responde ao dia da organização (`today`): ao virar o dia, troca-se a resposta. */
+function serveAt(today) {
+  api = periodApi({ today, declaredIncome: 4800, over: { balance: balanceOf({ accounts: [{ id: "a0", name: "Conta corrente", institution: "Banco", balance: 5000 }], atDate: today }) } });
+  server.resetHandlers(...api.handlers);
+  server.events.removeAllListeners();
   server.events.on("request:start", ({ request }) => {
     const u = new URL(request.url);
-    // O resumo do PERÍODO (o de um dia só é a receita de hoje).
-    if (u.pathname.endsWith("/transactions/summary") && u.searchParams.get("date_start") !== u.searchParams.get("date_end")) {
-      summaryRequests.push([u.searchParams.get("date_start"), u.searchParams.get("date_end")]);
-    }
+    if (u.pathname.endsWith("/overview")) summaryRequests.push([u.searchParams.get("date_start"), u.searchParams.get("date_end")]);
   });
-  const api = dashboardApi({
-    summary: { ...defaultSummary(), total_transactions: 3 },
-    balanceSummary: balanceSummary(5000),
-    orgBalances: {
-      as_of: "2026-04-15T12:00:00",
-      total: { amount: "5000", currency: "BRL" },
-      accounts: [apiAccountBalance({ id: "a0", name: "Conta corrente", balance: 5000, currency: "BRL" })],
-    },
-    accounts: [{ id: "a0", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
-  });
-  server.resetHandlers(...api.handlers);
-});
+}
+
 afterEach(() => {
   server.events.removeAllListeners();
   server.resetHandlers();
@@ -74,7 +65,6 @@ const baseProps = {
   stateCtrl: { mounted: true, isMobile: false },
   dataMode: "live",
   organizationId: "org-period",
-  declaredMonthlyIncome: 4800,
   onNewTx: vi.fn(),
 };
 
@@ -128,8 +118,8 @@ describe("seletor de período na Visão Geral", () => {
     await waitFor(() => expect(trigger()).toHaveTextContent("Abril"));
     expect(trigger()).not.toHaveTextContent("Este mês");
     expect(trigger()).toHaveTextContent("01/04 – 15/04 · em andamento");
-    // O mês inteiro e, junto, o recorte "até hoje" (os números do card são os de data <= hoje).
-    await waitFor(() => expect(summaryRequests.slice(-2)).toEqual(expect.arrayContaining([["2026-04-01", "2026-04-30"], ["2026-04-01", "2026-04-15"]])));
+    // Um pedido só, o do mês inteiro: o recorte "até hoje" dos números do card agora vem do servidor (`totals.up_to`), na mesma resposta.
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
     expect(screen.getByRole("button", { name: /Próximo período/ })).toBeDisabled();
   });
 
@@ -142,11 +132,11 @@ describe("seletor de período na Visão Geral", () => {
     first.unmount();
     vi.setSystemTime(deviceAheadOfOrg(new Date(2026, 3, 16, 10, 0, 0)));
     summaryRequests = [];
+    serveAt("2026-04-16");
     await renderDash();
     expect(trigger()).toHaveTextContent("Abril");
     expect(trigger()).toHaveTextContent("01/04 – 16/04 · em andamento");
-    // O mês inteiro e, junto, o recorte "até hoje" (os números do card são os de data <= hoje).
-    await waitFor(() => expect(summaryRequests.slice(-2)).toEqual(expect.arrayContaining([["2026-04-01", "2026-04-30"], ["2026-04-01", "2026-04-16"]])));
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
   });
 
   it("o Personalizado só muda a tela no Aplicar", async () => {

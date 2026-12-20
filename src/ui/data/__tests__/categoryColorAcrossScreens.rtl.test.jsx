@@ -7,14 +7,16 @@
    - Transações: `GET /v1/transactions` → `mapApiTransactionToUi` → `TxRow` (cor do chip lida no DOM);
    - Resumo do recorte do cartão: `GET /v1/tags/categories` → `mapCategoryCatalogForUi` → `categoryColorResolver`
      → `summaryLegendRows` (as `rows` do Extrato) → `CardTransactionsSummary` (cor do ponto lida no DOM; o resumo da API só traz o nome);
-   - Visão Geral (Gastos por categoria): transações + `/analytics/by-category` → `buildDashboardCategoryRows`;
+   - Visão Geral (Para onde foi): `spending_by_category` de `GET /v1/overview` → `buildOverviewScreen` → `WhereItWentSection` (cor da barra lida no DOM);
    - Relatórios (composição): `/analytics/by-category` → `buildCategoryComposition`. */
 
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import { buildDashboardCategoryRows } from "../../features/dashboard/useDashboardData.js";
+import { WhereItWentSection } from "../../features/dashboard/WhereItWentSection.jsx";
+import { buildOverviewScreen } from "../../features/dashboard/overviewScreen.js";
+import { categoryRow, overviewResponse } from "../../../test/fakeOverviewApi.js";
 import { CardTransactionsSummary } from "../../features/cardTransactions/CardTransactionsSummary.jsx";
 import { categoryColorResolver, summaryLegendRows } from "../../features/cardTransactions/cardTransactionsModel.js";
 import { TxRow } from "../../pages/TransacoesPage.jsx";
@@ -74,15 +76,32 @@ function colorsOnEveryScreen(category) {
   const cardDot = dot.style.background;
   cleanup();
 
-  // Visão Geral: linha vinda das transações e linha só da API (período sem transações carregadas).
-  const [fromTx] = buildDashboardCategoryRows([apiTx], "2026-11-01", "2026-11-30", [byCategory], new Map(), "BRL", []);
-  const [fromApi] = buildDashboardCategoryRows([], "2026-11-01", "2026-11-30", [byCategory], new Map(), "BRL", []);
+  // Visão Geral: a linha de "Para onde foi" que a resposta do overview traz (a cor é a que o servidor manda, ou, sem ela,
+  // a chave do sistema); a barra desenhada é lida no DOM.
+  const overview = overviewResponse({
+    spending_by_category: { rows: [{ ...categoryRow({ tagId: category.id, name: category.label, amount: 40, color: category.color }), system_key: category.systemKey }] },
+  });
+  const fmt = (v) => String(v);
+  const screenModel = buildOverviewScreen(overview, {
+    organizationId: "org-1", todayYmd: "2026-12-15", baseCode: "BRL", appliedRange: { start: "2026-12-01", end: "2026-12-31" },
+    fmtAbs: fmt, fmtSgn: fmt, fmtRowAbs: fmt, wholeMoney: fmt, budgetsFailed: false, retryBudgets: () => {},
+  });
+  render(<WhereItWentSection vm={{
+    isMobile: false, organizationId: "org-1", shapeOrgId: "org-1", dimStyle: {}, retry: {}, onNav: () => {}, onNewTx: () => {},
+    sections: { where: "ready" }, categoryData: screenModel.categories.rows, categoryTotals: screenModel.categories,
+    categoriesReceipt: screenModel.categories.receipt, fmtRowAbs: fmt, fmtRowSgn: fmt, appliedRange: { start: "2026-12-01", end: "2026-12-31" },
+    labelRange: { start: "2026-12-01", end: "2026-12-31" }, apiDataEnabled: true, transactionsRefreshToken: 0,
+    budgets: null, budgetsFailed: false,
+  }} />);
+  const overviewBar = screen.getByTestId("where-bar").style.background;
+  const overviewName = screenModel.categories.rows[0].name;
+  cleanup();
 
   // Relatórios: composição.
   const [report] = buildCategoryComposition([byCategory]);
 
-  return { chip, cardDot, dashboardFromTx: rgb(fromTx.color), dashboardFromApi: rgb(fromApi.color), report: rgb(report.color),
-    names: [fromTx.name, fromApi.name, report.name] };
+  return { chip, cardDot, overview: overviewBar, report: rgb(report.color),
+    names: [overviewName, report.name] };
 }
 
 describe("uma categoria, uma cor em toda tela", () => {
@@ -91,8 +110,8 @@ describe("uma categoria, uma cor em toda tela", () => {
       id: "cat-h", name: "Health", label: "Saude da Familia QA", systemKey: "health", color: "#DC2626", isDefault: true,
     });
     const red = rgb("#DC2626");
-    expect(seen).toEqual({ chip: red, cardDot: red, dashboardFromTx: red, dashboardFromApi: red, report: red,
-      names: ["Saude da Familia QA", "Saude da Familia QA", "Saude da Familia QA"] });
+    expect(seen).toEqual({ chip: red, cardDot: red, overview: red, report: red,
+      names: ["Saude da Familia QA", "Saude da Familia QA"] });
   });
 
   it("Saúde renomeada numa resposta sem cor própria: a chave do sistema dá a mesma cor nas telas todas", () => {
@@ -100,7 +119,7 @@ describe("uma categoria, uma cor em toda tela", () => {
       id: "cat-h", name: "Health", label: "Saude da Familia QA", systemKey: "health", color: null, isDefault: true,
     });
     const red = rgb("#DC2626");
-    expect([seen.chip, seen.cardDot, seen.dashboardFromTx, seen.dashboardFromApi, seen.report]).toEqual([red, red, red, red, red]);
+    expect([seen.chip, seen.cardDot, seen.overview, seen.report]).toEqual([red, red, red, red]);
   });
 
   it("categoria do sistema com a cor editada pela pessoa: a cor editada nas telas todas, não a do catálogo", () => {
@@ -108,8 +127,8 @@ describe("uma categoria, uma cor em toda tela", () => {
     const seen = colorsOnEveryScreen({
       id: "cat-t", name: "Transport", label: "Transporte", systemKey: "transport", color: "#7E22CE", isDefault: true,
     });
-    expect([seen.chip, seen.cardDot, seen.dashboardFromTx, seen.dashboardFromApi, seen.report])
-      .toEqual([edited, edited, edited, edited, edited]);
+    expect([seen.chip, seen.cardDot, seen.overview, seen.report])
+      .toEqual([edited, edited, edited, edited]);
     expect(seen.chip).not.toBe(rgb("#2563EB")); // a cor de Transporte do catálogo
   });
 
@@ -118,8 +137,8 @@ describe("uma categoria, uma cor em toda tela", () => {
     const seen = colorsOnEveryScreen({
       id: "cat-pet", name: "Pet da Casa", label: "Pet da Casa", systemKey: null, color: "#0F766E", isDefault: false,
     });
-    expect([seen.chip, seen.cardDot, seen.dashboardFromTx, seen.dashboardFromApi, seen.report])
-      .toEqual([own, own, own, own, own]);
+    expect([seen.chip, seen.cardDot, seen.overview, seen.report])
+      .toEqual([own, own, own, own]);
     expect(seen.chip).not.toBe(rgb("#374151")); // o cinza de antes nas Transações
   });
 });

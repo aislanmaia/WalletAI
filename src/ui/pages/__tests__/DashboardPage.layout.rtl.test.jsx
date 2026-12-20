@@ -4,9 +4,9 @@ import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
-import { http, HttpResponse } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
-import { FAKE_TODAY, apiCategory, dashboardApi } from "../../../test/fakeDashboardApi.js";
+import { categoryRow, invoiceItem, money } from "../../../test/fakeOverviewApi.js";
+import { APRIL_TODAY as FAKE_TODAY, periodApi, upcomingItem } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -67,18 +67,40 @@ const props = {
   onNewTx: vi.fn(),
 };
 
-const proj = (series_id, date, description, amount) => ({
-  series_id, date, value: { amount, currency: "BRL" }, type: "expense", description, category: "casa",
-});
+/** Um próximo débito do servidor (`upcoming_recurring.items`). */
+const proj = (series_id, date, description, amount) => upcomingItem({ id: series_id, date, description, value: Number(amount) });
 const WITH_UPCOMING = [proj("aluguel", "2026-04-17", "Aluguel", "1800.00")];
 let api;
 
-function serve(projection = WITH_UPCOMING, extra = {}) {
-  api = dashboardApi({ categories: [apiCategory({ id: "c1", name: "Alimentação", total: 100, color: "#10B981" })], projection, ...extra });
-  server.resetHandlers(
-    http.get("*/v1/budgets", () => HttpResponse.json({ budgets: [], summary: {} })),
-    ...api.handlers,
-  );
+/** Um cartão e a fatura dele (vence em `due`), no formato de `invoices_due.items`. */
+const invoiceOf = (card, { due, closing, amount }) => invoiceItem({
+  card_id: card.id,
+  public_id: `00000000-0000-4000-8000-00000000000${card.id}`,
+  card_description: card.description,
+  brand: card.brand,
+  last4: card.last4,
+  short_name_needs_last4: false,
+  invoice_month: "2026-04",
+  due_date: due,
+  closing_date: closing,
+  amount: money(amount),
+  status: "closed",
+  days_until_due: 5,
+});
+const invoicesDue = (items) => (items.length === 0
+  ? { state: "no_card", card_count: 0, failed_card_count: 0, items: [], total_due_by_currency: [], failed_cards: [] }
+  : { state: "has_due", card_count: items.length, failed_card_count: 0, items, total_due_by_currency: [money(items.reduce((sum, i) => sum + Number(i.amount.amount), 0))], failed_cards: [] });
+
+/** `apiExtra.cards`/`closedInvoices` viram `invoices_due`: sem cartões, "sem cartão"; com cartões, uma fatura por cartão. */
+function serve(projection = WITH_UPCOMING, { invoices = [] } = {}) {
+  api = periodApi({
+    over: {
+      spending_by_category: { rows: [categoryRow({ tagId: "c1", name: "Alimentação", amount: 100, color: "#10B981", share: 100 })], total: money(100) },
+      upcoming_recurring: { items: projection ?? [], total_by_currency: projection?.length ? [money(projection.reduce((sum, i) => sum + Number(i.amount.amount), 0))] : [] },
+      invoices_due: invoicesDue(invoices),
+    },
+  });
+  server.resetHandlers(...api.handlers);
 }
 
 const INV = <div data-testid="slot-inv">FAT</div>;
@@ -91,7 +113,7 @@ async function renderAt(width, extra = {}, projection = WITH_UPCOMING, apiExtra 
   await screen.findByTestId("where-it-went");
   if (projection && projection.length > 0 && !("upcoming" in (extra.slots ?? {}))) await screen.findByTestId("upcoming-14-days");
   else {
-    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
+    await waitFor(() => expect(api.calls.overview.length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 120));
   }
   return screen.getByTestId("dashboard-page");
@@ -141,11 +163,12 @@ describe("grade da Visão Geral", () => {
     expect(shapes[2]).toEqual(shapes[0]);
   });
 
+  const CARD = { id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" };
   const CARD2 = { id: 8, description: "Loja", brand: "Master", last4: "1111", currency: "BRL" };
-  const FAT2 = {
-    7: { "2026-04": { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } },
-    8: { "2026-04": { month: "2026-04", due_date: "2026-04-22", closing_date: "2026-04-12", status: "closed", total_amount: { amount: "20.00", currency: "BRL" } } },
-  };
+  const FAT2 = [
+    invoiceOf(CARD, { due: "2026-04-20", closing: "2026-04-10", amount: 10 }),
+    invoiceOf(CARD2, { due: "2026-04-22", closing: "2026-04-12", amount: 20 }),
+  ];
   const MANY = ["17", "18", "19", "20", "21"].map((d) => proj(`s${d}`, `2026-04-${d}`, `Conta ${d}`, "10.00"));
   const resize = async (w) => {
     contentWidth = w;
@@ -153,7 +176,7 @@ describe("grade da Visão Geral", () => {
   };
 
   it("trocar de faixa não remonta os cards: detalhes de 'Para onde foi', 'Ver mais' dos próximos e a fatura selecionada continuam como estavam", async () => {
-    const root = await renderAt(1164, {}, MANY, { cards: [CARD, CARD2], closedInvoices: FAT2 });
+    const root = await renderAt(1164, {}, MANY, { invoices: FAT2 });
     await screen.findByTestId("invoices-card");
     const where = screen.getByTestId("where-it-went");
     const upcoming = screen.getByTestId("upcoming-14-days");
@@ -193,46 +216,45 @@ describe("grade da Visão Geral", () => {
   });
 
   it("projeção vazia + sem faturas (API vazia): o card de faturas fica (sem cartão), os próximos não; 7 + 5 em larga e where + invoices em duas colunas", async () => {
-    await renderAt(1700, {}, [], { invoices: {} });
+    await renderAt(1700, {}, [], {});
     await screen.findByTestId("invoices-no-card");
     expect(cellKeys()).toEqual(["rhythm", "recent", "where", "invoices"]);
     expect([col("recent"), col("invoices")]).toEqual(["1 / 8", "8 / 13"]);
     expect(screen.queryByTestId("upcoming-14-days")).toBeNull();
     cleanup();
-    const root = await renderAt(1164, {}, [], { invoices: {} });
+    const root = await renderAt(1164, {}, [], {});
     await screen.findByTestId("invoices-no-card");
     const side = root.querySelector("[data-dash-col=side]");
     expect([...side.querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where", "invoices"]);
     expect(root.querySelectorAll("[data-dash-cell]:empty")).toHaveLength(0);
   });
 
-  const CARD = { id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" };
-  const FATURA = { 7: { "2026-04": { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } } };
+  const FATURA = [invoiceOf(CARD, { due: "2026-04-20", closing: "2026-04-10", amount: 10 })];
 
   it("API com faturas e com próximos: as cinco células, 5+4+3 embaixo (sem slot, pelo hasContent de cada card)", async () => {
-    await renderAt(1700, {}, WITH_UPCOMING, { cards: [CARD], closedInvoices: FATURA });
+    await renderAt(1700, {}, WITH_UPCOMING, { invoices: FATURA });
     await screen.findByTestId("invoices-slot");
     expect(cellKeys()).toEqual(["rhythm", "recent", "where", "invoices", "upcoming"]);
     expect([col("recent"), col("invoices"), col("upcoming")]).toEqual(["1 / 6", "6 / 10", "10 / 13"]);
   });
 
   it("API sem cartões e sem próximos: só o card de faturas (sem cartão) além do básico; nenhuma célula de próximos", async () => {
-    await renderAt(1700, {}, [], { cards: [] });
+    await renderAt(1700, {}, [], {});
     await screen.findByTestId("invoices-no-card");
     expect(cellKeys()).toEqual(["rhythm", "recent", "where", "invoices"]);
     expect(col("recent")).toBe("1 / 8");
     cleanup();
-    const root = await renderAt(1164, {}, [], { cards: [] });
+    const root = await renderAt(1164, {}, [], {});
     await screen.findByTestId("invoices-no-card");
     expect([...root.querySelector("[data-dash-col=side]").querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where", "invoices"]);
   });
 
   it("API só com faturas (projeção vazia): transações 7 + faturas 5; em duas colunas a lateral empilha onde foi + faturas", async () => {
-    await renderAt(1700, {}, [], { cards: [CARD], closedInvoices: FATURA });
+    await renderAt(1700, {}, [], { invoices: FATURA });
     await screen.findByTestId("invoices-slot");
     expect([col("recent"), col("invoices")]).toEqual(["1 / 8", "8 / 13"]);
     cleanup();
-    const root = await renderAt(1164, {}, [], { cards: [CARD], closedInvoices: FATURA });
+    const root = await renderAt(1164, {}, [], { invoices: FATURA });
     await screen.findByTestId("invoices-slot");
     expect([...root.querySelector("[data-dash-col=side]").querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where", "invoices"]);
   });

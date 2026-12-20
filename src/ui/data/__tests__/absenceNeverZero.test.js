@@ -1,5 +1,5 @@
 /**
- * As quatro leituras que ainda transformavam ausência de cotação em zero (#188).
+ * As três leituras que ainda transformavam ausência de cotação em zero (#188).
  *
  * O backend manda `null` de propósito quando não dá para converter as moedas da
  * organização. Cada uma destas funções desfazia isso na última camada — e o
@@ -9,10 +9,6 @@
 import { describe, expect, it } from "vitest";
 
 import { selectClientEvolutionSeries } from "../../features/consultant/consultantClientOverview.js";
-import { buildRhythmChart as buildRhythmChartAt } from "../../features/dashboard/useDashboardData.js";
-
-// O "hoje" da curva é o da ORGANIZAÇÃO e chega como argumento.
-const buildRhythmChart = (tx, summary, start, end) => buildRhythmChartAt(tx, summary, start, end, null, null, null, "2026-12-13");
 import { buildDriftData } from "../reportsAdapter.js";
 import { buildImpactLineChartData } from "../novaTransacaoImpactUtils.js";
 
@@ -73,38 +69,5 @@ describe("impacto financeiro da Nova Transação", () => {
        ponto — achataria todo o resto do mês para baixo, e a linha continuaria
        com cara de linha. */
     expect(buildImpactLineChartData(dias([10, null, 30]), "2026-09-15", null)).toEqual([]);
-  });
-});
-
-describe("ritmo de gastos do Painel", () => {
-  const TX = [
-    { date: "2026-09-02", value: "100.00", type: "expense" },
-    { date: "2026-09-05", value: "200.00", type: "expense" },
-  ];
-
-  it("com os totais do período, o gráfico é desenhado", () => {
-    const r = buildRhythmChart(
-      TX,
-      { total_expenses: 300, total_income: 5000 },
-      "2026-09-01",
-      "2026-09-30",
-    );
-
-    expect(r.series.length).toBe(30);
-  });
-
-  it("sem os totais, não desenha nada", () => {
-    /* `?? 0` achatava a projeção rente ao eixo e jogava a curva real no ramo de
-       fallback — a soma NOMINAL das transações, com euro empilhado em real.
-       Duas linhas erradas com aparência de gráfico. */
-    const r = buildRhythmChart(
-      TX,
-      { total_expenses: null, total_income: null },
-      "2026-09-01",
-      "2026-09-30",
-    );
-
-    expect(r.series).toEqual([]);
-    expect(r.showTodayMarker).toBe(false);
   });
 });

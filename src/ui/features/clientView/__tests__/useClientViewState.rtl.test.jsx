@@ -6,7 +6,7 @@ vi.mock("../../../../api/organizations", () => ({ getOrganization: vi.fn() }));
 
 import { ACCESS_DENIED_EVENT } from "../../../../api/accessEvents";
 import { getOrganization } from "../../../../api/organizations";
-import { readDashboardCache, writeDashboardCache } from "../../dashboard/dashboardCache.js";
+import { readCachedBaseCurrency, writeCachedBaseCurrency } from "../../dashboard/dashboardCache.js";
 import { readShape, writeShape } from "../../dashboard/dashboardShape.js";
 import { useClientViewState } from "../useClientViewState.js";
 
@@ -127,10 +127,10 @@ describe("useClientViewState", () => {
     writeShape("own", { accounts: 3 });
     const { result, rerender } = mount();
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    writeDashboardCache("cli", "2026-11-01", "2026-11-30", { token: 0 });
+    writeCachedBaseCurrency("cli", "BRL");
     writeShape("cli", { accounts: 4 });
     rerender({ pathname: "/consultant", current: { ...session, viewedClient: null } });
-    expect(readDashboardCache("cli", "2026-11-01", "2026-11-30")).toBeNull();
+    expect(readCachedBaseCurrency("cli")).toBeNull();
     expect(window.localStorage.getItem("fincla:vg-shape:cli")).toBeNull();
     expect(readShape("own").accounts).toBe(3);
   });

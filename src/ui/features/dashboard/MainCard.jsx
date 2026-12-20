@@ -420,6 +420,8 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   // Sem lançamentos a barra "0 de renda" compararia um gasto que não existe (#383); o convite acima fica.
   if (isPeriodWithoutActivity) return null;
   if (skeleton) return skelBar;
+  // O ritmo da renda falhou (os totais vieram): erro e nova tentativa próprios, não uma barra sem marca nem tom.
+  if (vm.sections?.pace === "error") return <SectionError text="Não foi possível carregar o ritmo da renda." onRetry={vm.retry?.pace} minHeight={isMobile ? 48 : 40} />;
   const periodIncome = pace?.periodIncome ?? monthlyIncome;
   const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;
   const markPct = pace ? Math.min(100, Math.max(0, (pace.expected / pace.periodIncome) * 100)) : null;

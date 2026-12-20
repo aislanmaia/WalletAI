@@ -223,7 +223,7 @@ function CardTitle({ mobile, side, id, right = null }) {
 }
 
 /**
- * Card "Faturas dos cartões" (#374), autocontido: lê `vm.invoices` (`useInvoicesOverview`),
+ * Card "Faturas dos cartões" (#374), autocontido: lê `vm.invoices` (montado a partir de `invoices_due` do `/v1/overview`),
  * `vm.isMobile`, `vm.onNav`, `vm.todayYmd`. Está SEMPRE na tela (com organização): carregando, com faturas,
  * sem cartão, sem fatura a pagar, com erro ou com falha parcial (`invoicesCardState`).
  * Marcar como paga mexe no saldo das contas: `vm.onInvoicePaidChanged` recarrega o resto da tela.

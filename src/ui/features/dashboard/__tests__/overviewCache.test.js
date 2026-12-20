@@ -6,6 +6,7 @@ import {
   overviewCacheGeneration,
   overviewKey,
   readOverviewCache,
+  readOverviewFor,
   sectionsKey,
   writeOverviewCache,
 } from "../overviewCache.js";
@@ -84,5 +85,28 @@ describe("overviewCache", () => {
     for (let i = 0; i < 30; i += 1) writeOverviewCache(overviewKey(req({ dateEnd: `d${i}` })), full("o1", String(i)));
     expect(readOverviewCache(overviewKey(req({ dateEnd: "d0" })))).toBeNull();
     expect(readOverviewCache(overviewKey(req({ dateEnd: "d29" })))).not.toBeNull();
+  });
+});
+
+describe("carimbo da entrada (token, moeda base, dia)", () => {
+  const stamp = { token: 1, currency: "BRL", day: "2026-12-17" };
+  const key = overviewKey(req());
+  beforeEach(() => {
+    clearOverviewCache();
+    writeOverviewCache(key, full("o1"), undefined, stamp);
+  });
+
+  it("mesmo carimbo: vale como atual", () => {
+    expect(readOverviewFor(key, stamp)).toMatchObject({ stale: false });
+  });
+  it("outro token ou outra moeda base: volta, mas como `stale`", () => {
+    expect(readOverviewFor(key, { ...stamp, token: 2 })).toMatchObject({ stale: true });
+    expect(readOverviewFor(key, { ...stamp, currency: "USD" })).toMatchObject({ stale: true });
+  });
+  it("moeda ainda desconhecida não conta como outra moeda", () => {
+    expect(readOverviewFor(key, { ...stamp, currency: null })).toMatchObject({ stale: false });
+  });
+  it("outro dia: a entrada não vale, nem como quadro", () => {
+    expect(readOverviewFor(key, { ...stamp, day: "2026-12-18" })).toBeNull();
   });
 });

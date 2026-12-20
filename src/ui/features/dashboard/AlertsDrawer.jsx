@@ -5,13 +5,11 @@ import { SideDrawer } from "../../components/SideDrawer.jsx";
 import { SPACE, T } from "../../tokens";
 import { InvoiceDetail } from "./InvoicesCard.jsx";
 import { AdjustBudgetDialog } from "./AdjustBudgetDialog.jsx";
-import { useCategoryBudgetsState } from "./useCategoryBudgets.js";
 import { G, MONEY } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import { BudgetBody, BudgetHistory, IncomeBody, LEVEL_TONE, LargestTransactions, OverageEffect, ResultBody, RhythmBody, TrendBody } from "./AlertDetailBodies.jsx";
 import { atomicMoney } from "./atomicMoney.jsx";
-import { useBudgetHistory, useBudgetedTagIds } from "./useBudgetHistory.js";
-import { growthRows, monthLabel } from "./overviewDetailFigures.js";
+import { monthLabel } from "./overviewDetailFigures.js";
 import {
   LEVEL_CHIP,
   alertHeadline,
@@ -336,7 +334,7 @@ function AlertDetail({ alert, alerts, month, asOfDate, monthResult, isMobile, ac
  * detalhes montados no FE ("rhythm", "positive", "ontrack_summary"). `rhythm` = a linha do ritmo do card (entra no
  * nível dela e abre o detalhe do ritmo). `onNewTx` abre o lançamento (a ação "Registrar receita" do aviso de falta de receita).
  */
-export function AlertsDrawer({ response, organizationId = null, alertId, isMobile, rhythm = null, onSelect, onClose, onNav, onNewTx = null, invoices = null, todayYmd = "", onInvoicePaidChanged = null }) {
+export function AlertsDrawer({ response, organizationId = null, alertId, isMobile, rhythm = null, onSelect, onClose, onNav, onNewTx = null, invoices = null, budgets: budgetsView = null, todayYmd = "", onInvoicePaidChanged = null }) {
   const alerts = response.alerts;
   // Além dos avisos do servidor, três "detalhes" montados no FE: o ritmo, o positivo e o resumo do Em dia.
   const onTrackItems = alerts.filter((a) => a.level === "on_track");
@@ -362,7 +360,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   };
   // "Ver lançamentos dessas categorias" (D): as mesmas do "Onde mais cresceu", num filtro só.
   const growthIds = alertId === RHYTHM_ID && rhythm?.detail?.currency
-    ? growthRows(alerts, alerts.flatMap((a) => a.on_track_categories ?? []), rhythm.detail.currency).map((g) => g.tagId)
+    ? (rhythm.detail.growth ?? []).map((g) => g.tagId)
     : [];
   const openGrowth = () => {
     const range = rhythm?.detail?.range;
@@ -395,17 +393,13 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   // ponta); as ações esperam essa leitura terminar para entrarem todas de uma vez, na ordem da prancha.
   const isBudgetAlert = Boolean(selected) && (selected.type === "budget_exceeded" || selected.type === "budget_near_limit") && Boolean(selected.category);
   const isTrendAlert = Boolean(selected) && selected.type === "category_above_average" && Boolean(selected.category);
-  const { limits, loaded, failed, retry } = useCategoryBudgetsState({ organizationId, enabled: Boolean(organizationId) && (isBudgetAlert || selected?.type === "positive_budgets"), today: String(response.as_of_date ?? "").slice(0, 10) || undefined });
-  // "Seus últimos meses em X" (só o aviso de orçamento apertado): 3 leituras, e a seção some se faltarem.
-  const historyCache = useRef(new Map());
-  const history = useBudgetHistory({
-    organizationId,
-    tagId: selected?.category?.tag_id,
-    asOfDate: response.as_of_date,
-    enabled: Boolean(organizationId) && selected?.type === "budget_near_limit" && Boolean(selected.budget),
-    cache: historyCache.current,
-  });
-  const budgeted = useBudgetedTagIds({ organizationId, enabled: isTrendAlert });
+  // Orçamentos, histórico e "tem orçamento" vêm da MESMA resposta da tela (`budgets` do overview): nada é lido ao abrir o aviso.
+  const limits = budgetsView?.limits ?? new Map();
+  const { loaded = true, failed = false, retry = () => {} } = budgetsView ?? {};
+  const history = selected?.type === "budget_near_limit" && selected.budget && selected.category
+    ? budgetsView?.historyFor(selected.category.tag_id) ?? { rows: [], loaded: false, failed: false, retry }
+    : { rows: [], loaded: false, failed: false, retry };
+  const budgeted = budgetsView?.budgeted ?? { tagIds: new Set(), loaded: false, failed: false };
   const budgetRef = isBudgetAlert ? limits.get(String(selected.category.tag_id)) ?? null : null;
   const canAdjust = Boolean(budgetRef?.id);
   const actionsReady = !organizationId || (isBudgetAlert ? loaded : true) && (isTrendAlert ? budgeted.loaded : true);

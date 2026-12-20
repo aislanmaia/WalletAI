@@ -6,9 +6,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
-import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
-
-import contract from "../../../api/__fixtures__/overview_alerts.example.json";
+import { FAKE_TODAY, FIXTURE_ORG_ID, alertItem, overviewApi } from "../../../test/fakeOverviewApi.js";
+import { deviceAheadOfOrg } from "../../features/cardHub/__tests__/orgTodayMock.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /** O card principal inteiro é clicável (final-avisos): fora dos botões abre a gaveta, pela regra do "Ver detalhes". */
@@ -28,7 +27,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(FAKE_TODAY);
+  vi.setSystemTime(deviceAheadOfOrg(FAKE_TODAY));
   localStorage.clear();
 });
 afterEach(() => {
@@ -37,25 +36,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const [DELIVERY, LAZER] = contract.overview_alerts.alerts;
+// Os avisos vêm em `alerts.items` do `GET /v1/overview` (o do exemplo: fatura a vencer + orçamento perto do limite).
+const BUDGET = alertItem();
 const onNav = vi.fn();
 
-function serve(overrides = {}) {
-  const api = dashboardApi({
-    summary: { ...defaultSummary(), total_transactions: 3 },
-    balanceSummary: balanceSummary(5000),
-    orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a0", name: "Conta corrente", balance: 5000, currency: "BRL" })] },
-    accounts: [{ id: "a0", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
-    ...overrides,
-  });
+/** `alerts`: os itens do bloco de avisos (omitido = os do exemplo do contrato, 2 avisos de atenção + o de "no ritmo"). */
+function serve({ alerts, income = true } = {}) {
+  const overview = {};
+  if (alerts) overview.alerts = { items: alerts, counts: { urgent: 0, attention: alerts.length, on_track: 0 }, all_clear: false, rhythm_row: null, on_track_summary: null };
+  // Sem renda declarada o servidor não devolve ritmo (`pace` nulo) nem a referência da renda.
+  if (!income) { overview.totals = { income_reference: null }; overview.pace = null; }
+  const api = overviewApi({ overview });
   server.resetHandlers(...api.handlers);
 }
 
-async function renderDash(income = 4800, isMobile = false) {
+async function renderDash(isMobile = false) {
   onNav.mockClear();
   render(
     <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-      <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile }} dataMode="live" organizationId="org-card-click" declaredMonthlyIncome={income} onNewTx={vi.fn()} />
+      <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile }} dataMode="live" organizationId={FIXTURE_ORG_ID} onNewTx={vi.fn()} />
     </FinclaPageContext.Provider>,
   );
   await screen.findByTestId("alerts-card", {}, { timeout: 5000 });
@@ -67,7 +66,7 @@ describe("card principal clicável inteiro", () => {
     ["Entrou", "overview-entrou"],
     ["barra da renda", "overview-income-track"],
   ])("2 avisos ou mais: tocar em %s abre a LISTA; o cursor é pointer", async (_, testId) => {
-    serve({ alerts: [DELIVERY, LAZER] });
+    serve();
     await renderDash();
     expect(screen.getByTestId("dashboard-main-card")).toHaveStyle({ cursor: "pointer" });
     fireEvent.click(screen.getByTestId(testId));
@@ -77,15 +76,15 @@ describe("card principal clicável inteiro", () => {
   });
 
   it("1 aviso só: tocar no saldo abre o detalhe direto", async () => {
-    serve({ alerts: [LAZER] });
-    await renderDash(null);
-    expect(screen.getAllByTestId("alerts-line")).toHaveLength(1);
+    serve({ alerts: [BUDGET], income: false });
+    await renderDash();
+expect(screen.getAllByTestId("alerts-line")).toHaveLength(1);
     fireEvent.click(screen.getByTestId("overview-balance-BRL"));
     expect(await screen.findByTestId("alert-detail", {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("os botões internos mantêm a ação própria e não abrem a gaveta", async () => {
-    serve({ alerts: [DELIVERY, LAZER] });
+    serve();
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "Projeção do mês →" }));
     expect(onNav).toHaveBeenCalledWith("rhythm");
@@ -94,7 +93,7 @@ describe("card principal clicável inteiro", () => {
   });
 
   it("o clique no texto da dica (tooltip) não abre a gaveta", async () => {
-    serve({ alerts: [DELIVERY, LAZER] });
+    serve();
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "O que é a marca na barra" }));
     fireEvent.click(await screen.findByRole("tooltip", {}, { timeout: 5000 }));
@@ -102,8 +101,8 @@ describe("card principal clicável inteiro", () => {
   });
 
   it("toque dentro da folha do celular (portal) não mexe na gaveta: o detalhe aberto continua o detalhe", async () => {
-    serve({ alerts: [DELIVERY, LAZER] });
-    await renderDash(4800, true);
+    serve();
+    await renderDash(true);
     fireEvent.click(screen.getByTestId("overview-balance-BRL"));
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
     const detail = await screen.findByTestId("alert-detail", {}, { timeout: 5000 });
@@ -113,7 +112,7 @@ describe("card principal clicável inteiro", () => {
   });
 
   it("não há botão dentro de botão no card", async () => {
-    serve({ alerts: [DELIVERY, LAZER] });
+    serve();
     await renderDash();
     expect(screen.getByTestId("dashboard-main-card").querySelectorAll("button button")).toHaveLength(0);
   });

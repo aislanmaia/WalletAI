@@ -7,7 +7,7 @@ import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
-import { FAKE_TODAY, apiAccountBalance, apiTransaction, apiCategory, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+import { APRIL_TODAY as FAKE_TODAY, balanceOf, deferred, periodApi } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -40,27 +40,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((r) => { resolve = r; });
-  return { promise, resolve };
-};
+/** A reserva das metas vem no `balance` (`reserved_goals`), junto com o saldo, na mesma resposta. */
+const metas = (name) => balanceOf({ accounts: [{ id: "a1", name: "Conta corrente", institution: "Banco", balance: 5000 }], goals: [{ id: "g1", name, amount: 400 }], reserved: 400 });
 
-const metas = (name) => ({
-  totals: [{ currency: "BRL", amount: 400 }],
-  by_account: [{ account_id: "a1", currency: "BRL", amount: 400 }],
-  by_goal: [{ goal_id: "g1", name, currency: "BRL", amount: 400 }],
-});
-
-const serve = (overrides = {}) => {
-  const api = dashboardApi({
-    summary: { ...defaultSummary(), total_income: 1000, total_expenses: 400, balance: 600, total_transactions: 3 },
-    balanceSummary: balanceSummary(5000, { consolidation: { target_currency: "BRL", rates: [], unavailable: null } }),
-    orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a1", name: "Conta corrente", balance: 5000 })] },
-    accounts: [{ id: "a1", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
-    transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 190.4, category: "Alimentação" })],
-    categories: [apiCategory({ id: "c-alim", name: "Alimentação", total: 190.4 })],
-    ...overrides,
+const serve = ({ balance = null, ...options } = {}) => {
+  const api = periodApi({
+    totalIncome: 1000,
+    spent: 400,
+    declaredIncome: 4800,
+    over: balance ? { balance } : {},
+    ...options,
   });
   server.resetHandlers(...api.handlers);
   return api;
@@ -68,28 +57,28 @@ const serve = (overrides = {}) => {
 
 const tree = (org, token = 0) => (
   <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-    <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={org} declaredMonthlyIncome={4800} onNewTx={vi.fn()} transactionsRefreshToken={token} />
+    <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={org} onNewTx={vi.fn()} transactionsRefreshToken={token} />
   </FinclaPageContext.Provider>
 );
 
 describe("reserva das metas na troca de organização (r2-1)", () => {
-  it("A tem a meta 'Viagem Zeta'; trocando para B com a reserva adiada, em NENHUM render aparece 'Viagem Zeta'", async () => {
-    serve({ reserved: metas("Viagem Zeta") });
+  it("A tem a meta 'Viagem Zeta'; trocando para B com a resposta adiada, em NENHUM render aparece 'Viagem Zeta'", async () => {
+    serve({ balance: metas("Viagem Zeta") });
     const view = render(tree("org-a"));
     await screen.findByText(/Viagem Zeta/, {}, { timeout: 8000 });
 
     const seen = [];
     const obs = new MutationObserver(() => seen.push(document.body.textContent));
     obs.observe(document.body, { subtree: true, childList: true, characterData: true });
-    const reserved = deferred();
-    serve({ reserved: metas("Outra meta"), gates: { reserved: reserved.promise } });
+    const gate = deferred();
+    serve({ balance: metas("Outra meta"), gate: gate.promise });
     view.rerender(tree("org-b"));
     seen.push(document.body.textContent);
     await new Promise((r) => setTimeout(r, 400));
     seen.push(document.body.textContent);
     obs.disconnect();
     expect(seen.filter((t) => t.includes("Viagem Zeta"))).toEqual([]);
-    reserved.resolve();
+    gate.resolve();
     await screen.findByText(/Outra meta/, {}, { timeout: 8000 });
     expect(screen.queryByText(/Viagem Zeta/)).toBeNull();
   }, 30000);

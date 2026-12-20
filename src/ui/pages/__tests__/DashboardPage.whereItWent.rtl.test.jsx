@@ -3,15 +3,16 @@
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
-import { FAKE_TODAY, apiCategory, apiTransaction, dashboardApi } from "../../../test/fakeDashboardApi.js";
+import { categoryRow, money } from "../../../test/fakeOverviewApi.js";
+import { APRIL_TODAY as FAKE_TODAY, periodApi, txItem } from "../../../test/fakeOverviewScreenB.js";
 vi.mock("../../time/useOrganizationToday.js", async () => (await import("../../features/cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
  * "Para onde foi" e "Últimas transações" da Visão Geral, com a API dublada por MSW
- * (hook de dados e página de verdade). Prende VALOR e ORDEM.
+ * (hook de dados e página de verdade). Prende VALOR e ORDEM. O servidor entrega as linhas já ordenadas (maior para menor),
+ * com a fatia (`share_percent`) e o limite do orçamento de cada uma (`budget`, só no mês corrente); a tela escreve o que veio.
  */
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -38,48 +39,34 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** As categorias do mês, JÁ na ordem do servidor (maior para menor), com a fatia que ele calculou. */
 const CATEGORIES = [
-  apiCategory({ id: "c-lazer", name: "Lazer e entretenimento", total: 86, color: "#F59E0B" }),
-  apiCategory({ id: "c-alim", name: "Alimentação", total: 333.1, color: "#10B981" }),
-  apiCategory({ id: "c-trans", name: "Transporte", total: 38.5, color: "#2563EB" }),
-  apiCategory({ id: "c-saude", name: "Saúde", total: 54.8, color: "#7C3AED" }),
+  categoryRow({ tagId: "c-alim", name: "Alimentação", amount: 333.1, color: "#10B981", share: 65 }),
+  categoryRow({ tagId: "c-lazer", name: "Lazer e entretenimento", amount: 86, color: "#F59E0B", share: 17 }),
+  categoryRow({ tagId: "c-saude", name: "Saúde", amount: 54.8, color: "#7C3AED", share: 11 }),
+  categoryRow({ tagId: "c-trans", name: "Transporte", amount: 38.5, color: "#2563EB", share: 8 }),
 ];
+const totalOf = (rows) => money(rows.reduce((sum, r) => sum + Number(r.amount?.amount ?? 0), 0));
 
-function budget(tagId, amount, extra = {}) {
-  return {
-    id: `b-${tagId}`,
-    organization_id: "org-rtl",
-    tag_id: tagId,
-    tag_name: "x",
-    tag_color: null,
-    amount: { amount: String(amount), currency: "BRL" },
-    period_type: "monthly",
-    is_active: true,
-    spent_amount: { amount: "0", currency: "BRL" },
-    remaining_amount: { amount: "0", currency: "BRL" },
-    usage_percent: 0,
-    status: "ok",
-    created_at: "2026-01-01T00:00:00",
-    updated_at: "2026-01-01T00:00:00",
-    start_date: null,
-    end_date: null,
-    ...extra,
-  };
-}
+/** O orçamento de uma linha, no formato do servidor (só vem na linha de quem tem orçamento ativo no mês corrente). */
+const withBudget = (row, limit) => ({ ...row, budget: { budget_id: `b-${row.tag_id}`, limit: money(limit) } });
 
-function serve({ budgets = [], budgetsDown = false, ...overrides } = {}) {
-  const api = dashboardApi(overrides);
-  server.resetHandlers(
-    http.get("*/v1/budgets", () =>
-      budgetsDown
-        ? HttpResponse.json({ detail: "fora do ar" }, { status: 503 })
-        : HttpResponse.json({
-            budgets,
-            summary: { total_budgeted: 0, total_spent: 0, total_remaining: 0, budgets_exceeded: 0, budgets_warning: 0, budgets_ok: 0 },
-          }),
-    ),
-    ...api.handlers,
-  );
+/**
+ * @param {object} [o]
+ * @param {Array} [o.categories]   `spending_by_category.rows`
+ * @param {Array} [o.recent]       `recent_transactions.items`
+ * @param {object} [o.sectionErrors]
+ */
+function serve({ categories = [], recent = [], total, budgetsApply = true, over = {}, ...options } = {}) {
+  const api = periodApi({
+    ...options,
+    over: (q) => ({
+      spending_by_category: { rows: categories, total: total === undefined ? totalOf(categories) : total, total_by_currency: null, budgets_apply: budgetsApply },
+      recent_transactions: { items: recent },
+      ...(typeof over === "function" ? over(q) : over),
+    }),
+  });
+  server.resetHandlers(...api.handlers);
   return api;
 }
 
@@ -126,7 +113,8 @@ describe("Para onde foi", () => {
   });
 
   it("mostra 'R$ x de R$ limite' só na categoria com orçamento; as outras não ganham limite", async () => {
-    serve({ categories: CATEGORIES, budgets: [budget("c-alim", 500), budget("c-saude", 80, { is_active: false })] });
+    // O servidor só põe o limite na linha de quem tem orçamento ATIVO (o orçamento inativo de Saúde não vem).
+    serve({ categories: [withBudget(CATEGORIES[0], 500), ...CATEGORIES.slice(1)] });
     await renderDash();
     const card = screen.getByTestId("where-it-went");
     await waitFor(() => expect(rowTexts(card)[0]).toBe("Alimentação R$ 333,10 de R$ 500,00"));
@@ -138,7 +126,8 @@ describe("Para onde foi", () => {
   });
 
   it("com o orçamento fora do ar, segue sem limite (nada inventado)", async () => {
-    serve({ categories: CATEGORIES, budgetsDown: true });
+    // Os orçamentos falharam no servidor: a seção vem com erro e as linhas chegam sem limite.
+    serve({ categories: CATEGORIES, sectionErrors: { budgets: "piece_failed" } });
     await renderDash();
     const card = screen.getByTestId("where-it-went");
     await waitFor(() => expect(rowTexts(card)).toHaveLength(4));
@@ -148,8 +137,8 @@ describe("Para onde foi", () => {
 
   it("período passado com orçamento: sem limite (o limite é do mês corrente)", async () => {
     storePeriod("mes_passado");
-    // o fake responde `prevCategories` para qualquer período que não seja abril
-    serve({ prevCategories: CATEGORIES, budgets: [budget("c-alim", 500)] });
+    // Fora do mês corrente o servidor não aplica orçamento (`budgets_apply: false`): as linhas chegam sem limite.
+    serve({ categories: CATEGORIES, budgetsApply: false });
     await renderDash();
     const card = screen.getByTestId("where-it-went");
     await waitFor(() => expect(rowTexts(card)).toHaveLength(4));
@@ -158,11 +147,13 @@ describe("Para onde foi", () => {
   });
 
   it("categoria sem valor: travessão, e sem total nem % (ausência não vira zero)", async () => {
+    // Moradia sem número (cotação que falta): o servidor manda `amount: null`, sem fatia, e o total do bloco `null`.
     serve({
       categories: [
-        apiCategory({ id: "c-alim", name: "Alimentação", total: 100 }),
-        apiCategory({ id: "c-x", name: "Moradia", total: null }),
+        categoryRow({ tagId: "c-alim", name: "Alimentação", amount: 100 }),
+        { ...categoryRow({ tagId: "c-x", name: "Moradia", amount: 0 }), amount: null },
       ],
+      total: null,
     });
     await renderDash();
     const card = screen.getByTestId("where-it-went");
@@ -173,13 +164,11 @@ describe("Para onde foi", () => {
   });
 
   it("moedas misturadas sem cotação: sem soma, sem % e sem limite", async () => {
+    // Uma categoria com gasto em R$ e em US$ e sem cotação: o servidor manda as duas partes (`by_currency`), sem soma, sem fatia
+    // e sem limite (um orçamento em R$ não se compara a dois dinheiros).
     serve({
-      transactions: [
-        apiTransaction({ id: "t1", description: "A", value: 190.4, category: "Alimentação" }),
-        apiTransaction({ id: "t2", description: "B", value: 225.6, currency: "USD", category: "Alimentação" }),
-      ],
-      categories: [apiCategory({ id: "c-alim", name: "Alimentação", total: 1 })],
-      budgets: [budget("c-alim", 500)],
+      categories: [{ ...categoryRow({ tagId: "c-alim", name: "Alimentação", amount: 0 }), amount: null, by_currency: [money(190.4), money(225.6, "USD")], share_percent: null, budget: null }],
+      total: null,
     });
     await renderDash();
     const card = screen.getByTestId("where-it-went");
@@ -222,9 +211,9 @@ describe("Para onde foi", () => {
   it("'Detalhes' abre a lista completa; o card mostra só as 5 maiores", async () => {
     const many = [
       ...CATEGORIES,
-      apiCategory({ id: "c-7", name: "Moradia", total: 30 }),
-      apiCategory({ id: "c-8", name: "Educação", total: 20 }),
-      apiCategory({ id: "c-9", name: "Viagens", total: 10 }),
+      categoryRow({ tagId: "c-7", name: "Moradia", amount: 30, share: 5 }),
+      categoryRow({ tagId: "c-8", name: "Educação", amount: 20, share: 3 }),
+      categoryRow({ tagId: "c-9", name: "Viagens", amount: 10, share: 2 }),
     ];
     serve({ categories: many });
     await renderDash();
@@ -247,7 +236,7 @@ describe("Últimas transações", () => {
     ["computador", false, { section: "8px 0px 4px", head: "12px 22px 8px", title: "16px", row: "12px 22px", avatar: "34px", radius: "10px", initial: "13px", gap: "12px" }],
     ["celular", true, { section: "6px 0px", head: "10px 18px 6px", title: "15px", row: "10px 18px", avatar: "32px", radius: "9px", initial: "12px", gap: "12px" }],
   ])("medidas da prancha no %s", async (_n, mobile, m) => {
-    serve({ transactions: [apiTransaction({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" })] });
+    serve({ recent: [txItem({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" })] });
     render(<DashboardPage {...props} stateCtrl={{ mounted: true, isMobile: mobile }} />);
     const card = await screen.findByTestId("recent-transactions");
     const row = (await within(card).findAllByTestId("recent-tx-row"))[0];
@@ -278,10 +267,10 @@ describe("Últimas transações", () => {
     process.env.TZ = tz;
     try {
       serve({
-        transactions: [
-          apiTransaction({ id: "t1", description: "Pura", value: 10, date: "2026-04-10", category: "Saúde" }),
-          apiTransaction({ id: "t2", description: "Naive", value: 20, date: "2026-04-09T00:00:00", category: "Saúde" }),
-          apiTransaction({ id: "t3", description: "Noite", value: 30, date: "2026-04-08T23:30:00", category: "Saúde" }),
+        recent: [
+          txItem({ id: "t1", description: "Pura", value: 10, date: "2026-04-10", category: "Saúde" }),
+          txItem({ id: "t2", description: "Naive", value: 20, date: "2026-04-09T00:00:00", category: "Saúde" }),
+          txItem({ id: "t3", description: "Noite", value: 30, date: "2026-04-08T23:30:00", category: "Saúde" }),
         ],
       });
       render(<DashboardPage {...props} />);
@@ -294,13 +283,13 @@ describe("Últimas transações", () => {
   });
 
   it("F-34: mostra 4 linhas, na ordem da API, com a data por extenso curto ('10 abr')", async () => {
-    serve({
-      transactions: [
-        apiTransaction({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" }),
-        apiTransaction({ id: "t2", description: "Padaria", value: 23.8, date: "2026-04-09", category: "Alimentação" }),
-        apiTransaction({ id: "t3", description: "Bar", value: 86, date: "2026-04-08", category: "Lazer" }),
-        apiTransaction({ id: "t4", description: "Uber", value: 38.5, date: "2026-04-02", category: "Transporte" }),
-        apiTransaction({ id: "t5", description: "Cinema", value: 40, date: "2026-04-01", category: "Lazer" }),
+    // O corte em 4 é do servidor: a tela pede `recent_limit=4` e escreve o que veio (a 5ª, "Cinema", nem chega).
+    const api = serve({
+      recent: [
+        txItem({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" }),
+        txItem({ id: "t2", description: "Padaria", value: 23.8, date: "2026-04-09", category: "Alimentação" }),
+        txItem({ id: "t3", description: "Bar", value: 86, date: "2026-04-08", category: "Lazer" }),
+        txItem({ id: "t4", description: "Uber", value: 38.5, date: "2026-04-02", category: "Transporte" }),
       ],
     });
     render(<DashboardPage {...props} />);
@@ -314,13 +303,18 @@ describe("Últimas transações", () => {
       "TUber Transporte · 2 abr−R$ 38,50",
     ]);
     expect(card.textContent).not.toContain("Cinema");
+    expect(api.calls.overview[0].recent_limit).toBe("4");
   });
 
   it("o ícone tem a MESMA cor da linha da categoria em 'Para onde foi'", async () => {
     serve({
-      transactions: [
-        apiTransaction({ id: "t1", description: "Farmácia", value: 54.8, category: "Saúde" }),
-        apiTransaction({ id: "t2", description: "Padaria", value: 23.8, category: "Alimentação" }),
+      categories: [
+        categoryRow({ tagId: "c-saude", name: "Saúde", amount: 54.8, color: "#7C3AED", share: 70 }),
+        categoryRow({ tagId: "c-alim", name: "Alimentação", amount: 23.8, color: "#10B981", share: 30 }),
+      ],
+      recent: [
+        txItem({ id: "t1", description: "Farmácia", value: 54.8, category: "Saúde", color: "#7C3AED" }),
+        txItem({ id: "t2", description: "Padaria", value: 23.8, category: "Alimentação", color: "#10B981" }),
       ],
     });
     render(<DashboardPage {...props} />);
@@ -338,10 +332,10 @@ describe("Últimas transações", () => {
 
   it("lista na ordem da API, com a cor e a inicial da categoria no lugar do ícone", async () => {
     serve({
-      transactions: [
-        apiTransaction({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" }),
-        apiTransaction({ id: "t2", description: "Padaria", value: 23.8, date: "2026-04-09", category: "Alimentação" }),
-        apiTransaction({ id: "t3", description: "Salário", value: 1000, type: "income", date: "2026-04-08", category: "Salário" }),
+      recent: [
+        txItem({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" }),
+        txItem({ id: "t2", description: "Padaria", value: 23.8, date: "2026-04-09", category: "Alimentação" }),
+        txItem({ id: "t3", description: "Salário", value: 1000, type: "income", date: "2026-04-08", category: "Salário" }),
       ],
     });
     render(<DashboardPage {...props} />);

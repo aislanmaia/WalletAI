@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import { bandForWidth, gridStyles } from "../features/dashboard/dashboardLayout.js";
-import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
+import { useDashboardModel, useDashboardMoney } from "../features/dashboard/useDashboardModel.js";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
 import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
@@ -9,8 +9,9 @@ import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
 import { InvoicesCard } from "../features/dashboard/InvoicesCard.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
-import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
-import { invoicesCardState } from "../features/dashboard/invoicesView.js";
+import { useDashboardPeriod } from "../features/dashboard/useDashboardPeriod.js";
+import { UndoToast } from "../features/transactions/UndoToast.jsx";
+import { useOverview } from "../features/dashboard/useOverview.js";
 import { readShape, writeShape } from "../features/dashboard/dashboardShape.js";
 
 /** `true` só depois de `ms` seguidos de `on` (a barra de progresso não pisca em carga curta). */
@@ -38,8 +39,6 @@ export function DashboardPage({
   dataMode = "live",
   onNewTx,
   organizationId = null,
-  /** Renda mensal DECLARADA da organização (`null` = não declarou). */
-  declaredMonthlyIncome = null,
   /** Sobe a cada transação salva (App): recarrega os cards da Visão Geral. */
   transactionsRefreshToken = 0,
   /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React); só os testes de layout o passam (o app usa os cards). `null` = sem conteúdo (o bloco sai da grade). Sem slot valem o card de faturas e o de próximos 14 dias. */
@@ -51,15 +50,26 @@ export function DashboardPage({
 }) {
   const { mounted, isMobile } = stateCtrl;
   const [pageRef, band] = useContentBand();
-  const upcomingLive = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
-  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, sessionSettled, isMobile, clientView });
-  // Sessão ainda carregando: os próximos 14 dias também estão por chegar.
-  const upcomingData = model.sessionPending ? { ...upcomingLive, status: "loading", rows: [], hasContent: false } : upcomingLive;
-  // O formato da próxima visita: havia faturas dos cartões? (só com a leitura feita)
-  // Só leituras que se sabem completas guardam o formato (erro e falha parcial não dizem quantas faturas há).
-  const invoicesKind = invoicesCardState(model.invoices);
+  const period = useDashboardPeriod({ organizationId });
+  const apiDataEnabled = Boolean(organizationId) && period.todayReady;
+  const money = useDashboardMoney(organizationId, apiDataEnabled);
+  // UMA chamada ao servidor para a tela inteira (SPEC § 3): o resultado desce pelo modelo.
+  const overview = useOverview({
+    organizationId,
+    dateStart: period.appliedRange.start,
+    dateEnd: period.appliedRange.end,
+    recentLimit: 4,
+    upcomingDays: 14,
+    refreshToken: transactionsRefreshToken,
+    enabled: apiDataEnabled,
+    // O dado guardado só vale como atual no mesmo dia da organização e na mesma moeda base (token = `refreshToken`).
+    currency: money.currency ?? null,
+    day: period.todayYmd,
+  });
+  const model = useDashboardModel({ organizationId, transactionsRefreshToken, sessionSettled, isMobile, clientView, period, money, overview });
+  // O formato da próxima visita: havia faturas dos cartões? Só leituras que se sabem completas o guardam.
   const invoiceCount = model.invoices.entries?.length ?? 0;
-  const invoicesShapeKnown = invoicesKind === "invoices" || invoicesKind === "none-due" || invoicesKind === "no-card";
+  const invoicesShapeKnown = model.invoices.status === "ready" && model.invoices.failedCards === 0;
   useEffect(() => {
     if (organizationId && invoicesShapeKnown) writeShape(organizationId, { invoiceRows: invoiceCount });
   }, [organizationId, invoicesShapeKnown, invoiceCount]);
@@ -76,11 +86,11 @@ export function DashboardPage({
   // Slot explícito (inclusive `null`) vence; sem slot valem os cards, cada um com o próprio `hasContent`.
   // O card de faturas está sempre presente (com organização); os próximos 14 dias reservam o lugar se na última visita havia itens.
   const shape = readShape(model.shapeOrgId);
-  const reserveUpcoming = upcomingData.status === "loading" && shape.upcomingRows > 0;
+  const reserveUpcoming = model.upcoming.status === "loading" && shape.upcomingRows > 0;
   const invoices = "invoices" in slots
     ? slots.invoices
     : model.invoices.status !== "idle" || model.sessionPending ? <div data-testid="invoices-slot"><InvoicesCard vm={vm} /></div> : null;
-  const upcoming = "upcoming" in slots ? slots.upcoming : upcomingData.hasContent || reserveUpcoming ? <UpcomingCard vm={vm} upcoming={upcomingData} /> : null;
+  const upcoming = "upcoming" in slots ? slots.upcoming : model.upcoming.hasContent || reserveUpcoming ? <UpcomingCard vm={vm} upcoming={model.upcoming} /> : null;
   // Troca de período: o que é do período fica no lugar, esmaecido (nunca esvazia).
   const dim = (testId, node) => (
     <div data-testid={testId} aria-busy={model.isRefreshing ? "true" : undefined} style={model.dimStyle}>{node}</div>
@@ -113,6 +123,22 @@ export function DashboardPage({
         <div data-dash-col="main" style={g.col}>{["rhythm", "recent"].map(cell)}</div>
         <div data-dash-col="side" style={g.col}>{["where", "invoices", "upcoming"].map(cell)}</div>
       </div>
+
+      {/* Pagar pela frase do topo tem volta mesmo se o card mostra OUTRA fatura do cartão (nada some sem desfazer). */}
+      <UndoToast
+        toast={model.invoices.notice ? {
+          id: model.invoices.notice.id,
+          label: `Fatura do ${model.invoices.notice.entry.shortName} marcada como paga`,
+          // Só fecha quando a API confirma: se falhar, o aviso fica com o erro e o mesmo "Desfazer" tenta de novo.
+          nota: model.invoices.actionError ?? undefined,
+        } : null}
+        onUndo={async () => {
+          if (await model.invoices.undoPaid(model.invoices.notice.entry)) model.invoices.reload();
+        }}
+        onDismiss={model.invoices.dismissNotice}
+        ttlMs={null}
+        isMobile={isMobile}
+      />
     </div>
   );
 }
