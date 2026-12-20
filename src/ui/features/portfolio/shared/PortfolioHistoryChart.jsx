@@ -38,8 +38,14 @@ export function PortfolioHistoryChart({ points = [], estimatedPoint = null, curr
   const code = currency ?? raw.find((p) => p.money?.currency)?.money.currency ?? null;
   const tMin = Math.min(...raw.map((p) => p.t));
   const span = Math.max(...raw.map((p) => p.t)) - tMin || 1;
-  const vMax = Math.max(...raw.map((p) => p.v));
-  const vMin = Math.min(...raw.map((p) => p.v));
+  const dataMax = Math.max(...raw.map((p) => p.v));
+  const dataMin = Math.min(...raw.map((p) => p.v));
+  // R-DC4: topo e base arredondados (passo de mil; passo menor quando a faixa é pequena), para o rótulo do eixo ser redondo
+  // e a linha usar a mesma escala que ele mostra. Valores iguais ficam como estão (linha reta no meio).
+  const spread = dataMax - dataMin;
+  const step = spread >= 1000 ? 1000 : spread >= 100 ? 100 : spread >= 10 ? 10 : 1;
+  const vMax = spread === 0 ? dataMax : Math.ceil(dataMax / step) * step;
+  const vMin = spread === 0 ? dataMin : Math.floor(dataMin / step) * step;
   const range = vMax - vMin;
   const pad = VIEW_H * 0.08; // respiro para a linha não colar no topo e na base
   const fx = (t) => ((t - tMin) / span) * VIEW_W;
@@ -55,7 +61,8 @@ export function PortfolioHistoryChart({ points = [], estimatedPoint = null, curr
   const axisText = { ...TYPE.caption, color: T.inkGhost, whiteSpace: "nowrap" };
 
   const labelOf = (p) => (p.estimated ? "hoje" : p.label ?? fmtDate(p.date, today));
-  const ticks = drawn.length <= 6 ? drawn : [drawn[0], drawn[Math.floor(drawn.length / 2)], drawn[drawn.length - 1]];
+  // Todos os meses no eixo X (conta de dinheiro: jun … nov · hoje); só com muito mais pontos que isso sobram as três marcas.
+  const ticks = drawn.length <= 13 ? drawn : [drawn[0], drawn[Math.floor(drawn.length / 2)], drawn[drawn.length - 1]];
 
   return (
     <div style={{ display: "flex", gap: SPACE[12] }}>
@@ -76,6 +83,14 @@ export function PortfolioHistoryChart({ points = [], estimatedPoint = null, curr
               <path data-part="forecast" d={path(ahead)} fill="none" stroke={T.blue} strokeOpacity={OPACITY.forecast} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             ) : null}
           </svg>
+          {isMobile ? drawn.filter((p) => !p.estimated).map((p) => (
+            <span
+              key={`dot-${p.date}`}
+              data-point-dot
+              aria-hidden="true"
+              style={{ position: "absolute", left: `${(p.x / VIEW_W) * 100}%`, top: `${p.y}%`, width: DOT, height: DOT, borderRadius: RADIUS.pill, background: T.surface, border: `1.5px solid ${T.blue}`, boxSizing: "border-box", transform: "translate(-50%, -50%)", pointerEvents: "none" }}
+            />
+          )) : null}
           {drawn.filter((p) => p.estimated).map((p) => (
             <span
               key={p.date}

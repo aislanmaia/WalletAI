@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   ACCOUNT_TYPES, ACTIONS, CARD_BRANDS, CATEGORY_OPTIONS, FACTORY_CATEGORIES, LIFE_OPTIONS, MOTIVES, OPEN_FINANCE_ENABLED, STEPS,
-  accountErrors, canAdvance, cardErrors, goalErrors, goalMonthly, initialState, reducer, selectedCategories, stepCounterLabel, summaryRows, toSubmitData,
+  accountErrors, canAdvance, cardErrors, goalErrors, goalMonthly, initialState as baseInitialState, reducer, selectedCategories, stepCounterLabel, summaryRows, toSubmitData,
 } from "../flowModel.js";
 
-// "Hoje" fixo (data local) para o prazo da meta: 16/12/2026.
-beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 11, 16, 12)); });
+// O "hoje" do cadastro vem do estado (16/12/2026, no fuso escolhido). O relógio do aparelho fica em outro ano de
+// propósito: se o modelo o lesse, os prazos abaixo sairiam errados (F-H5).
+const TODAY = "2026-12-16";
+const initialState = (firstName) => baseInitialState(firstName, TODAY);
+beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2031, 5, 1, 12)); });
 afterAll(() => { vi.useRealTimers(); });
 
 const run = (state, ...actions) => actions.reduce(reducer, state);
@@ -163,6 +166,12 @@ describe("goal is its own step: optional, but a chosen goal needs amount and dea
     expect(goalMonthly(at({ name: "Viagem", amount: "10.000", term: "12" }))).toEqual({ perMonth: 834, deadline: { year: 2027, month: 12, months: 12 } });
     expect(goalMonthly(at({ name: "Viagem", amount: "3.000", term: "other", otherMonth: "3", otherYear: "2027" })).perMonth).toBe(1000);
     expect(goalMonthly(at({ name: "Viagem", amount: "", term: "12" }))).toBeNull();
+  });
+  it("without the sign-up's today the deadline is unknown, so the goal never closes", () => {
+    const s = { ...run(baseInitialState(), { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "3.000", term: "12" } }), step: 4 };
+    expect(s.today).toBeNull();
+    expect(goalMonthly(s)).toBeNull();
+    expect(canAdvance(s)).toBe(false);
   });
   it("can be skipped", () => {
     const s = run({ ...initialState(), step: 4 }, { type: A.SKIP_STEP });

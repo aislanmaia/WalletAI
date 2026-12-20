@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CheckValueDialog } from "../../portfolio/shared/CheckValueDialog.jsx";
+import { PastFlowAnswerDialog } from "../../portfolio/shared/PastFlowAnswerDialog.jsx";
 import { ACCOUNT_ID, BRUNO, CAMILA, CARD_ID, CATEGORY_ID, PERSONAL, createFakeServer, openApp, setWidth, viewing } from "./appClientViewHarness.jsx";
 import { render } from "@testing-library/react";
 import fs from "node:fs";
@@ -24,6 +26,7 @@ import { CreateCardDialog } from "../../cardHub/CreateCardDialog.jsx";
 import { PayControls } from "../../invoiceDashboard/PayControls.jsx";
 import { ActionShell } from "../../debts/actions/actionsCommon.jsx";
 import { CreateShell } from "../../debts/create/CreateShell.jsx";
+import { DialogFrame } from "../../portfolio/shared/CheckValueDialog.jsx";
 import { viewedClientStore } from "../viewedClientStore.js";
 import { WRITERS as CARD_ACTIONS_WRITERS } from "./writeSurfaces/cardActions.js";
 import { WRITERS as CARD_ARCHIVE_WRITERS } from "./writeSurfaces/cardArchive.js";
@@ -33,6 +36,7 @@ import { WRITERS as CARD_HOME_WRITERS } from "./writeSurfaces/cardHome.js";
 import { WRITERS as CARD_TRANSACTIONS_WRITERS } from "./writeSurfaces/cardTransactions.js";
 import { WRITERS as DEBTS_WRITERS } from "./writeSurfaces/debts.js";
 import { WRITERS as PERSONAL_SETTINGS_WRITERS } from "./writeSurfaces/personalSettings.js";
+import { WRITERS as PORTFOLIO_WRITERS } from "./writeSurfaces/portfolio.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -93,6 +97,7 @@ function withAccounts() {
   const rows = [account(ACCOUNT_ID, "Itaú"), account(OTHER_ACCOUNT, "Nubank")];
   answer((r) => {
     if (r.url === "/balances") return { data: { total: money(100), accounts: rows.map((a) => ({ account_id: a.id, name: a.name, account_type: a.account_type, balance: money(100), initial_balance: money(0), include_in_total: true, is_active: true })) } };
+    if (r.url === "/accounts/overview") return { data: { today: "2026-12-15", timezone: "America/Sao_Paulo", available: { account_count: rows.length, change: null, total: { by_currency: [{ currency: "BRL", amount: "200.00" }], consolidation: { target_currency: "BRL", rates: [], unavailable: null }, total: money(200) } }, cash_accounts: rows.map((a) => ({ account_id: a.id, name: a.name, type: a.account_type, balance: money(100), outside_available: false, last_movement_on: null, stable: true, change: null })), changes: { cash: { month: "2026-12", items: [] }, investments: { month: "2026-11", items: [] }, new_money_not_yield: [], no_data: [], stable: [], changed_count: 0 }, invested: { account_count: 0, by_currency: [], last_month: null, total: null, without_institution: null }, investment_accounts: [] } };
     if (r.url === "/accounts" && r.method === "GET") return { data: rows };
     if (r.method === "POST" && r.url === "/accounts") return { status: 201, data: account("88888888-8888-4888-8888-888888888888", "Nova") };
     if (r.method === "DELETE" && r.url.startsWith("/accounts/")) return { data: account(ACCOUNT_ID, "Itaú") };
@@ -148,10 +153,10 @@ const SURFACES = [
   },
   {
     id: "account-deactivate-confirm", text: CHANGE, files: ["features/accounts/ConfirmDialog.jsx", "features/accounts/ModalShell.jsx"], width: 1280,
-    path: "/accounts", prepare: withAccounts,
+    path: `/accounts/${ACCOUNT_ID}`, prepare: withAccounts,
     open: async (user) => {
-      await user.click((await screen.findAllByRole("button", { name: "Ações da conta" }))[0]);
-      await user.click(await screen.findByRole("button", { name: "Desativar" }));
+      await user.click(await screen.findByRole("button", { name: "Mais ações" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Desativar" }));
       await idle();
     },
     save: async (user) => { await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Desativar" })); },
@@ -169,10 +174,10 @@ const SURFACES = [
   },
   {
     id: "account-adjust-balance", text: CHANGE, files: ["features/accounts/AdjustBalanceModal.jsx", "features/accounts/ModalShell.jsx"], width: 1280,
-    path: "/accounts", prepare: withAccounts,
+    path: `/accounts/${ACCOUNT_ID}`, prepare: withAccounts,
     open: async (user) => {
-      await user.click((await screen.findAllByRole("button", { name: "Ações da conta" }))[0]);
-      await user.click(await screen.findByRole("button", { name: "Ajustar saldo" }));
+      await user.click(await screen.findByRole("button", { name: "Mais ações" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Ajustar saldo" }));
       await idle();
     },
     save: async (user) => {
@@ -317,6 +322,9 @@ const MUTATION = { pending: false, error: null };
  * when that goes through the API client (so the fake network sees the request).
  */
 const COMPONENTS = [
+  // The Carteira windows opened from the account detail (B4): "Conferir valor" and "Responder"; both draw the strip through `DialogFrame`.
+  { id: "portfolio-check-value", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], node: () => <CheckValueDialog organizationId={CAMILA} accountId="acc-xp" onClose={noop} /> },
+  { id: "portfolio-past-flow", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], node: () => <PastFlowAnswerDialog organizationId={CAMILA} mode="declaration" institutions={[]} today="2026-12-15" onClose={noop} /> },
   { id: "confirm-action-modal", text: CHANGE, files: ["features/transactions/ConfirmAction.jsx"], node: () => <ConfirmActionModal kind="delete" desc="Mercado" tx={TX} onConfirm={noop} onCancel={noop} /> },
   { id: "confirm-action-inline", text: CHANGE, files: ["features/transactions/ConfirmAction.jsx"], node: () => <ConfirmActionInline kind="settle" desc="Mercado" tx={TX} onConfirm={noop} onCancel={noop} /> },
   { id: "bulk-move-desktop", text: CHANGE, files: ["features/transactions/bulkMove/BulkMoveDialog.jsx", "features/accounts/ModalShell.jsx"], node: () => <BulkMoveDialog isMobile={false} organizationId={CAMILA} accounts={[]} transactions={[]} onClose={noop} onMoved={noop} /> },
@@ -343,6 +351,10 @@ const COMPONENTS = [
   { id: "debt-action-mobile", text: CHANGE, files: ["features/debts/actions/actionsCommon.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <ActionShell title="Pagamento extra" isMobile onClose={noop}><div /></ActionShell> },
   // The create flows are a window on the desktop (strip). On the phone they are a page under the client band, so there is no strip to draw.
   { id: "debt-create-desktop", text: CHANGE, files: ["features/debts/create/CreateShell.jsx"], node: () => <CreateShell isMobile={false} flowLabel="Cadastro" step={1} total={3} question="Qual o nome?" onBack={noop} onClose={noop} primary={{ label: "Continuar", onClick: noop }}><div /></CreateShell> },
+  // Every portfolio write window (check the value, answer a month) is a `DialogFrame`, in its three shapes.
+  { id: "portfolio-dialog-desktop", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], node: () => <DialogFrame title="Conferir valor" isMobile={false} onClose={noop}><div /></DialogFrame> },
+  { id: "portfolio-dialog-mobile-screen", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], mobile: true, node: () => <DialogFrame title="Conferir valor" isMobile onClose={noop}><div /></DialogFrame> },
+  { id: "portfolio-dialog-mobile-sheet", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <DialogFrame title="Responder outubro" isMobile mobile="sheet" onClose={noop}><div /></DialogFrame> },
 ];
 
 describe("R11 — each write surface shows whose account it changes, and saves into it", () => {
@@ -424,6 +436,8 @@ const ONE_CLICK_ACTIONS = [
 ];
 
 const WRITERS = {
+  "features/portfolio/shared/CheckValueDialog.jsx": { strip: ["portfolio-check-value"] },
+  "features/portfolio/shared/PastFlowAnswerDialog.jsx": { strip: ["portfolio-past-flow"] },
   "features/dashboard/AdjustBudgetDialog.jsx": { strip: ["adjust-budget-desktop", "adjust-budget-mobile"] },
   "features/novaTransacao/NovaTransacaoModal.jsx": { strip: ["transaction-desktop", "transaction-mobile", "recurrence-new"] },
   "features/organization/baseCurrencyChange/BaseCurrencyChangeDialog.jsx": { exempt: HIDDEN },
@@ -432,7 +446,8 @@ const WRITERS = {
   "features/timezone/question/TimezoneQuestion.jsx": { exempt: NEVER_IN_CLIENT_VIEW },
   "features/statementImport/ImportedStatements.jsx": { strip: ["statement-reconciliation-page"] },
   "features/transactions/bulkMove/BulkMoveDialog.jsx": { strip: ["bulk-move-desktop", "bulk-move-mobile"] },
-  "pages/AccountsPage.jsx": { strip: ["account-form", "account-deactivate-confirm", "account-transfer", "account-adjust-balance"] },
+  "pages/AccountsPage.jsx": { strip: ["account-form", "account-transfer"] },
+  "pages/AccountDetailPage.jsx": { strip: ["account-form", "account-deactivate-confirm", "account-transfer", "account-adjust-balance"] },
   "pages/CardInvoiceReconciliationPage.jsx": { strip: ["card-invoice-reconciliation-page"] },
   "pages/CardInvoiceUndoPage.jsx": { strip: ["card-invoice-undo-page"] },
   "pages/DashboardPage.jsx": { strip: ["adjust-budget-desktop"] },
@@ -453,6 +468,8 @@ const WRITERS = {
   // Debts and the personal/session screens also keep their rows in their own file.
   ...DEBTS_WRITERS,
   ...PERSONAL_SETTINGS_WRITERS,
+  // The portfolio (Carteira) windows too.
+  ...PORTFOLIO_WRITERS,
 };
 
 /** `.jsx` source without comments. */

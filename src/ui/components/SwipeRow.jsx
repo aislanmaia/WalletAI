@@ -7,7 +7,7 @@ import { TYPE } from "../typography";
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ACTION_W = 72; // tokens-ok: cada ação do deslizar tem 72 (EC.10)
-const TONES = { default: { background: T.border, color: T.ink }, danger: { background: T.red, color: T.surface } };
+const TONES = { default: { background: T.border, color: T.ink }, danger: { background: T.red, color: T.surface }, light: { background: T.blueLight, color: T.blueDeep }, dangerLight: { background: T.redLight, color: T.redDeep } };
 
 // Foco (anel 2px T.blue) só por teclado e pressionado .82, desenhados no VISUAL por estilo imperativo (convenção da SPEC §2).
 const focusVisible = (el) => {

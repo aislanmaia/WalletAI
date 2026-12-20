@@ -46,7 +46,7 @@ export function CommitmentsTab({ card, organizationId, today, navigate, cardPubl
   const todayYear = Number(today.slice(0, 4));
   const current = useMemo(() => ({ year: todayYear, month: Number(today.slice(5, 7)) }), [today, todayYear]);
 
-  const future = useFutureCommitments({ organizationId, card, months: MAX_MONTHS });
+  const future = useFutureCommitments({ organizationId, card });
   const recurring = useRecurringCharges({ organizationId, card });
   const reloads = useMemo(() => [recurring.reload, future.reload], [recurring.reload, future.reload]);
   const rec = useRecurringChargeActions({ organizationId, card, notices: actions.notices, reload: reloads });

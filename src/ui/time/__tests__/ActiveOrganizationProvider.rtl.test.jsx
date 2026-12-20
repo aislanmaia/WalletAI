@@ -131,12 +131,36 @@ describe("F-H1 re-reads", () => {
     expect(result.current.today.today).toBe("2026-12-13");
   });
 
-  it("re-reads when the window gets focus again", async () => {
+  it("re-reads when the window gets focus again, once the last read is a minute old", async () => {
     getOrganization.mockResolvedValue(org("org-a"));
     setup({ current: { organizationId: "org-a" } });
     await waitFor(() => expect(getOrganization).toHaveBeenCalledTimes(1));
+    vi.setSystemTime(new Date("2026-12-12T15:01:01Z"));
     await act(async () => { window.dispatchEvent(new Event("focus")); });
     await waitFor(() => expect(getOrganization).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not re-read on focus right after a successful read (clicking between DevTools and the page)", async () => {
+    getOrganization.mockResolvedValue(org("org-a"));
+    const { result } = setup({ current: { organizationId: "org-a" } });
+    await waitFor(() => expect(result.current.today.today).toBe("2026-12-12"));
+    for (let i = 0; i < 5; i += 1) {
+      await act(async () => { window.dispatchEvent(new Event("focus")); });
+    }
+    expect(getOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks once when focus and visibility arrive together on an old read", async () => {
+    getOrganization.mockResolvedValue(org("org-a"));
+    const { result } = setup({ current: { organizationId: "org-a" } });
+    await waitFor(() => expect(result.current.today.today).toBe("2026-12-12"));
+    vi.setSystemTime(new Date("2026-12-12T15:05:00Z"));
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(getOrganization).toHaveBeenCalledTimes(2));
+    expect(getOrganization).toHaveBeenCalledTimes(2);
   });
 
   it("asks for the active organization's id on every read", async () => {

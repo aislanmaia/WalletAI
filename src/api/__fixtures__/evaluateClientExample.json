@@ -11,8 +11,8 @@
       "rationale": "O rotativo concentra a maior fatia do comprometimento de renda e tem o custo mais alto da carteira do cliente.",
       "priority": "high",
       "evidence": [
-        { "metric": "income_commitment", "value": 0.61, "source_tool": "get_client_overview" },
-        { "metric": "card_debt_total", "value": 18500.0, "source_tool": "get_client_cards" }
+        { "metric": "income_commitment", "value": 0.61, "source_tool": "get_financial_health" },
+        { "metric": "total", "value": 18500.0, "source_tool": "list_credit_cards" }
       ]
     },
     {
@@ -20,7 +20,7 @@
       "rationale": "Sem colchão, qualquer imprevisto volta a virar dívida de cartão.",
       "priority": "medium",
       "evidence": [
-        { "metric": "savings_rate", "value": 0.04, "source_tool": "get_client_overview" }
+        { "metric": "savings_rate", "value": 0.04, "source_tool": "get_financial_health" }
       ]
     }
   ],
