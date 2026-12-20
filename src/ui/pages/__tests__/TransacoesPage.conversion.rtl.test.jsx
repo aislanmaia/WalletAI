@@ -371,7 +371,7 @@ describe("etiquetas legíveis em toda a largura (N6)", () => {
     const row = container.querySelector('[data-tx-row="201"]');
     const tag = within(row).getByText("parece rendimento");
     const line = tag.parentElement;
-    expect(line.textContent).toContain("31/10");
+    expect(line.textContent).toContain("31 out");
     expect(line.style.flexWrap).toBe("wrap");
     expect(line.style.overflow).not.toBe("hidden");
     expect(line.style.whiteSpace).not.toBe("nowrap");
