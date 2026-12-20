@@ -17,12 +17,13 @@ const FREE = { ...clone(DISMISSED), status: "open", suggestion_id: "sg-inter" };
 const INTER = { account_id: "a-in", name: "Inter", short_name: "Inter", currency: "BRL", idle_cash: null, value: brl("900.00") };
 const fulfilled = { status: 201, data: { suggestion: { ...clone(FREE), status: "done" }, position: {}, institution: {}, undo: undoOf("POST", "/v1/investments/suggestions/sg-inter/reopen") } };
 
-async function open({ today = TODAY, accounts = [], institutions = INSTITUTIONS, createAccount = () => ({ status: 201, data: { id: "a-new", name: "Inter", type: "investment", currency: "BRL" } }), fulfill = () => fulfilled, remove = () => ok({}) } = {}) {
+async function open({ today = TODAY, accounts = [], institutions = INSTITUTIONS, createAccount = () => ({ status: 201, data: { id: "a-new", name: "Inter", type: "investment", currency: "BRL" } }), fulfill = () => fulfilled, remove = () => ok({}), reopen = () => ok({}) } = {}) {
   http = installHttp([
     { method: "GET", match: /^\/accounts$/, reply: () => (typeof accounts === "function" ? accounts() : ok(accounts)) },
     { method: "POST", match: /^\/accounts$/, reply: createAccount },
     { method: "DELETE", match: /^\/accounts\//, reply: remove },
     { method: "POST", match: /\/fulfill$/, reply: fulfill },
+    { method: "POST", match: /\/reopen$/, reply: reopen },
     { method: "POST", match: /^\/investments\/positions\/preview/, reply: () => ok({ bucket_after: null }) },
   ]);
   const onClose = vi.fn();
@@ -255,5 +256,43 @@ describe("round 4: a pergunta do excesso diz o nome da instituição", () => {
     const question = await screen.findByRole("dialog", { name: "De onde veio o resto?" });
     expect(question.textContent).not.toContain("esta instituição");
     expect(question.textContent).toContain("Inter");
+  });
+});
+
+describe("round 6 (N5): Desfazer devolve o estado de antes, inclusive a conta que este “Fiz” criou", () => {
+  const undo = async () => { await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Desfazer" })); }); await flush(); };
+
+  it("criou a conta e gravou: Desfazer reabre a sugestão e depois desativa a conta criada", async () => {
+    const { dialog } = await open();
+    pickCreate(dialog);
+    await save(dialog);
+    expect(deleteCalls()).toHaveLength(0);
+    await undo();
+    const paths = http.calls.filter((c) => /\/reopen$/.test(c.path) || (c.method === "DELETE" && /^\/accounts\//.test(c.path))).map((c) => c.path);
+    expect(paths).toEqual(["/investments/suggestions/sg-inter/reopen", "/accounts/a-new"]);
+  });
+
+  it("o servidor recusa o Desfazer: a conta criada fica (nada foi desfeito)", async () => {
+    const { dialog } = await open({ reopen: () => fail(409, { error: "SUGGESTION_NOT_OPEN", params: {} }) });
+    pickCreate(dialog);
+    await save(dialog);
+    await undo();
+    expect(deleteCalls()).toHaveLength(0);
+  });
+
+  it("Desfazer cujo apagar da conta falha: sem alarme, a sugestão já foi reaberta", async () => {
+    const { dialog } = await open({ remove: () => fail(500) });
+    pickCreate(dialog);
+    await save(dialog);
+    await undo();
+    expect(screen.queryByText("Não foi possível salvar. Tente de novo.")).toBeNull();
+  });
+
+  it("conta que a cliente já tinha: Desfazer reabre e nunca apaga conta nenhuma", async () => {
+    const { dialog } = await open({ accounts: [acct({ id: "ac-inter" })] });
+    await save(dialog);
+    await undo();
+    expect(http.calls.some((c) => /\/reopen$/.test(c.path))).toBe(true);
+    expect(deleteCalls()).toHaveLength(0);
   });
 });

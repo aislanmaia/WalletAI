@@ -195,3 +195,13 @@ describe("Q-B14-2 (a): “Fiz” numa instituição “outra” (nome livre)", (
     expect(createAccountBody({ name: "Binance", assetClass: "crypto", currency: "USD" })).toEqual({ name: "Binance", type: "crypto", currency: "USD" });
   });
 });
+
+describe("round 6 (N9): o nome de quem sugeriu é o que o servidor manda", () => {
+  it("o selo e o rótulo usam `badge_name` como veio; `suggested_by.name` não é recomposto nem somado", () => {
+    const card = { ...open, badge_name: "Ricardo", suggested_by: { name: "Ricardo Alves Pereira", role: "consultant", user_id: "u", via: "web" } };
+    expect(cardView(card, { institutions: [xp] }).badge).toBe("Ricardo");
+    expect(cardView(card, { institutions: [xp] }).label).toBe("Sugestão de Ricardo");
+    expect(sectionLabel([card])).toBe("Sugestão de Ricardo");
+    expect(JSON.stringify(cardView(card, { institutions: [xp] }))).not.toContain("Alves");
+  });
+});

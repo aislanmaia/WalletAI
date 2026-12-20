@@ -4,6 +4,7 @@ import { createAccount, deactivateAccount, listAccounts } from "../../../../api/
 import { fulfillSuggestion } from "../../../../api/portfolioSuggestions";
 import { previewPosition } from "../../../../api/portfolio";
 import { newIdempotencyKey } from "../../../../api/idempotency";
+import { newUndoKey, replayUndo } from "../../../../api/debts";
 import { LocaleDatePicker } from "../../../components/LocaleDatePicker.jsx";
 import { Btn, Select } from "../../../components/primitives.jsx";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
@@ -142,7 +143,13 @@ export function SuggestionDoneDialog({ organizationId, card, institutions = [], 
     const res = await fulfillSuggestion(organizationId, card.suggestion_id, body, { idempotencyKey: keyRef.current.key });
     keyRef.current = { signature: null, key: null };
     notifyPortfolioChanged(organizationId, { accountId: target?.account_id ?? null });
-    showPortfolioNotice({ id: `suggestion-done:${card.suggestion_id}`, text: noticeText("fulfilled", { card }), undo: res?.undo ?? null, organizationId, accountId: target?.account_id ?? null, isMobile, router, arrivePath, onUndone });
+    // Desfazer volta ao estado de antes: se ESTE “Fiz” criou a conta, ela sai junto, depois que o servidor desfez (nunca uma conta que já existia).
+    const createdHere = creating ? createdRef.current : null;
+    const undoKey = res?.undo && createdHere ? newUndoKey() : null;
+    const undo = undoKey
+      ? { run: async () => { await replayUndo(organizationId, res.undo, { idempotencyKey: undoKey }); await deactivateAccount(createdHere, organizationId).catch(() => {}); } }
+      : (res?.undo ?? null);
+    showPortfolioNotice({ id: `suggestion-done:${card.suggestion_id}`, text: noticeText("fulfilled", { card }), undo, organizationId, accountId: target?.account_id ?? null, isMobile, router, arrivePath, onUndone });
     onDone?.(res);
     onClose?.();
   };
