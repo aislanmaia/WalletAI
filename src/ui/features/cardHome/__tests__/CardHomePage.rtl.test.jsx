@@ -59,6 +59,18 @@ describe("CardHomePage (FE-T03)", () => {
     expect(screen.getAllByText(/fatura/i).length).toBeGreaterThan(0);
   });
 
+  // Cada pedido de compromissos futuros é pesado no servidor: o bloco do cartão em foco e os avisos dividem o mesmo pedido,
+  // e nenhum cartão é pedido duas vezes (antes eram duas formas diferentes do mesmo pedido para o cartão em foco).
+  it("compromissos futuros: um pedido por cartão, todos na mesma forma", async () => {
+    http = installHttp(routes());
+    mount();
+    expect(await screen.findByText(/A pagar até/)).toBeTruthy();
+    await waitFor(() => expect(http.count(/\/credit-cards\/2\/future-commitments$/)).toBe(1));
+    const future = http.calls.filter((c) => /\/future-commitments$/.test(c.path));
+    expect(future.map((c) => c.path).sort()).toEqual(["/credit-cards/1/future-commitments", "/credit-cards/2/future-commitments"]);
+    for (const c of future) expect(c.params).toMatchObject({ months: 24, include_inventory: true, include_remaining: true });
+  });
+
   it("uma fatura que não carregou: o total do A pagar não aparece e o erro nomeia o cartão", async () => {
     http = installHttp(routes({ cur2: fail(500) }));
     mount();

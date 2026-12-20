@@ -140,7 +140,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 
   const focus = entry?.focus ?? null;
   const invoiceRes = useCardInvoice({ organizationId, card, year: focus?.year ?? null, month: focus?.month ?? null, includeMetrics: true, today, enabled: Boolean(card && focus) });
-  const futureRes = useFutureCommitments({ organizationId, card, months: 24, includeInventory: true, includeRemaining: false, enabled: Boolean(card) });
+  const futureRes = useFutureCommitments({ organizationId, card, enabled: Boolean(card) });
   const lastPurchases = summary?.lastPurchases ?? 4;
   const txRes = useCardTransactions({ organizationId, card, limit: lastPurchases, includeSummary: false, purchasesOnly: true, enabled: Boolean(card) });
 

@@ -22,6 +22,8 @@ declare module 'axios' {
 const apiClient = axios.create({
   baseURL: API_CONFIG.BASE_URL,
   timeout: API_CONFIG.REQUEST_CONFIG.TIMEOUT,
+  // Tempo esgotado chega como `ETIMEDOUT`; `ECONNABORTED` fica só para pedido abortado (ex.: o celular suspendeu o app).
+  transitional: { clarifyTimeoutError: true },
   headers: {
     'Content-Type': 'application/json',
   },
@@ -74,11 +76,18 @@ apiClient.interceptors.request.use((config) => {
 // retry genérico aqui repetiria também os writes SEM chave — justamente os
 // que ainda podem duplicar. Este interceptor segue recusando todo write; o
 // retry seguro mora junto de quem gera a chave.
+//
+// Tempo esgotado (`ETIMEDOUT`, ver `clarifyTimeoutError`) NÃO se repete, nem em GET: o
+// servidor não para de trabalhar quando o cliente desiste. Repetir um pedido
+// que estourou o tempo põe um segundo pedido igual na fila de um servidor que
+// já está lento — com dois retries, cada tela lenta virava três vezes a carga
+// (foi assim que a tela de Cartões derrubou produção em 12/2026). Quem estourou
+// o tempo mostra erro com "Tentar de novo"; a pessoa decide.
+// `ECONNABORTED` (pedido abortado, nunca chegou a um servidor lento) segue repetível.
 const RETRYABLE_NETWORK_CODES = new Set([
   'ERR_NETWORK',
   'ECONNRESET',
   'ECONNABORTED',
-  'ETIMEDOUT',
 ]);
 const MAX_RETRY_ATTEMPTS = 2;
 const RETRY_BASE_DELAY_MS = 350;
@@ -120,7 +129,8 @@ apiClient.interceptors.response.use(
       const cfg = error.config as RetryableConfig;
       cfg.__retryCount = (cfg.__retryCount ?? 0) + 1;
       if (cfg.__retryCount <= MAX_RETRY_ATTEMPTS) {
-        const delay = RETRY_BASE_DELAY_MS * 2 ** (cfg.__retryCount - 1);
+        // Espera com sorteio (metade a uma vez e meia): várias telas que perderam a rede juntas não voltam no mesmo instante.
+        const delay = RETRY_BASE_DELAY_MS * 2 ** (cfg.__retryCount - 1) * (0.5 + Math.random());
         await new Promise((resolve) => setTimeout(resolve, delay));
         return apiClient.request(cfg);
       }
