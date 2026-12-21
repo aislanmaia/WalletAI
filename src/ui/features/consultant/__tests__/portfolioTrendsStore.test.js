@@ -205,6 +205,24 @@ describe("portfolioTrendsStore — reencontrar (409 trends_detection_in_progress
     expect(getAiPortfolioTrendsRun).toHaveBeenCalledWith(RUN_ID);
   });
 
+  it("pedido aceito (202): espera na fila e entrega as tendências de UMA detecção", async () => {
+    vi.mocked(detectPortfolioTrendsWithAi).mockResolvedValue({ accepted: true, run_id: RUN_ID, correlation_id: REQ_ID });
+    vi.mocked(getAiPortfolioTrendsRun)
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "queued" })
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "ok", output });
+
+    const emVoo = runPortfolioTrends();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(getSlice().loading).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    await emVoo;
+
+    expect(getSlice().result?.trends).toHaveLength(2);
+    expect(detectPortfolioTrendsWithAi).toHaveBeenCalledTimes(1);
+    expect(getAiPortfolioTrendsRun).toHaveBeenCalledWith(RUN_ID);
+  });
+
   it("um 409 SEM run_id continua sendo o erro de sempre", async () => {
     vi.mocked(detectPortfolioTrendsWithAi).mockRejectedValue(
       httpError(409, { code: "duplicate_request" })

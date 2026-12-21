@@ -222,6 +222,42 @@ describe("clientEvaluationStore — reencontrar a run (409 evaluation_in_progres
     expect(getAiEvaluationRun).toHaveBeenCalledWith(ORG, RUN_ID);
   });
 
+  it("pedido aceito (202): espera na fila e rodando, e entrega o resultado de UMA avaliação", async () => {
+    vi.mocked(evaluateClientWithAi).mockResolvedValue({ accepted: true, run_id: RUN_ID, correlation_id: REQ_ID });
+    vi.mocked(getAiEvaluationRun)
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "queued" })
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "running" })
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "ok", output });
+
+    const emVoo = runEvaluation(ORG);
+    await vi.advanceTimersByTimeAsync(6_000);
+    // Na fila e depois rodando: o consultor só vê o carregando, nunca um erro.
+    expect(getSlice(ORG).loading).toBe(true);
+    expect(getSlice(ORG).error).toBe("");
+    expect(getSlice(ORG).result).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    await emVoo;
+
+    expect(getSlice(ORG).result?.health_read.score).toBe(61);
+    expect(getSlice(ORG).loading).toBe(false);
+    expect(evaluateClientWithAi).toHaveBeenCalledTimes(1);
+    expect(getAiEvaluationRun).toHaveBeenCalledTimes(3);
+  });
+
+  it("pedido aceito que termina mal vira a mesma mensagem de falha", async () => {
+    vi.mocked(evaluateClientWithAi).mockResolvedValue({ accepted: true, run_id: RUN_ID, correlation_id: REQ_ID });
+    vi.mocked(getAiEvaluationRun).mockResolvedValue({ run_id: RUN_ID, correlation_id: REQ_ID, status: "error" });
+
+    const emVoo = runEvaluation(ORG);
+    await vi.advanceTimersByTimeAsync(3_000);
+    await emVoo;
+
+    expect(getSlice(ORG).loading).toBe(false);
+    expect(getSlice(ORG).error).not.toBe("");
+    expect(getSlice(ORG).result).toBeNull();
+  });
+
   it("enquanto acompanha, reabrir o painel NÃO dispara outra avaliação", async () => {
     // O `inFlight` do cliente segue marcado durante todo o acompanhamento — senão
     // o auto-run do drawer bateria de novo no POST e levaria outro 409.

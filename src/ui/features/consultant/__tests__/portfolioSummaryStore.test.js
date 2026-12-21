@@ -268,6 +268,25 @@ describe("portfolioSummaryStore — reencontrar a run (409 portfolio_summary_in_
     expect(getAiPortfolioSummaryRun).toHaveBeenCalledWith(RUN_ID);
   });
 
+  it("pedido aceito (202): espera na fila e entrega o resultado de UM relatório", async () => {
+    vi.mocked(summarizePortfolioWithAi).mockResolvedValue({ accepted: true, run_id: RUN_ID, correlation_id: REQ_ID });
+    vi.mocked(getAiPortfolioSummaryRun)
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "queued" })
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "ok", output });
+
+    const emVoo = runPortfolioSummary();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(getSlice().loading).toBe(true);
+    expect(getSlice().error).toBe("");
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    await emVoo;
+
+    expect(getSlice().result?.portfolio_read.client_count).toBe(10);
+    expect(summarizePortfolioWithAi).toHaveBeenCalledTimes(1);
+    expect(getAiPortfolioSummaryRun).toHaveBeenCalledWith(RUN_ID);
+  });
+
   it("enquanto acompanha, reabrir o drawer NÃO dispara outro relatório", async () => {
     vi.mocked(summarizePortfolioWithAi).mockRejectedValue(inProgress());
     vi.mocked(getAiPortfolioSummaryRun).mockResolvedValue({

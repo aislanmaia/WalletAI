@@ -225,6 +225,12 @@ export async function runEvaluation(organizationId, { refresh = false } = {}) {
   try {
     const response = await evaluateClientWithAi(organizationId, correlationId, {}, refresh);
     if (myEpoch !== epoch) return;
+    // Backend com a IA em segundo plano: o POST só aceitou o pedido (`202`), e o
+    // resultado vem pelo mesmo acompanhamento do 409 `*_in_progress`.
+    if (response?.accepted === true) {
+      await followRun(organizationId, response.run_id, myEpoch, fallback);
+      return;
+    }
     emit(organizationId, {
       loading: false,
       error: "",
@@ -305,7 +311,7 @@ async function followRun(organizationId, runId, myEpoch, fallback) {
     }
     if (myEpoch !== epoch) return;
 
-    if (run.status === "running") continue;
+    if (run.status === "queued" || run.status === "running") continue;
 
     if (run.status === "ok" && run.output) {
       emit(organizationId, {

@@ -184,6 +184,31 @@ describe("copilotoStore — falhas nunca destroem a conversa", () => {
   });
 });
 
+describe("copilotoStore — pedido aceito (202, IA em segundo plano)", () => {
+  it("espera na fila, segue \"enviando\" e anexa a resposta de UMA mensagem paga", async () => {
+    vi.mocked(askCopiloto).mockResolvedValue({ accepted: true, run_id: RUN_ID, correlation_id: REQ_ID });
+    vi.mocked(getAiCopilotoRun)
+      .mockResolvedValueOnce({ status: "queued", correlation_id: RUN_ID })
+      .mockResolvedValueOnce({ status: "running", correlation_id: RUN_ID })
+      .mockResolvedValueOnce({ status: "ok", output, correlation_id: RUN_ID });
+    vi.useFakeTimers();
+
+    const promise = sendMessage("oi");
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(getSnapshot().sending).toBe(true);
+    expect(getSnapshot().messages.at(-1)).toMatchObject({ role: "user" });
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    await promise;
+    vi.useRealTimers();
+
+    const { messages, sending } = getSnapshot();
+    expect(sending).toBe(false);
+    expect(messages.at(-1)).toMatchObject({ role: "assistant", output });
+    expect(askCopiloto).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("copilotoStore — nova conversa", () => {
   it("zera as mensagens e troca o thread", async () => {
     vi.mocked(askCopiloto).mockResolvedValue(okResponse);
