@@ -1,8 +1,8 @@
 import React from "react";
 
-import { getCreditCardInvoice, getCurrentCreditCardInvoice, getOverdueInvoices } from "../../../api/creditCards";
 import { requestKey, useKeyedResource } from "../cards/model/hooks/requestKey.js";
-import { useCardAlerts } from "../cards/model/hooks/useCardAlerts.js";
+import { fetchOverdueInvoices, useCardAlerts } from "../cards/model/hooks/useCardAlerts.js";
+import { fetchCurrentInvoice, fetchMonthInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useCards } from "../cards/model/hooks/useCards.js";
 import { addMonths } from "../cards/model/format.js";
 import { toInvoice } from "../cards/model/invoiceStatus.js";
@@ -29,13 +29,13 @@ export function useWalletEntries({ organizationId, cards, today }) {
     key: organizationId && ids ? requestKey("wallet-entries", organizationId, ids, today) : null,
     load: async () => {
       const [overdueResult, ...perCard] = await Promise.allSettled([
-        getOverdueInvoices(organizationId),
+        fetchOverdueInvoices(organizationId),
         ...cards.map(async (card) => {
-          const currentRaw = await getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true });
+          const currentRaw = await fetchCurrentInvoice(organizationId, card.id);
           const current = currentRaw ? toInvoice(currentRaw, card.currency ?? null, { today }) : null;
           // Sem fatura aberta (nenhuma compra no ciclo) a atual vem null; a anterior ainda pode estar fechada e a pagar.
           const prevRef = addMonths(current ?? openInvoiceRef(card, today), -1);
-          const prevRaw = prevRef ? await getCreditCardInvoice(card.id, prevRef.year, prevRef.month, organizationId, { emptyAsNull: true }) : null;
+          const prevRaw = prevRef ? await fetchMonthInvoice(organizationId, card.id, prevRef.year, prevRef.month) : null;
           return { current, previous: prevRaw ? toInvoice(prevRaw, card.currency ?? null, { today }) : null };
         }),
       ]);

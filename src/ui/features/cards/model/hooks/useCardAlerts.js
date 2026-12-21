@@ -1,12 +1,16 @@
 import { useMemo } from "react";
-import { getCurrentCreditCardInvoice, getOverdueInvoices } from "../../../../../api/creditCards";
+import { getOverdueInvoices } from "../../../../../api/creditCards";
 import { toCents } from "../format.js";
 import { toInvoice } from "../invoiceStatus.js";
 import { focusInvoice } from "../payable.js";
 import { isActiveCard } from "../wallet.js";
 import { buildAttention } from "../attention.js";
-import { requestKey, useKeyedResource } from "./requestKey.js";
+import { fetchShared, requestKey, useKeyedResource } from "./requestKey.js";
+import { fetchCurrentInvoice } from "./useCardInvoice.js";
 import { fetchFutureCommitments } from "./useFutureCommitments.js";
+
+/** As vencidas da organização, um pedido só para a tela inicial inteira (a carteira e os avisos pediam cada um o seu). */
+export const fetchOverdueInvoices = (organizationId) => fetchShared(requestKey("overdue", organizationId), () => getOverdueInvoices(organizationId));
 
 /**
  * "O que precisa da sua atenção" (N43a): junta as fontes (vencidas da organização; por cartão a fatura atual e os compromissos
@@ -24,9 +28,9 @@ export function useCardAlerts({ organizationId, cards, today, enabled = true }) 
     key: organizationId && cards && enabled && today ? requestKey("alerts", organizationId, ids, today) : null,
     load: async () => {
       const tasks = [
-        { source: "overdue", run: () => getOverdueInvoices(organizationId) },
+        { source: "overdue", run: () => fetchOverdueInvoices(organizationId) },
         ...active.flatMap((card) => [
-          { source: `invoice:${card.id}`, run: () => getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true }) },
+          { source: `invoice:${card.id}`, run: () => fetchCurrentInvoice(organizationId, card.id) },
           { source: `future:${card.id}`, run: () => fetchFutureCommitments(organizationId, card.id) },
         ]),
       ];

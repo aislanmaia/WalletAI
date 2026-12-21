@@ -111,3 +111,16 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     expect(result.current.payable.totalText).toBe("R$ 1.165,18");
   });
 });
+
+describe("useCardHomeData: um pedido por fonte", () => {
+  it("as vencidas saem uma vez e a fatura atual uma vez por cartão (a carteira e os avisos dividem o pedido)", async () => {
+    http = installHttp(massRoutes());
+    const { result } = run();
+    await waitFor(() => expect(result.current.payState).toBe("ready"));
+    await waitFor(() => expect(result.current.alertsRes.status).toBe("ready"));
+    const cards = result.current.active.length;
+    expect(cards).toBeGreaterThan(1);
+    expect(http.count(/\/credit-cards\/overdue-invoices$/)).toBe(1);
+    expect(http.count(/\/credit-cards\/\d+\/invoices\/current$/)).toBe(cards);
+  });
+});
