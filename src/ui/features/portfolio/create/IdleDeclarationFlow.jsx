@@ -25,6 +25,7 @@ import {
   positionBody, prefilledAmount as formatPrefilledAmount, readAmount, readAmountParam, validateInvestmentStep,
 } from "./createModel.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
+import { useReportUnsaved } from "../shared/unsavedGuard.js";
 
 const DIALOG_Z = 400; // tokens-ok: a mesma camada das janelas de Cartões e Dívidas (CreateShell)
 /** Soma de `value` por moeda única, em unidades inteiras (sem float); moedas misturadas ou valor ausente: `null` (nunca zero). */
@@ -71,6 +72,7 @@ function IdleShell({ isMobile, header, question, support = null, wide, busy, sus
       <section data-testid="idle-flow" aria-label={question} style={{ display: "flex", flexDirection: "column", gap: SPACE[14], padding: `${SPACE[4]}px 0 ${SPACE[16]}px`, minHeight: "100%", boxSizing: "border-box" }}>
         <span style={{ ...TYPE.support, color: T.inkGhost }}>{header}</span>
         <h1 style={{ ...TYPE.emptyTitle, margin: 0, color: T.ink }}>{question}</h1>
+        <ClientAccountStrip isMobile kind="change" />
         {support ? <span style={{ ...TYPE.support, color: T.inkLight }}>{support}</span> : null}
         {children}
         {error ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{error}</div> : null}
@@ -208,6 +210,7 @@ function IdleContent({ organizationId, accountId, institution, bucket, isMobile,
   // “O resto está parado mesmo” só existe com sobra: sem ela a marca cai (nunca vai `acknowledge_rest` sem resto).
   useEffect(() => { if (acknowledge && preview.status === "ready" && !hasRest) setAcknowledge(false); }, [acknowledge, preview.status, hasRest]);
   const dirty = items.length > 0 || acknowledge;
+  useReportUnsaved(dirty, { title: "Sair sem salvar?", body: "O que você informou não fica salvo.", stay: "Continuar" });
   const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
 
   // `?amount=` é do primeiro item novo; os seguintes nascem com o que falta (a prévia).

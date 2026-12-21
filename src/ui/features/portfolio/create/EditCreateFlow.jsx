@@ -12,6 +12,7 @@ import { investmentErrorView } from "../shared/portfolioNotice.jsx";
 import { TermsStep } from "./CompleteSteps.jsx";
 import { INVESTMENTS_PATH, fieldSlot, formFromPosition, positionPatchBody, validateEditStep } from "./createModel.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
+import { useReportUnsaved } from "../shared/unsavedGuard.js";
 
 const FLOW = "Editar investimento";
 const LOAD_ERROR = "Não foi possível carregar o investimento.";
@@ -61,6 +62,7 @@ function EditContent({ organizationId, isMobile, navigate, router, position, tod
 
   const body = positionPatchBody(form, base, { currency });
   const dirty = Object.keys(body).length > 0;
+  useReportUnsaved(dirty, { title: "Sair sem salvar?", body: "O que você mudou não fica salvo.", stay: "Continuar editando" });
   const patch = useCallback((changes) => {
     setForm((f) => ({ ...f, ...changes }));
     setErrors({});

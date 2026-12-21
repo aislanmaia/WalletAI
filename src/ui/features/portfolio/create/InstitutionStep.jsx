@@ -6,6 +6,7 @@ import { PILL_PAD, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { useKeyedResource } from "../../cards/model/hooks/requestKey.js";
 import { Field, OptionList, TextField } from "../../debts/create/fields.jsx";
+import { useClientView } from "../../clientView/clientViewContext.js";
 import { portfolioRequestKey } from "../model/portfolioFormat.js";
 import { usePortfolioSummary } from "../model/usePortfolioSummary.js";
 import { OTHER_INSTITUTION, PLACE_KINDS, suggestionOptions } from "./createModel.js";
@@ -70,6 +71,7 @@ export function OptionGrid({ options, value, onChange, ariaLabel, columns = 2, d
  * “Sem instituição”, sem tipo de lugar (E6 não cria conta). `state` = `{ name, selectedKey, placeKind }`.
  */
 export function InstitutionStep({ organizationId, isMobile = false, state, onChange, errors = {}, existingOnly = false, onSuggestions = null, onSettled = null }) {
+  const clientView = useClientView();
   const suggestions = useKeyedResource({
     key: portfolioRequestKey("institution-suggestions", organizationId),
     load: () => listInstitutionSuggestions(organizationId),
@@ -87,7 +89,7 @@ export function InstitutionStep({ organizationId, isMobile = false, state, onCha
   const onSettledRef = React.useRef(onSettled);
   onSettledRef.current = onSettled;
   React.useEffect(() => { onSettledRef.current?.(e4Settled && portfolioSettled); }, [e4Settled, portfolioSettled]);
-  const options = suggestionOptions(known, state.name);
+  const options = suggestionOptions(known, state.name, clientView.isClientView ? clientView.clientFirstName || null : null);
   const tail = existingOnly ? { key: NONE_INSTITUTION_KEY, label: "Sem instituição", hint: "o investimento fica sem conta" } : OTHER_INSTITUTION;
   const list = [...options, tail];
   const loading = suggestions.status === "loading" || suggestions.status === "idle" || !portfolioSettled;

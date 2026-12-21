@@ -19,6 +19,7 @@ import {
 import { DateWithTag, InstitutionStep } from "./InstitutionStep.jsx";
 import { useBaseCurrency } from "./useBaseCurrency.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
+import { useReportUnsaved } from "../shared/unsavedGuard.js";
 
 const FLOW = "Cadastro rápido";
 
@@ -76,6 +77,7 @@ function QuickCreateContent({ organizationId, isMobile = false, navigate, router
   const patchValue = (changes) => { setValue((v) => ({ ...v, ...changes })); setErrors({}); setServerSplit(null); };
 
   const dirty = Boolean((touched && form.name.trim()) || value.valueText);
+  useReportUnsaved(dirty, { title: "Sair sem cadastrar?", body: "O que você digitou não fica salvo.", stay: "Continuar cadastro" });
   const close = useCallback(() => { if (dirty) setLeaving(true); else navigate(returnPath); }, [dirty, navigate, returnPath]);
   const back = useCallback(() => { if (step === 1) close(); else setStep(1); }, [step, close]);
 

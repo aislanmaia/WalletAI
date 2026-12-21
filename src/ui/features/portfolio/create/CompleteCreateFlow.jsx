@@ -23,6 +23,7 @@ import {
 import { InstitutionStep, NONE_INSTITUTION_KEY } from "./InstitutionStep.jsx";
 import { useBaseCurrency } from "./useBaseCurrency.js";
 import { useSaveInvestment } from "./useSaveInvestment.js";
+import { useReportUnsaved } from "../shared/unsavedGuard.js";
 
 const FLOW = "Informar um investimento";
 const TITLES = Object.freeze({ institution: "Onde está o dinheiro?", type: "O que é?", value: "Quanto vale hoje?" });
@@ -109,6 +110,7 @@ function CompleteContent({ organizationId, isMobile = false, navigate, router = 
   const previewLoading = Boolean(previewBody) && preview.status === "loading";
 
   const dirty = Boolean(form.appliedText || form.valueText || form.ticker || form.name || institutionForm.name);
+  useReportUnsaved(dirty, { title: "Sair sem cadastrar?", body: "O que você digitou não fica salvo.", stay: "Continuar cadastro" });
   const close = useCallback(() => { if (changing) setChanging(false); else if (dirty) setLeaving(true); else navigate(returnPath); }, [changing, dirty, navigate, returnPath]);
   const back = useCallback(() => { if (changing) setChanging(false); else if (index <= 0) close(); else setStepKey(steps[index - 1]); }, [changing, index, steps, close]);
 
