@@ -35,11 +35,15 @@ const TYPES = [
   { key: "debt", name: "Dívidas", when: "3 dias antes da parcela, no dia e se não confirmar; e quando o saldo fica 2 meses sem atualizar." },
   { key: "investment_maturity", name: "Vencimento de investimentos", when: "30 dias antes de um investimento de renda fixa vencer e no dia do vencimento." },
   { key: "investment_check", name: "Conferir investimentos", when: "Quando uma instituição passa um mês sem você conferir o valor." },
+  { key: "advisor_suggestion", name: "Sugestões de quem acompanha suas finanças", when: "Quando quem acompanha suas finanças manda uma sugestão de investimento; tocar leva direto ao cartão.", needsConsultant: true },
   { key: "budget", name: "Orçamentos", when: "Ao chegar em 80% e ao estourar." },
   { key: "goal", name: "Metas", when: "7 dias antes do prazo e quando você atingir." },
   { key: "weekly_summary", name: "Resumo da semana", when: "Aos domingos: quanto gastou e a maior categoria." },
   { key: "idle", name: "Lembrete de registrar", when: "Depois de 3 dias sem lançamentos, no máximo 1 vez por semana." },
 ];
+
+/** R-NT2: NT3 só aparece para quem tem consultor vinculado (`has_consultant`) e só se o servidor já manda a chave; sem a informação, esconde. */
+const visibleType = (type, prefs) => !type.needsConsultant || (prefs?.has_consultant === true && typeof prefs?.[type.key] === "boolean");
 
 const note = { ...G, ...TYPE.support, color: T.inkMid, margin: 0 };
 
@@ -176,7 +180,7 @@ export function PushNotificationsSettings() {
             <h3 style={{ ...G, ...TYPE.rowName, fontWeight: 700, color: T.ink, margin: 0 }}>{COPY.typesTitle}</h3>
             <p style={{ ...note, color: T.inkMid }}>{COPY.typesSub}</p>
           </div>
-          {TYPES.map((t) => (
+          {TYPES.filter((t) => visibleType(t, prefs)).map((t) => (
             <div key={t.key} style={{ padding: "12px 24px", display: "flex", alignItems: "center", gap: SPACE[16], background: T.surface, borderTop: `1px solid ${T.border}` }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ ...G, ...TYPE.rowName, color: T.ink }}>{t.name}</div>

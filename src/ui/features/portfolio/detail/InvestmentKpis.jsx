@@ -110,7 +110,7 @@ function SinceSupport({ view, compact }) {
 }
 
 /** B6 DI6–DI8 (computador) e DI-M6/DI-M11/DI-M12 (celular). Cada cartão lê o que o servidor entregou (R-DI1, R-DI3). */
-export function InvestmentKpis({ position, today, isMobile = false, onNavigate = null }) {
+export function InvestmentKpis({ position, today, isMobile = false, onNavigate = null, hideNotifyLink = false }) {
   const [openBox, setOpenBox] = useState(null);
   const since = sinceAppliedView(position, today);
   const month = lastMonthView(position, today);
@@ -169,7 +169,7 @@ export function InvestmentKpis({ position, today, isMobile = false, onNavigate =
       {card ? (
         <KpiCard label={card.label}>
           <BigNumber text={card.number} />
-          {card.support ? <MaturitySupport text={card.support} onNavigate={onNavigate} /> : null}
+          {card.support ? <MaturitySupport text={card.support} onNavigate={onNavigate} hideNotifyLink={hideNotifyLink} /> : null}
         </KpiCard>
       ) : null}
     </div>
@@ -177,7 +177,8 @@ export function InvestmentKpis({ position, today, isMobile = false, onNavigate =
 }
 
 /** DI8 apoio: “aviso enviado em 10/12 · o que avisar ›”; o link vai para Perfil → Notificações (B11). */
-function MaturitySupport({ text, onNavigate }) {
+function MaturitySupport({ text, onNavigate, hideNotifyLink = false }) {
+  if (hideNotifyLink) return <Support>{text}</Support>;
   return (
     <Support>
       {text}

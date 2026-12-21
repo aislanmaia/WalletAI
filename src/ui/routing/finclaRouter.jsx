@@ -18,6 +18,7 @@ import { ConsultantShell } from "../features/consultant/ConsultantShell.jsx";
 import { ConsultantPainelPage } from "../pages/consultant/ConsultantPainelPage.jsx";
 import { ConsultantClientsPage } from "../pages/consultant/ConsultantClientsPage.jsx";
 import { ConsultantClientReportPage } from "../pages/consultant/ConsultantClientReportPage.jsx";
+import { clientsSortFromSearch } from "../features/consultant/consultantClientsView.js";
 import { isClientReportTab } from "../features/consultant/consultantReportTabs.js";
 import { ConsultantInsightsPage } from "../pages/consultant/ConsultantInsightsPage.jsx";
 import { ConsultantCopilotoPage } from "../pages/consultant/ConsultantCopilotoPage.jsx";
@@ -452,6 +453,8 @@ const consultantIndexRoute = createRoute({
 const consultantClientsRoute = createRoute({
   getParentRoute: () => consultantRoute,
   path: "clients",
+  // `?sort=investments` abre a lista já ordenada ("Ver todos ›" do Painel); id desconhecido é ignorado.
+  validateSearch: clientsSortFromSearch,
   component: ConsultantClientsPage,
 });
 /** Relatório do cliente (S3): `$id` = org do cliente. O "Abrir" da carteira leva aqui. */

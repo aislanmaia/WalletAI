@@ -47,7 +47,7 @@ describe("catálogos (ids em inglês, labels PT-BR)", () => {
     expect(RISK_FILTERS.every((f) => typeof f.label === "string" && f.label.length > 0)).toBe(true);
   });
   it("expõe as chaves de ordenação saúde/patrimônio/nome", () => {
-    expect(SORT_OPTIONS.map((o) => o.id)).toEqual(["health", "patrimonio", "name"]);
+    expect(SORT_OPTIONS.map((o) => o.id)).toEqual(["health", "patrimonio", "name", "investments"]);
   });
 });
 

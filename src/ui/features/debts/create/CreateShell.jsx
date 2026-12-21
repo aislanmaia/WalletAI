@@ -40,6 +40,7 @@ export function CreateShell({ isMobile, flowLabel, step, total, question, onBack
         <span style={{ ...TYPE.support, color: T.inkGhost }}>{header}</span>
         {progress}
         <h1 style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>{question}</h1>
+        <ClientAccountStrip isMobile kind="change" />
         {children}
         {error ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{error}</div> : null}
         <div data-spec="create-footer" style={{ paddingTop: SPACE[8], marginTop: "auto" }}>{footer}</div>

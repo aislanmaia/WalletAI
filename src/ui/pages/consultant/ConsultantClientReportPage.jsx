@@ -22,9 +22,11 @@ import { ConsultantClientTransactionsTab } from "../../features/consultant/Consu
 import { ConsultantClientCardsTab } from "../../features/consultant/ConsultantClientCardsTab";
 import { ConsultantClientCategoriesTab } from "../../features/consultant/ConsultantClientCategoriesTab";
 import { ConsultantClientDebtsTab } from "../../features/consultant/ConsultantClientDebtsTab";
+import { ConsultantClientInvestmentsTab } from "../../features/consultant/ConsultantClientInvestmentsTab";
 import { Icon, useIsNarrow } from "../../features/consultant/consultantUi";
 import { resolveClientReportState } from "../../features/consultant/consultantClientReport";
 import { DEFAULT_CLIENT_REPORT_TAB, isClientReportTab } from "../../features/consultant/consultantReportTabs";
+import { LeaveDialog } from "../PortfolioCheckPage.jsx";
 import { PendingToday } from "../../features/cardHub/useToday.js";
 import { DashboardPeriodSelector } from "../../features/dashboard/DashboardPeriodSelector.jsx";
 import {
@@ -68,6 +70,15 @@ export function ConsultantClientReportPage() {
 
   const search = useSearch({ strict: false });
   const [tab, setTab] = React.useState(() => (isClientReportTab(search?.tab) ? search.tab : DEFAULT_CLIENT_REPORT_TAB));
+  // Valores digitados na conferência do lote (aba Investimentos): trocar de aba os perderia em silêncio.
+  const [investmentsUnsaved, setInvestmentsUnsaved] = React.useState(null); // null | { title, body, stay } (cópia do fluxo)
+  const investmentsDirty = Boolean(investmentsUnsaved);
+  const setInvestmentsDirty = React.useCallback((dirty, copy = null) => setInvestmentsUnsaved(dirty ? (copy ?? {}) : null), []);
+  const [pendingTab, setPendingTab] = React.useState(null);
+  const selectTab = React.useCallback((next) => {
+    if (next !== tab && tab === "investments" && investmentsDirty) { setPendingTab(next); return; }
+    setTab(next);
+  }, [tab, investmentsDirty]);
   // F-H4: o "hoje" do relatório é o da organização DO CLIENTE (`today` do item de `GET /v1/consultant/clients`),
   // nunca o da organização ativa do consultor nem o relógio do aparelho. Sem ele ainda, nada é pedido.
   const clientToday = typeof client?.today === "string" && parseLocalYmd(client.today) ? client.today : null;
@@ -174,7 +185,8 @@ export function ConsultantClientReportPage() {
               )}
             </div>
           </Card>
-          <ConsultantClientReportTabs active={tab} onSelect={setTab} />
+          <ConsultantClientReportTabs active={tab} onSelect={selectTab} />
+          {pendingTab ? <LeaveDialog isMobile={narrow} copy={investmentsUnsaved?.title ? investmentsUnsaved : null} onStay={() => setPendingTab(null)} onLeave={() => { const next = pendingTab; setPendingTab(null); setInvestmentsDirty(false); setTab(next); }} /> : null}
           {tab === "overview" && (
             <ConsultantClientOverviewTab client={client} health={health} categories={categories} goals={goals} evolution={evolution} profile={profile} />
           )}
@@ -195,6 +207,10 @@ export function ConsultantClientReportPage() {
               narrow={narrow}
               onOpenCards={() => setTab("cards")}
             />
+          )}
+          {/* Investimentos (B13): lê e grava a carteira do cliente com autoria; o "hoje" é o da organização do cliente. */}
+          {tab === "investments" && (
+            <ConsultantClientInvestmentsTab organizationId={id} clientName={client?.client_name} today={clientToday} narrow={narrow} onDirtyChange={setInvestmentsDirty} />
           )}
         </>
       )}
