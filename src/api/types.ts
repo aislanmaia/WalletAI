@@ -2922,12 +2922,13 @@ export interface AiEvaluationResponse {
 /**
  * Estado de uma run já iniciada — o caminho de volta para quem a perdeu de vista.
  *
- * `status` é o `RunStatus` do domínio, não um código HTTP: `running` enquanto a
- * avaliação roda, `ok` quando ela deu certo, e um dos motivos de falha
+ * `status` é o `RunStatus` do domínio, não um código HTTP: `queued` enquanto o
+ * pedido espera na fila do servidor, `running` enquanto a avaliação roda, `ok` quando ela deu certo, e um dos motivos de falha
  * (`insufficient_data`, `schema_fail`, `blocked`, `tool_error`, `error`,
  * `budget_exceeded`) quando não deu. `output` só vem em `ok`.
  */
 export type AiRunStatus =
+  | 'queued'
   | 'running'
   | 'ok'
   | 'insufficient_data'
@@ -2936,6 +2937,19 @@ export type AiRunStatus =
   | 'tool_error'
   | 'error'
   | 'budget_exceeded';
+
+/**
+ * `202 Accepted` de um POST de IA do consultor: o pedido entrou na fila do servidor e
+ * a análise roda em segundo plano. Não traz `output`; a tela acompanha o `run_id`
+ * pelo GET da run (o mesmo do 409 `*_in_progress`) até sair de `queued`/`running`.
+ * O cliente da API devolve esta forma em vez da resposta completa (ver
+ * `isAiRunAccepted`).
+ */
+export interface AiRunAccepted {
+  accepted: true;
+  run_id: string;
+  correlation_id: string;
+}
 
 export interface AiEvaluationRunStatusResponse {
   run_id: string;

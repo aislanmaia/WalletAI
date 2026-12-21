@@ -48,6 +48,7 @@ import type {
   AiPortfolioTrendsRunStatusResponse,
   AiCopilotoResponse,
   AiCopilotoRunStatusResponse,
+  AiRunAccepted,
   ConsultantCategoryTemplate,
   SaveConsultantCategoryTemplateRequest,
   ConsultantPortfolioExpenseDistributionResponse,
@@ -599,6 +600,27 @@ export const newEvaluationRequestId = (): string => {
 const AI_EVALUATION_TIMEOUT_MS = 90_000;
 
 /**
+ * `202 Accepted` → `AiRunAccepted`. Com a IA em segundo plano, o POST só aceita o
+ * pedido e devolve o `run_id`; o resultado vem pelo GET da run. Até o backend
+ * passar a responder assim, todo POST continua `200` com a resposta completa, e
+ * as duas formas convivem: a tela trata as duas.
+ */
+const asAccepted = (status: number, data: unknown): AiRunAccepted | null => {
+  if (status !== 202) return null;
+  const body = (data ?? {}) as { run_id?: unknown; correlation_id?: unknown };
+  const runId = typeof body.run_id === 'string' ? body.run_id : '';
+  // Sem `run_id` não há o que acompanhar: falha, em vez de uma espera eterna.
+  // A mensagem pode chegar à tela (`handleApiError` repassa erros sem resposta HTTP).
+  if (!runId) throw new Error('Não foi possível acompanhar a análise. Tente novamente.');
+  const correlationId = typeof body.correlation_id === 'string' ? body.correlation_id : runId;
+  return { accepted: true, run_id: runId, correlation_id: correlationId };
+};
+
+/** O POST de IA respondeu "pedido aceito" (`202`): acompanhe `run_id` pelo GET da run. */
+export const isAiRunAccepted = (value: unknown): value is AiRunAccepted =>
+  typeof value === 'object' && value !== null && (value as { accepted?: unknown }).accepted === true;
+
+/**
  * `POST /v1/consultant/clients/{organization_id}/ai-evaluation` — roda a Skill
  * `evaluate-client` contra UM cliente. Requer a feature `consultant_ai`.
  *
@@ -621,7 +643,7 @@ export const evaluateClientWithAi = async (
   requestId: string,
   body: AiEvaluationRequest = {},
   refresh = false
-): Promise<AiEvaluationResponse> => {
+): Promise<AiEvaluationResponse | AiRunAccepted> => {
   const response = await apiClient.post<AiEvaluationResponse>(
     `/consultant/clients/${organizationId}/ai-evaluation`,
     body,
@@ -631,6 +653,8 @@ export const evaluateClientWithAi = async (
       ...(refresh ? { params: { refresh: true } } : {}),
     }
   );
+  const accepted = asAccepted(response.status, response.data);
+  if (accepted) return accepted;
   return unwrapMoney(response.data);
 };
 
@@ -674,7 +698,7 @@ export const getAiEvaluationRun = async (
 export const summarizePortfolioWithAi = async (
   requestId: string,
   refresh = false
-): Promise<AiPortfolioSummaryResponse> => {
+): Promise<AiPortfolioSummaryResponse | AiRunAccepted> => {
   const response = await apiClient.post<AiPortfolioSummaryResponse>(
     '/consultant/ai-portfolio-summary',
     {},
@@ -684,6 +708,8 @@ export const summarizePortfolioWithAi = async (
       ...(refresh ? { params: { refresh: true } } : {}),
     }
   );
+  const accepted = asAccepted(response.status, response.data);
+  if (accepted) return accepted;
   return unwrapMoney(response.data);
 };
 
@@ -716,7 +742,7 @@ export const getAiPortfolioSummaryRun = async (
 export const detectPortfolioTrendsWithAi = async (
   requestId: string,
   refresh = false
-): Promise<AiPortfolioTrendsResponse> => {
+): Promise<AiPortfolioTrendsResponse | AiRunAccepted> => {
   const response = await apiClient.post<AiPortfolioTrendsResponse>(
     '/consultant/ai-portfolio-trends',
     {},
@@ -726,6 +752,8 @@ export const detectPortfolioTrendsWithAi = async (
       ...(refresh ? { params: { refresh: true } } : {}),
     }
   );
+  const accepted = asAccepted(response.status, response.data);
+  if (accepted) return accepted;
   return unwrapMoney(response.data);
 };
 
@@ -764,7 +792,7 @@ export const askCopiloto = async (
   message: string,
   sessionId: string,
   presentationStyle: 'dashboard' | 'explanation' = 'dashboard'
-): Promise<AiCopilotoResponse> => {
+): Promise<AiCopilotoResponse | AiRunAccepted> => {
   const response = await apiClient.post<AiCopilotoResponse>(
     '/consultant/ai-copiloto',
     { message, session_id: sessionId, presentation_style: presentationStyle },
@@ -776,6 +804,8 @@ export const askCopiloto = async (
   // Os valores do relatório agregado são deliberadamente {amount, currency}:
   // ao contrário de métricas pessoais já normalizadas, o Copiloto apresenta
   // mais de uma moeda e precisa manter cada unidade junto ao valor.
+  const accepted = asAccepted(response.status, response.data);
+  if (accepted) return accepted;
   return response.data;
 };
 

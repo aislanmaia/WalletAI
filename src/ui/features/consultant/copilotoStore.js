@@ -149,6 +149,12 @@ async function requestAnswer(userMessage, errorMessageId, myEpoch) {
   try {
     const response = await askCopiloto(correlationId, payload, sessionId, userMessage.presentationStyle || "dashboard");
     if (myEpoch !== epoch) return;
+    // Backend com a IA em segundo plano: o POST só aceitou o pedido (`202`), e o
+    // resultado vem pelo mesmo acompanhamento do 409 `*_in_progress`.
+    if (response?.accepted === true) {
+      await followRun(response.run_id, myEpoch, errorMessageId);
+      return;
+    }
     updateAssistantMessage(errorMessageId, { role: "assistant", output: response.output, error: null, retryable: false, retrying: false });
   } catch (err) {
     if (myEpoch !== epoch) return;
@@ -199,7 +205,7 @@ async function followRun(runId, myEpoch, errorMessageId = null) {
     }
     if (myEpoch !== epoch) return;
 
-    if (run.status === "running") continue;
+    if (run.status === "queued" || run.status === "running") continue;
 
     if (run.status === "ok" && run.output) {
       updateAssistantMessage(errorMessageId, { role: "assistant", output: run.output, error: null, retryable: false, retrying: false });
