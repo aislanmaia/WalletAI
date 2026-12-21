@@ -353,30 +353,30 @@ describe("o número digitado é lido na moeda da conta", () => {
     await waitFor(() => expect(previews().at(-1).data.rows.find((r) => r.account_id === "a-nu").value).toBe("1234.56"));
   });
 
-  it("USD “0.005”: valor inválido, nunca arredondado em silêncio; nenhuma prévia, nada gravado, e a mensagem aparece ao tentar salvar", async () => {
+  it("USD “0.005” colado: recusado, nunca arredondado em silêncio — o campo fica vazio; nenhuma prévia, nada gravado", async () => {
     await open();
-    type("Avenue", "0.005");
+    fireEvent.paste(valueOf("Avenue"), { clipboardData: { getData: () => "0.005" } });
+    expect(valueOf("Avenue")).toHaveValue("");
     press("Avenue", "Não mexi");
     fireEvent.click(saveButton());
-    expect(await within(rowOf("Avenue")).findByText("Valor inválido.")).toBeTruthy();
     await new Promise((r) => setTimeout(r, 350));
     expect(previews()).toHaveLength(0);
     expect(saves()).toHaveLength(0);
-    expect(valueOf("Avenue").getAttribute("aria-invalid")).toBe("true");
   });
 
-  it("valor inválido e negativo mostram a mensagem quando junto de um valor bom ao salvar", async () => {
+  it("valor ilegível ou negativo colado é recusado e o campo não muda; a linha fica sem resposta (não vira 0) e só a boa é gravada", async () => {
     await open();
     type("Nubank", "12.162,90");
     press("Nubank", "Não mexi");
-    type("Avenue", "0.005");
+    fireEvent.paste(valueOf("Avenue"), { clipboardData: { getData: () => "0.005" } });
+    fireEvent.paste(valueOf("Avenue"), { clipboardData: { getData: () => "-1,00" } });
+    expect(valueOf("Avenue")).toHaveValue("");
     await screen.findByText("1 de 5 conferidas");
     fireEvent.click(saveButton());
-    expect(await within(rowOf("Avenue")).findByText("Valor inválido.")).toBeTruthy();
-    type("Avenue", "-1,00");
-    fireEvent.click(saveButton());
-    expect(await within(rowOf("Avenue")).findByText("O valor não pode ser negativo.")).toBeTruthy();
-    expect(saves()).toHaveLength(0);
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    const rows = saves()[0].data.rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ value: "12162.90" });
   });
 
   it("zero digitado é dado: “0,00” com Tirei grava “0.00”", async () => {
@@ -807,16 +807,19 @@ describe("correções da revisão (#515)", () => {
     await act(async () => { gate.release({ status: 201, data: savedBatch() }); await flush(); });
   });
 
-  it("4. sair do campo sem mudar o texto não chama onChange (não apaga erro nem congela o pré-preenchido)", () => {
+  it("4. sair do campo nunca chama onChange (a máscara já reescreveu o texto ao entrar; nada de segundo formatador no blur)", () => {
     const onChange = vi.fn();
-    const { rerender } = render(<ValueInput id="v" value="1000" currency="BRL" onChange={onChange} />);
+    const { rerender } = render(<ValueInput id="v" value="1.000,00" currency="BRL" onChange={onChange} />);
     fireEvent.focus(screen.getByRole("textbox"));
     fireEvent.blur(screen.getByRole("textbox"));
     expect(onChange).not.toHaveBeenCalled();
     rerender(<ValueInput id="v" value="" currency="USD" onChange={onChange} />);
     fireEvent.blur(screen.getByRole("textbox"));
     expect(onChange).not.toHaveBeenCalled();
+    // Pré-preenchido fora da máscara ("1234.5"): reescrito UMA vez, ao chegar, na convenção da moeda.
     rerender(<ValueInput id="v" value="1234.5" currency="USD" onChange={onChange} />);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith("1,234.50");
     fireEvent.blur(screen.getByRole("textbox"));
     expect(onChange).toHaveBeenCalledTimes(1);
   });

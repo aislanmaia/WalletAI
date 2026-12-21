@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("orçamento em iene", () => {
-  it("editar abre '150.000' (sem casas) e salvar sem mexer grava 150000", async () => {
+  it("editar abre '150,000' (sem casas, convenção do iene) e salvar sem mexer grava 150000", async () => {
     const user = userEvent.setup();
     render(<OrcamentosPage organizationId="org-1" dataMode="live" />);
     // O CatCard é recriado quando a moeda base chega: espera esse render antes de
@@ -57,7 +57,7 @@ describe("orçamento em iene", () => {
     await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Editar limite de Moradia" }));
     const field = await screen.findByLabelText("Limite mensal");
-    expect(field).toHaveValue("150.000");
+    expect(field).toHaveValue("150,000");
     expect(screen.queryByRole("alert")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(updateBudget).toHaveBeenCalledWith("b1", { amount: 150000 }));
@@ -71,7 +71,7 @@ describe("orçamento em iene", () => {
     await waitFor(() => expect(getOrganization).toHaveBeenCalled());
     await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Editar limite de Moradia" }));
-    expect(await screen.findByLabelText("Limite mensal")).toHaveValue("150.000");
+    expect(await screen.findByLabelText("Limite mensal")).toHaveValue("150,000");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(updateBudget).toHaveBeenCalledWith("b1", { amount: 150000 }));
   });

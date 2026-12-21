@@ -117,9 +117,9 @@ describe("B3.4 Simular", () => {
   it("debounce de 400 ms: digitação rápida faz um pedido só; resposta velha é descartada", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mount();
-    typeExtra("1");
+    typeExtra("1,00");
     await act(async () => { await vi.advanceTimersByTimeAsync(200); });
-    typeExtra("10");
+    typeExtra("10,00");
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(api.simulatePayoff).not.toHaveBeenCalled();
     await act(async () => { await vi.advanceTimersByTimeAsync(150); });

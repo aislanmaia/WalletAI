@@ -1,6 +1,6 @@
 import { buildEditBaselineFromUi, buildUpdateTransactionPayload } from "../../../data/transactionsAdapter.js";
 import { convertByQuote } from "../../../money/quoteDirection.js";
-import { formatAmountInput } from "../../novaTransacao/accountConversion.js";
+import { formatMoneyValue } from "../../../money/moneyMask.js";
 
 /**
  * "Mover para a conta…" em lote (#281). Sem endpoint de lote na API: um PUT por
@@ -69,14 +69,14 @@ export function planBulkMove(transactions, target, fallbackCurrency = null) {
 /**
  * Valor sugerido para uma linha entre moedas. "keep" = o mesmo número na moeda
  * nova; "convert" = origem ÷ taxa (decimal exato, HALF_UP). Sem cotação, "convert"
- * fica VAZIO — nunca taxa 1.
+ * fica VAZIO — nunca taxa 1. O texto já sai mascarado na moeda do campo (`currency`).
  */
-export function suggestedMoveValue(tx, mode, rate, op = "divide") {
+export function suggestedMoveValue(tx, mode, rate, op = "divide", currency = "BRL") {
   const abs = Math.abs(Number(tx?.val) || 0).toFixed(2);
-  if (mode === "keep") return formatAmountInput(abs);
+  if (mode === "keep") return formatMoneyValue(abs, currency);
   // `op` vem de `quoteDirection`: a taxa é a buscada E mostrada, nunca uma inversa.
   const converted = rate ? convertByQuote(abs, rate, op) : null;
-  return converted != null ? formatAmountInput(converted) : "";
+  return converted != null ? formatMoneyValue(converted, currency) : "";
 }
 
 /**

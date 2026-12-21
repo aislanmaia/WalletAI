@@ -633,10 +633,10 @@ describe("B6.5/B6.6/B6.8/B6.10", () => {
     await waitFor(() => expect(api.recordPayoffQuote.mock.calls[0][2]).toEqual({ amount: "50010.00", quoted_on: TODAY, source: "support" }));
     expect(await screen.findByText("Valor para quitar anotado.")).toBeTruthy();
   });
-  it("valor do Quitar preenchido com a moeda da dívida (casas do registro), nunca vírgula fixa", () => {
+  it("valor do Quitar preenchido com a máscara da moeda da dívida (casas e separadores do registro), nunca vírgula fixa", () => {
     expect(moneyInputText("50010.00", "BRL")).toBe("50.010,00");
-    expect(moneyInputText("50010.5", "USD")).toBe("50.010,50");
-    expect(moneyInputText("1234567", "JPY")).toBe("1.234.567");
+    expect(moneyInputText("50010.5", "USD")).toBe("50,010.50");
+    expect(moneyInputText("1234567", "JPY")).toBe("1,234,567");
     expect(moneyInputText("abc", "BRL")).toBe("");
   });
   it("Editar dados: categoria do seletor de despesa vai em category_tag_id (A76, R-V6)", async () => {

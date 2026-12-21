@@ -145,7 +145,7 @@ export function AccountStep({ state, dispatch, active, onEnter, isMobile }) {
         <FormCard label="Dados da conta">
           <TextField id="ob-account-name" label="Nome da conta" value={state.account.name} onChange={(v) => patch({ name: v })} placeholder="Ex: Nubank, Itaú..." error={touched.name ? errors.name : ""} onBlur={touch("name")} onEnter={onEnter} />
           <ChipSelect label="Tipo" value={state.account.type} onChange={(v) => patch({ type: v })} options={ACCOUNT_TYPES} isMobile={isMobile} />
-          <TextField id="ob-account-balance" label="Saldo inicial (R$)" value={state.account.balance} onChange={(v) => patch({ balance: v })} inputMode="decimal" placeholder="0,00" prefix="R$" error={touched.balance && state.account.balance.trim() ? errors.balance : ""} onBlur={touch("balance")} onEnter={onEnter} />
+          <TextField id="ob-account-balance" label="Saldo inicial (R$)" value={state.account.balance} onChange={(v) => patch({ balance: v })} money={{ currency: "BRL", allowNegative: true }} placeholder="0,00" prefix="R$" error={touched.balance && state.account.balance.trim() ? errors.balance : ""} onBlur={touch("balance")} onEnter={onEnter} />
         </FormCard>
       ) : (
         <Answers stepId="account" state={state} />
@@ -218,7 +218,7 @@ export function CardStep({ state, dispatch, active, isMobile, cardSub, setCardSu
       } else {
         subs.push(
           <FormCard key="in" label="Resposta: limite">
-            <TextField id="ob-card-limit" label="Limite (opcional)" value={c.limit} onChange={(v) => patch({ limit: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={c.limit.trim() ? errors.limit : ""} onEnter={onEnter} />
+            <TextField id="ob-card-limit" label="Limite (opcional)" value={c.limit} onChange={(v) => patch({ limit: v })} money={{ currency: "BRL" }} prefix="R$" placeholder="0,00" error={c.limit.trim() ? errors.limit : ""} onEnter={onEnter} />
           </FormCard>,
         );
       }
@@ -270,7 +270,7 @@ export function IncomeStep({ state, dispatch, active, isMobile, onEnter }) {
       {i.kind !== null ? <ChangeLink onClick={() => patchIncome({ kind: null })} /> : null}
       {i.kind === "fixed" ? (
         <FormCard label="Resposta: renda fixa">
-          <TextField id="ob-income-amount" label="Valor por mês" value={i.amount} onChange={(v) => patchIncome({ amount: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={i.amount.trim() ? iErr.amount : ""} onEnter={onEnter} />
+          <TextField id="ob-income-amount" label="Valor por mês" value={i.amount} onChange={(v) => patchIncome({ amount: v })} money={{ currency: "BRL" }} prefix="R$" placeholder="0,00" error={i.amount.trim() ? iErr.amount : ""} onEnter={onEnter} />
           <DayPicker idPrefix="ob-income-day" label="Cai no dia" chips={INCOME_DAY_CHIPS} value={String(i.day)} onChange={(v) => patchIncome({ day: v })} error={i.day !== "" ? iErr.day : ""} isMobile={isMobile} />
         </FormCard>
       ) : null}
@@ -313,7 +313,7 @@ export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
       {value !== null ? <ChangeLink onClick={() => patchGoal({ ...cleared, none: false })} /> : null}
       {g.name ? (
         <FormCard label="Resposta: valor e prazo da meta">
-          <TextField id="ob-goal-amount" label="Quanto você quer juntar?" value={g.amount} onChange={(v) => patchGoal({ amount: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={g.amount.trim() ? gErr.amount : ""} onEnter={onEnter} />
+          <TextField id="ob-goal-amount" label="Quanto você quer juntar?" value={g.amount} onChange={(v) => patchGoal({ amount: v })} money={{ currency: "BRL" }} prefix="R$" placeholder="0,00" error={g.amount.trim() ? gErr.amount : ""} onEnter={onEnter} />
           <ChipSelect label="Em quanto tempo?" isMobile={isMobile} options={GOAL_TERMS} value={g.term} onChange={(term) => patchGoal({ term })} />
           {g.term === "other" ? <GoalOtherDate goal={g} year={currentYear(state)} patchGoal={patchGoal} error={gErr.deadline && g.otherMonth && g.otherYear ? gErr.deadline : ""} /> : null}
           {monthly ? (

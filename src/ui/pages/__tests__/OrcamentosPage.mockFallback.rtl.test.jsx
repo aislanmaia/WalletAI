@@ -21,7 +21,7 @@ describe("Orçamentos — modo demo", () => {
     render(<OrcamentosPage dataMode="empty" />);
     fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
     fireEvent.click(await screen.findByText("Alimentação"));
-    expect(screen.getByLabelText("Limite mensal")).toHaveValue("1200");
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("1.200,00");
     expect(screen.queryByRole("button", { name: /Sua média/ })).toBeNull();
   });
 });

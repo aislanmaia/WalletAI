@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AdjustBalanceModal } from "../AdjustBalanceModal.jsx";
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../../money/currencyRegistry.js";
+import { setMoney } from "../../../money/__tests__/moneyTyping.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
 /**
@@ -42,7 +43,7 @@ describe("<AdjustBalanceModal> na moeda da conta", () => {
     );
 
     expect(screen.getByPlaceholderText("US$ 0,00")).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("US$ 0,00"), { target: { value: "150" } });
+    setMoney(screen.getByPlaceholderText("US$ 0,00"), "15000");
     await screen.findByText(/extrato/);
 
     const text = container.textContent;

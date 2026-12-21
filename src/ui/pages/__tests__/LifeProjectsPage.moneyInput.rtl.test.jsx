@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-/** #284: valor de meta que não se lê na moeda dela não vira 0 — a tela recusa. */
+/** #284 + F53: o valor da meta é mascarado pela moeda dela; o que não se lê na moeda dela (colado) é recusado, nunca vira outro número. */
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn(), useSearch: () => ({}) }));
 
@@ -46,53 +46,59 @@ async function openNew(user) {
 }
 
 describe("nova meta numa organização em US$", () => {
-  it("'1234,567' é ambíguo: 'Valor inválido', botão travado, nada criado", async () => {
+  it("'1234,567' colado é ambíguo: o campo recusa e continua vazio, nada de outro número", async () => {
     const user = userEvent.setup();
     await openNew(user);
     const meta = await screen.findByLabelText(/Valor da meta \(US\$\)/);
-    await user.type(meta, "1234,567");
-    expect(screen.getByRole("alert")).toHaveTextContent("Valor inválido");
-    const criar = screen.getByRole("button", { name: "Criar projeto" });
-    expect(criar).toBeDisabled();
-    await user.click(criar);
+    fireEvent.paste(meta, { clipboardData: { getData: () => "1234,567" } });
+    expect(meta).toHaveValue("");
     expect(createGoal).not.toHaveBeenCalled();
   });
 
-  it("'1,500' cria a meta com alvo 1500", async () => {
+  it("150000 mostra '1,500.00' e cria a meta com alvo 1500; colar '1,500' dá o mesmo", async () => {
     const user = userEvent.setup();
     await openNew(user);
-    await user.type(await screen.findByLabelText(/Valor da meta \(US\$\)/), "1,500");
+    const meta = await screen.findByLabelText(/Valor da meta \(US\$\)/);
+    await user.type(meta, "150000");
+    expect(meta).toHaveValue("1,500.00");
+    await user.clear(meta);
+    fireEvent.paste(meta, { clipboardData: { getData: () => "1,500" } });
+    expect(meta).toHaveValue("1,500.00");
     await user.click(screen.getByRole("button", { name: "Criar projeto" }));
     await waitFor(() => expect(createGoal).toHaveBeenCalledWith(expect.objectContaining({ target_amount: 1500 })));
   });
 });
 
 describe("nova meta numa organização em R$", () => {
-  it("'1.500' continua 1500", async () => {
+  it("150000 mostra '1.500,00' e cria a meta com alvo 1500", async () => {
     base = "BRL";
     const user = userEvent.setup();
     await openNew(user);
-    await user.type(await screen.findByLabelText(/Valor da meta \(R\$\)/), "1.500");
+    const meta = await screen.findByLabelText(/Valor da meta \(R\$\)/);
+    await user.type(meta, "150000");
+    expect(meta).toHaveValue("1.500,00");
     await user.click(screen.getByRole("button", { name: "Criar projeto" }));
     await waitFor(() => expect(createGoal).toHaveBeenCalledWith(expect.objectContaining({ target_amount: 1500 })));
   });
 });
 
 describe("moeda base ainda chegando", () => {
-  it("'Criar projeto' fica travado até saber a moeda — '1,500' não é lido em R$ por engano", async () => {
+  it("'Criar projeto' fica travado até saber a moeda — e o número digitado atravessa a chegada da moeda sem mudar", async () => {
     let resolve;
     orgResponse = new Promise((r) => { resolve = r; });
     const user = userEvent.setup();
     await openNew(user);
-    await user.type(screen.getByLabelText(/Valor da meta/), "1,500");
+    const meta = screen.getByLabelText(/Valor da meta/);
+    await user.type(meta, "150000");
     const criar = screen.getByRole("button", { name: "Criar projeto" });
     expect(criar).toBeDisabled();
     await user.click(criar);
     expect(createGoal).not.toHaveBeenCalled();
     resolve({ id: "org-1", base_currency: "USD" });
     await waitFor(() => expect(screen.getByRole("button", { name: "Criar projeto" })).toBeEnabled());
+    // O mesmo NÚMERO, agora escrito na convenção do dólar.
+    expect(screen.getByLabelText(/Valor da meta/)).toHaveValue("1,500.00");
     await user.click(screen.getByRole("button", { name: "Criar projeto" }));
     await waitFor(() => expect(createGoal).toHaveBeenCalledWith(expect.objectContaining({ target_amount: 1500 })));
   });
 });
-

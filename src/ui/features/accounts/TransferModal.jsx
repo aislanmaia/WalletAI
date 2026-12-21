@@ -6,7 +6,9 @@ import { ModalShell } from "./ModalShell.jsx";
 import { useUserToday } from "../../time/useUserToday.js";
 import { accountMeta, formatDay, formatMoney, isPortfolioAccountType } from "./accountMeta.js";
 import { TransferDoneStep } from "./TransferDoneStep.jsx";
-import { moneyInputStatus, parseMoneyInputFor, reformatMoneyInputOnBlur } from "../../money/moneyInput.js";
+import { moneyInputStatus, parseMoneyInputFor } from "../../money/moneyInput.js";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
+import { formatMoneyValue } from "../../money/moneyMask.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
 import { convertAmountExact } from "../../money/convertAmount.js";
 
@@ -48,6 +50,8 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
   const [note, setNote] = useState("");
 
   const [toAmount, setToAmount] = useState("");
+  // Com a máscara, apagar o último dígito deixa o campo vazio: "vazio" sozinho já não quer dizer "não digitou".
+  const [toTouched, setToTouched] = useState(false);
   const [quotation, setQuotation] = useState(null);
   const [quotationError, setQuotationError] = useState("");
 
@@ -95,15 +99,20 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
     };
   }, [crossCurrency, fromCurrency, toCurrency, onQuote]);
 
-  // Pré-preenche enquanto o usuário não digitou nada no campo de destino.
+  // Um par de moedas novo recomeça: o valor de destino (que era na moeda antiga) sai e a
+  // sugestão volta a valer até a pessoa digitar de novo.
   useEffect(() => {
-    if (!crossCurrency || !quotation || toAmount !== "") return;
+    setToTouched(false);
+    setToAmount("");
+  }, [fromCurrency, toCurrency]);
+
+  // Sugere o valor de destino a cada mudança do valor de origem, até a pessoa digitar no destino.
+  useEffect(() => {
+    if (!crossCurrency || !quotation || toTouched) return;
     // Conversão exata (HALF_UP em inteiros), a mesma do Editar e do backend.
     const sugerido = convertAmountExact(Number(amountNum).toFixed(2), quotation.rate);
-    if (sugerido != null && Number(sugerido) > 0) {
-      setToAmount(sugerido.replace(".", ","));
-    }
-  }, [crossCurrency, quotation, amountNum, toAmount]);
+    setToAmount(sugerido != null && Number(sugerido) > 0 ? formatMoneyValue(sugerido, toCurrency) : "");
+  }, [crossCurrency, quotation, amountNum, toTouched, toCurrency]);
 
   async function handleSubmit() {
     if (!canSave) return;
@@ -186,13 +195,12 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 14 }}>
         <div>
           <label style={labelStyle}>{crossCurrency ? "Valor que sai" : "Valor"}</label>
-          <input
+          <MoneyInput
             style={{ ...inputStyle, fontVariantNumeric: "tabular-nums" }}
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            onBlur={() => setAmount((cur) => reformatMoneyInputOnBlur(cur, fromCurrency))}
+            currency={fromCurrency}
+            onValueChange={setAmount}
             placeholder={`${currencyInfo(fromCurrency).symbol} 0,00`}
-            inputMode="decimal"
             aria-label={crossCurrency ? "Valor que sai" : "Valor"}
             aria-invalid={amountInvalid || undefined}
           />
@@ -207,13 +215,13 @@ export function TransferModal({ accounts, onClose, onSubmit, onQuote, isSaving, 
       {crossCurrency ? (
         <div style={{ marginTop: 14 }}>
           <label style={labelStyle}>Valor que entrou</label>
-          <input
+          <MoneyInput
             style={{ ...inputStyle, fontVariantNumeric: "tabular-nums" }}
             value={toAmount}
-            onChange={(e) => setToAmount(e.target.value)}
-            onBlur={() => setToAmount((cur) => reformatMoneyInputOnBlur(cur, toCurrency))}
+            currency={toCurrency}
+            onValueChange={(text) => { setToTouched(true); setToAmount(text); }}
+            onNormalize={setToAmount}
             placeholder={`${toCurrency ? currencyInfo(toCurrency).symbol : ""} 0,00`}
-            inputMode="decimal"
             aria-label="Valor que entrou"
             aria-invalid={toAmountInvalid || undefined}
           />

@@ -4,7 +4,9 @@ import { Repeat } from "lucide-react";
 import { T } from "../../tokens";
 import { G, NUM } from "../../typography";
 import { currencyInfo } from "../../money/currencyRegistry.js";
-import { conversionHeadline, formatAmountInput } from "./accountConversion.js";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
+import { formatMoneyValue } from "../../money/moneyMask.js";
+import { conversionHeadline } from "./accountConversion.js";
 
 /**
  * Valor na moeda da conta nova, ao mover um lançamento para uma conta de OUTRA
@@ -14,11 +16,11 @@ import { conversionHeadline, formatAmountInput } from "./accountConversion.js";
  * No nível do módulo, não dentro do modal: um componente definido no corpo do
  * modal remontaria o input a cada render e a pessoa perderia o foco ao digitar.
  */
-export function AccountMoveValue({ from, to, quote, loading, value, onChange, onBlur, originalAmount, onUseSameNumber, error = "" }) {
+export function AccountMoveValue({ from, to, quote, loading, value, onChange, onNormalize, originalAmount, onUseSameNumber, error = "" }) {
   if (!from || !to) return null;
   const toSymbol = currencyInfo(to).symbol;
   const headline = conversionHeadline({ to, quote, direction: quote?.direction });
-  const sameNumber = formatAmountInput(originalAmount);
+  const sameNumber = formatMoneyValue(originalAmount, to);
   return (
     <div
       data-testid="account-move-value"
@@ -34,13 +36,13 @@ export function AccountMoveValue({ from, to, quote, loading, value, onChange, on
       </div>
       <label style={{ display: "flex", alignItems: "center", gap: 6, background: T.surface, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 10px" }}>
         <span style={{ ...G, fontSize: 13, fontWeight: 600, color: T.inkMid }}>{toSymbol}</span>
-        <input
+        <MoneyInput
           aria-label={`Valor em ${toSymbol}`}
-          inputMode="decimal"
           placeholder="0,00"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
+          currency={to}
+          onValueChange={onChange}
+          onNormalize={onNormalize}
           style={{ ...G, ...NUM, flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, color: T.ink, border: "none", outline: "none", background: "transparent" }}
         />
       </label>

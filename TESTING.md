@@ -153,6 +153,17 @@ Tests can be integrated into your CI/CD pipeline:
     files: ./coverage/coverage-final.json
 ```
 
+## Campos de dinheiro (máscara de app de banco)
+
+Todo campo de dinheiro usa `src/ui/money/MoneyInput.jsx` (ou `moneyMaskProps` num `<input>` próprio): os
+dígitos entram pelos centavos e as casas e separadores vêm da moeda do campo. Nos testes:
+
+- Não use `fireEvent.change(campo, { target: { value: "1234" } })` achando que é "R$ 1.234": são centavos (`12,34`).
+  Use os auxiliares de `src/ui/money/__tests__/moneyTyping.js`: `typeMoney(campo, "123400")` (tecla a tecla),
+  `setMoney(campo, "123400")` (apaga e digita), `backspaceMoney`, `pasteMoney(campo, "R$ 1.234,56")`.
+- Valor ambíguo ou ilegível só chega por **colar**; a máscara recusa e o campo não muda (`pasteMoney`).
+- A asserção do que vai no payload não muda (`amount: 1234`); só a digitação muda.
+
 ## Future Improvements
 
 - [ ] Add integration tests for complete user flows

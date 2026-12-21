@@ -181,7 +181,7 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     const group = await screen.findByTestId("bulk-move-group-BRL");
     await waitFor(() => expect(group).toHaveTextContent("cotação de 04/11 (US$ 1 = R$ 5,4914)"));
     expect(group).toHaveTextContent("A cotação é a de hoje, não a da data de cada lançamento.");
-    expect(within(group).getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("52,29");
+    expect(within(group).getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("52.29");
     await user.click(screen.getByRole("button", { name: "Mover 1 lançamento" }));
     await screen.findByTestId("bulk-move-results");
     expect(puts()[0].body).toMatchObject({ account_id: ACC_W, value: 52.29, value_currency: "USD" });
@@ -193,9 +193,9 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     await selectRows(user, "Jantar em Nova York");
     await openMoveTo(user, "Wise");
     const group = await screen.findByTestId("bulk-move-group-BRL");
-    await waitFor(() => expect(within(group).getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("52,29"));
+    await waitFor(() => expect(within(group).getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("52.29"));
     await user.click(within(group).getByRole("radio", { name: /Manter os números/ }));
-    expect(within(group).getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("287,15");
+    expect(within(group).getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("287.15");
     await user.click(screen.getByRole("button", { name: "Mover 1 lançamento" }));
     await screen.findByTestId("bulk-move-results");
     expect(puts()[0].body).toMatchObject({ account_id: ACC_W, value: 287.15, value_currency: "USD" });
@@ -207,7 +207,7 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     await selectRows(user, "Jantar em Nova York");
     await openMoveTo(user, "Wise");
     const field = await screen.findByLabelText("Valor de Jantar em Nova York em US$");
-    await waitFor(() => expect(field).toHaveValue("52,29"));
+    await waitFor(() => expect(field).toHaveValue("52.29"));
     await user.clear(field);
     await user.type(field, "50,00");
     await user.click(screen.getByRole("button", { name: "Mover 1 lançamento" }));
@@ -226,7 +226,7 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     await user.type(field, "60,00");
     release();
     await waitFor(() => expect(screen.getByTestId("bulk-move-group-BRL")).toHaveTextContent("5,4914"));
-    expect(screen.getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("60,00");
+    expect(screen.getByLabelText("Valor de Jantar em Nova York em US$")).toHaveValue("60.00");
   });
 
   it("sem cotação: campos vazios, sem mover até informar o valor ou manter os números (nunca taxa 1)", async () => {
@@ -416,7 +416,7 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     await openMoveTo(user, "Wise");
     expect(await screen.findByTestId("bulk-move-group-BRL")).toBeInTheDocument();
     const eur = screen.getByTestId("bulk-move-group-EUR");
-    await waitFor(() => expect(within(eur).getByLabelText("Valor de Croissant em US$")).toHaveValue("5,00"));
+    await waitFor(() => expect(within(eur).getByLabelText("Valor de Croissant em US$")).toHaveValue("5.00"));
     const quotes = apiClient.get.mock.calls.map(([u]) => u).filter((u) => u.startsWith("/quotations"));
     // Nenhum lado é a base (R$): "1 € = US$ 1,0753", buscada nessa direção.
     expect(eur).toHaveTextContent(" 1 = US$ 1,0753");
@@ -433,7 +433,7 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     expect(screen.getByTestId("transactions-skeleton").firstChild).toHaveStyle({ paddingLeft: "48px" });
   });
 
-  it("valor que não é número diz 'Valor inválido', não '0,00'", async () => {
+  it("valor que não é número não entra no campo mascarado: fica vazio (nunca '0,00') e o botão segue travado", async () => {
     const user = userEvent.setup();
     renderPage();
     await selectRows(user, "Jantar em Nova York");
@@ -441,9 +441,8 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     const field = await screen.findByLabelText("Valor de Jantar em Nova York em US$");
     await user.clear(field);
     await user.type(field, "abc");
-    const group = screen.getByTestId("bulk-move-group-BRL");
-    expect(within(group).getByRole("alert")).toHaveTextContent("Valor inválido");
-    expect(within(group).getByRole("alert")).not.toHaveTextContent("0,00");
+    expect(field).toHaveValue("");
+    expect(screen.getByTestId("bulk-move-group-BRL")).not.toHaveTextContent("0,00");
     expect(screen.getByRole("button", { name: "Mover 1 lançamento" })).toBeDisabled();
   });
 
@@ -505,44 +504,44 @@ describe("<TransacoesPage> — seleção em lote e mover para conta (#281)", () 
     expect(quotes).toEqual(["/quotations/USD/BRL"]);
   });
 
-  it("#284: valor em US$ lido na moeda do destino — '1,500' é 1500 (aparece '1.500,00') e vai 1500 no PUT", async () => {
+  it("#284 + F53: valor em US$ na moeda do destino — 150000 mostra '1,500.00' e vai 1500 no PUT", async () => {
     const user = userEvent.setup();
     renderPage();
     await selectRows(user, "Jantar em Nova York");
     await openMoveTo(user, "Wise");
     const field = await screen.findByLabelText("Valor de Jantar em Nova York em US$");
-    await waitFor(() => expect(field).toHaveValue("52,29"));
+    await waitFor(() => expect(field).toHaveValue("52.29"));
     await user.clear(field);
-    await user.type(field, "1,500");
+    await user.type(field, "150000");
     await user.tab();
-    expect(field).toHaveValue("1.500,00");
+    expect(field).toHaveValue("1,500.00");
     await user.click(screen.getByRole("button", { name: "Mover 1 lançamento" }));
     await screen.findByTestId("bulk-move-results");
     expect(puts()[0].body).toMatchObject({ value: 1500, value_currency: "USD" });
   });
 
-  it("#284: em US$, '1234,567' é ambíguo — 'Valor inválido' na linha, sem mover", async () => {
+  it("#284 + F53: em US$, '1234,567' colado é ambíguo — recusado, o campo fica vazio e nada move", async () => {
     const user = userEvent.setup();
     renderPage();
     await selectRows(user, "Jantar em Nova York");
     await openMoveTo(user, "Wise");
     const field = await screen.findByLabelText("Valor de Jantar em Nova York em US$");
     await user.clear(field);
-    await user.type(field, "1234,567");
-    expect(within(screen.getByTestId("bulk-move-group-BRL")).getByRole("alert")).toHaveTextContent("Valor inválido");
+    fireEvent.paste(field, { clipboardData: { getData: () => "1234,567" } });
+    expect(field).toHaveValue("");
     expect(screen.getByRole("button", { name: "Mover 1 lançamento" })).toBeDisabled();
   });
 
-  it("#284: sem sair do campo (Enter/clique direto), o PUT também lê '1,500' em US$ como 1500", async () => {
+  it("#284 + F53: sem sair do campo (Enter/clique direto), o PUT também sai 1500 em US$", async () => {
     const user = userEvent.setup();
     renderPage();
     await selectRows(user, "Jantar em Nova York");
     await openMoveTo(user, "Wise");
     const field = await screen.findByLabelText("Valor de Jantar em Nova York em US$");
-    await waitFor(() => expect(field).toHaveValue("52,29"));
+    await waitFor(() => expect(field).toHaveValue("52.29"));
     await user.clear(field);
-    await user.type(field, "1,500");
-    // fireEvent não tira o foco: o texto chega ao PUT como foi digitado.
+    await user.type(field, "150000");
+    // fireEvent não tira o foco: o texto chega ao PUT como está no campo.
     fireEvent.click(screen.getByRole("button", { name: "Mover 1 lançamento" }));
     await screen.findByTestId("bulk-move-results");
     expect(puts()[0].body).toMatchObject({ value: 1500, value_currency: "USD" });

@@ -2,7 +2,9 @@ import React, { useCallback, useLayoutEffect, useRef } from "react";
 
 import { Btn } from "../../../components/primitives.jsx";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
-import { moneyInputStatus, parseMoneyInputFor, moneyInputPlaceholder, reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
+import { moneyInputStatus, parseMoneyInputFor, moneyInputPlaceholder } from "../../../money/moneyInput.js";
+import { MoneyInput } from "../../../money/MoneyInput.jsx";
+import { maskMoneyText } from "../../../money/moneyMask.js";
 import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
 import { replayUndo } from "../../../../api/debts";
@@ -30,14 +32,15 @@ export function moneyWire(text, currency) {
 
 /**
  * String decimal do fio (“50139.01”) → texto de campo de dinheiro, como o app escreve dinheiro (“50.139,01”): as duas
- * convenções de moeda leem esse texto igual (`rewriteMoneyInputForCurrency`), e as casas vêm do registro da moeda.
+ * convenções de moeda leem esse texto igual, e a máscara o reescreve na convenção da moeda (“50,139.01” em US$).
  */
 export function moneyInputText(amount, currency) {
   const decimals = currencyInfo(currency).decimalPlaces ?? 2;
   const [int, frac = ""] = String(amount ?? "").trim().split(".");
   if (!/^-?\d+$/.test(int) || !/^\d*$/.test(frac)) return "";
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return decimals > 0 ? `${grouped},${frac.padEnd(decimals, "0").slice(0, decimals)}` : grouped;
+  const text = decimals > 0 ? `${grouped},${frac.padEnd(decimals, "0").slice(0, decimals)}` : grouped;
+  return maskMoneyText(text, currency, { allowNegative: true }) ?? text;
 }
 
 /** Placeholder “vazio” de dinheiro na moeda da dívida (“R$ —”, “US$ —”): o símbolo vem do registro, nunca fixo. */
@@ -68,8 +71,8 @@ export function Field({ label, hint = null, children, dataSpec }) {
 export function MoneyField({ label, value, onChange, currency, isMobile, disabled, hint, placeholder, ariaLabel = label, dataSpec }) {
   return (
     <Field label={label} hint={hint} dataSpec={dataSpec}>
-      <input aria-label={ariaLabel} inputMode="decimal" disabled={disabled} value={value} placeholder={placeholder ?? moneyInputPlaceholder(currency)} style={fieldStyle(isMobile)}
-        onChange={(e) => onChange(e.target.value)} onBlur={(e) => onChange(reformatMoneyInputOnBlur(e.target.value, currency))} />
+      <MoneyInput aria-label={ariaLabel} disabled={disabled} value={value} currency={currency} placeholder={placeholder ?? moneyInputPlaceholder(currency)} style={fieldStyle(isMobile)}
+        onValueChange={onChange} />
     </Field>
   );
 }

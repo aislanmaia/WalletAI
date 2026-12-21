@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -105,16 +105,16 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     await openAndMoveTo(user, ACC_USD);
     const box = await screen.findByTestId("account-move-value");
     await waitFor(() => expect(box).toHaveTextContent("Esta conta é em US$. Valor convertido pela cotação de 03/11 (US$ 1 = R$ 5,4914):"));
-    expect(screen.getByLabelText("Valor em US$")).toHaveValue("52,29");
+    expect(screen.getByLabelText("Valor em US$")).toHaveValue("52.29");
     expect(box).toHaveTextContent("Confira com o extrato do banco.");
   });
 
-  it("atalho «usar 287,15 como US$»: mesmo número, moeda nova — e vai no PUT mesmo igual ao valor antigo", async () => {
+  it("atalho «usar 287.15 como US$»: mesmo número, moeda nova — e vai no PUT mesmo igual ao valor antigo", async () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
-    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52,29"));
-    await user.click(screen.getByRole("button", { name: "usar 287,15 como US$" }));
-    expect(screen.getByLabelText("Valor em US$")).toHaveValue("287,15");
+    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52.29"));
+    await user.click(screen.getByRole("button", { name: "usar 287.15 como US$" }));
+    expect(screen.getByLabelText("Valor em US$")).toHaveValue("287.15");
     await reviewAndConfirm(user);
     await waitFor(() => expect(apiClient.put).toHaveBeenCalledTimes(1));
     const body = apiClient.put.mock.calls[0][1];
@@ -127,9 +127,10 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
     const field = screen.getByLabelText("Valor em US$");
-    await waitFor(() => expect(field).toHaveValue("52,29"));
+    await waitFor(() => expect(field).toHaveValue("52.29"));
     await user.clear(field);
-    await user.type(field, "53,10");
+    await user.type(field, "5310");
+    expect(field).toHaveValue("53.10");
     await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
     expect(await screen.findByText(/US\$ 53,10/)).toBeInTheDocument();
     expect(screen.getByTestId("review-original-amount")).toHaveTextContent("era R$ 287,15");
@@ -156,7 +157,7 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     expect(await screen.findByText("Informe o valor em US$")).toBeInTheDocument();
     expect(apiClient.put).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText("Valor em US$"), "50");
+    await user.type(screen.getByLabelText("Valor em US$"), "5000");
     await reviewAndConfirm(user);
     await waitFor(() => expect(apiClient.put).toHaveBeenCalledTimes(1));
     expect(apiClient.put.mock.calls[0][1]).toMatchObject({ account_id: ACC_USD, value: 50 });
@@ -180,25 +181,25 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
     const field = await screen.findByLabelText("Valor em US$");
-    await user.type(field, "60,00");
+    await user.type(field, "6000");
     release();
     await waitFor(() => expect(screen.getByTestId("account-move-value")).toHaveTextContent("5,4914"));
-    expect(screen.getByLabelText("Valor em US$")).toHaveValue("60,00");
+    expect(screen.getByLabelText("Valor em US$")).toHaveValue("60.00");
   });
 
   it("mudar o valor original refaz a sugestão enquanto o campo não foi tocado; tocado, mantém", async () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
-    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52,29"));
+    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52.29"));
     const original = screen.getAllByPlaceholderText("0,00").find((el) => el.getAttribute("aria-label") !== "Valor em US$");
     await user.type(original, "0"); // 287,15 → 2.871,50
     // 2.871,50 ÷ 5,4914 = 522,9085… → 522,91
-    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("522,91"));
+    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("522.91"));
 
     await user.clear(screen.getByLabelText("Valor em US$"));
-    await user.type(screen.getByLabelText("Valor em US$"), "500,00");
+    await user.type(screen.getByLabelText("Valor em US$"), "50000");
     await user.type(original, "{Backspace}"); // volta a 287,15
-    expect(screen.getByLabelText("Valor em US$")).toHaveValue("500,00");
+    expect(screen.getByLabelText("Valor em US$")).toHaveValue("500.00");
   });
 
   it("Revisar fica bloqueado com o valor vazio, com o aviso no próprio campo", async () => {
@@ -215,12 +216,12 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
     const field = await screen.findByLabelText("Valor em US$");
-    await waitFor(() => expect(field).toHaveValue("52,29"));
+    await waitFor(() => expect(field).toHaveValue("52.29"));
     await user.clear(field);
-    await user.type(field, "51,00");
+    await user.type(field, "5100");
     await user.selectOptions(screen.getByLabelText("Conta"), ACC_A);
     await user.selectOptions(screen.getByLabelText("Conta"), ACC_USD);
-    expect(await screen.findByLabelText("Valor em US$")).toHaveValue("51,00");
+    expect(await screen.findByLabelText("Valor em US$")).toHaveValue("51.00");
     // UMA requisição por par, numa direção só (a que é mostrada e usada na conta).
     expect(quotationCalls()).toHaveLength(1);
     expect(quotationCalls()[0][0]).toBe("/quotations/USD/BRL");
@@ -268,7 +269,7 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     })));
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
-    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52,29"));
+    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52.29"));
     await reviewAndConfirm(user);
     await waitFor(() => expect(apiClient.put).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(message)).toBeInTheDocument();
@@ -281,9 +282,9 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
     const box = await screen.findByTestId("account-move-value");
-    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52,29"));
+    await waitFor(() => expect(screen.getByLabelText("Valor em US$")).toHaveValue("52.29"));
     const rate = Number(/US\$ 1 = R\$ ([\d,]+)/.exec(box.textContent)[1].replace(",", "."));
-    const suggested = Number(screen.getByLabelText("Valor em US$").value.replace(",", "."));
+    const suggested = Number(screen.getByLabelText("Valor em US$").value);
     expect(Math.abs(rate * suggested - 287.15)).toBeLessThanOrEqual(0.01 * rate);
     // Uma requisição só, na direção mostrada.
     expect(quotationCalls().map(([url]) => url)).toEqual(["/quotations/USD/BRL"]);
@@ -317,29 +318,31 @@ describe("NovaTransacaoModal — mover para conta de outra moeda", () => {
     expect(quotationCalls().map(([url]) => url)).toEqual(["/quotations/USD/BRL"]);
   });
 
-  it("#284: o valor na moeda nova é lido em US$ — '1,500' é 1500 (aparece '1.500,00') e vai 1500 no PUT", async () => {
+  it("#284 + F53: o valor na moeda nova é mascarado em US$ — 150000 mostra '1,500.00', colar '1,500' dá o mesmo e vai 1500 no PUT", async () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
     const field = await screen.findByLabelText("Valor em US$");
-    await waitFor(() => expect(field).toHaveValue("52,29"));
+    await waitFor(() => expect(field).toHaveValue("52.29"));
     await user.clear(field);
-    await user.type(field, "1,500");
-    await user.tab();
-    expect(field).toHaveValue("1.500,00");
+    await user.type(field, "150000");
+    expect(field).toHaveValue("1,500.00");
+    await user.clear(field);
+    fireEvent.paste(field, { clipboardData: { getData: () => "1,500" } });
+    expect(field).toHaveValue("1,500.00");
     await reviewAndConfirm(user);
     await waitFor(() => expect(apiClient.put).toHaveBeenCalled());
     expect(apiClient.put.mock.calls[0][1]).toMatchObject({ account_id: ACC_USD, value: 1500, value_currency: "USD" });
   });
 
-  it("#284: valor ambíguo em US$ ('1234,567') pede correção em vez de virar outro número", async () => {
+  it("#284 + F53: valor ambíguo colado em US$ ('1234,567') é recusado — o campo fica vazio e a revisão pede o valor", async () => {
     const user = userEvent.setup();
     await openAndMoveTo(user, ACC_USD);
     const field = await screen.findByLabelText("Valor em US$");
     await user.clear(field);
-    await user.type(field, "1234,567");
+    fireEvent.paste(field, { clipboardData: { getData: () => "1234,567" } });
+    expect(field).toHaveValue("");
     await user.click(await screen.findByRole("button", { name: /Revisar despesa/i }));
-    expect(within(screen.getByTestId("account-move-value")).getByRole("alert")).toHaveTextContent("Valor inválido em US$");
+    expect(within(screen.getByTestId("account-move-value")).getByRole("alert")).toHaveTextContent("Informe o valor em US$");
     expect(apiClient.put).not.toHaveBeenCalled();
   });
 });
-

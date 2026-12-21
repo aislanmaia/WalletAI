@@ -8,6 +8,7 @@ import {
   clearCurrencyRegistry,
   setCurrencyRegistry,
 } from "../../../money/currencyRegistry.js";
+import { backspaceMoney, typeMoney } from "../../../money/__tests__/moneyTyping.js";
 
 // O registro vem do backend (`GET /v1/currencies`, #136); aqui ele é semeado com
 // o que produção tem, para o teste medir a TELA e não a requisição.
@@ -15,6 +16,7 @@ const REGISTRO = [
   { code: "BRL", name: "Real brasileiro", symbol: "R$", decimal_places: 2, is_active: true },
   { code: "EUR", name: "Euro", symbol: "€", decimal_places: 2, is_active: true },
   { code: "USD", name: "Dólar americano", symbol: "US$", decimal_places: 2, is_active: true },
+  { code: "JPY", name: "Iene japonês", symbol: "¥", decimal_places: 0, is_active: true },
 ];
 
 beforeEach(() => setCurrencyRegistry(REGISTRO));
@@ -87,31 +89,34 @@ describe("AccountFormModal: moeda", () => {
 });
 
 /**
- * #290 — trocar a moeda depois de digitar o saldo inicial mudava o significado do
- * número sem aviso: "1,500" em R$ (1,5) virava 1.500 em US$. O texto é relido na
- * moeda ANTIGA e reescrito na nova com o MESMO número.
+ * #290 + F53 — trocar a moeda depois de digitar o saldo inicial não pode mudar o NÚMERO: o campo é
+ * mascarado pela moeda (centavos primeiro), então a troca reescreve o mesmo número na convenção
+ * da moeda nova ("1.500,00" ↔ "1,500.00"). Quando a moeda nova guarda menos casas (¥ não tem
+ * centavos), não há como levar o número sem arredondá-lo: o texto fica e a tela pede para conferir.
  */
 describe("AccountFormModal: trocar a moeda com o saldo já digitado (#290)", () => {
   const fillName = () =>
     fireEvent.change(screen.getByPlaceholderText(/Conta corrente/i), { target: { value: "Conta" } });
   const field = () => screen.getByRole("textbox", { name: "Saldo inicial" });
 
-  it("R$ → US$: '1,500' (1,5) vira '1,50' no campo e 1,5 no envio", () => {
+  it("R$ → US$: 150 ('1,50') vira '1.50' no campo e 1,5 no envio", () => {
     const onSubmit = renderModal();
     fillName();
-    fireEvent.change(field(), { target: { value: "1,500" } });
+    typeMoney(field(), "150");
+    expect(field()).toHaveValue("1,50");
     fireEvent.click(screen.getByText(/Dólar/i));
 
-    expect(field()).toHaveValue("1,50");
+    expect(field()).toHaveValue("1.50");
     fireEvent.click(screen.getByText(/Salvar conta/i));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency: "USD", initial_balance: 1.5 }));
   });
 
-  it("US$ → R$: '1,500' (1.500) vira '1.500,00' no campo e 1500 no envio", () => {
+  it("US$ → R$: '1,500.00' vira '1.500,00' no campo e 1500 no envio", () => {
     const onSubmit = renderModal();
     fillName();
     fireEvent.click(screen.getByText(/Dólar/i));
-    fireEvent.change(field(), { target: { value: "1,500" } });
+    typeMoney(field(), "150000");
+    expect(field()).toHaveValue("1,500.00");
     fireEvent.click(screen.getByText(/Real/i));
 
     expect(field()).toHaveValue("1.500,00");
@@ -119,11 +124,12 @@ describe("AccountFormModal: trocar a moeda com o saldo já digitado (#290)", () 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency: "BRL", initial_balance: 1500 }));
   });
 
-  it("US$ → R$: '52.40' (52,40) continua 52,40", () => {
+  it("US$ → R$: '52.40' continua 52,40", () => {
     const onSubmit = renderModal();
     fillName();
     fireEvent.click(screen.getByText(/Dólar/i));
-    fireEvent.change(field(), { target: { value: "52.40" } });
+    typeMoney(field(), "5240");
+    expect(field()).toHaveValue("52.40");
     fireEvent.click(screen.getByText(/Real/i));
 
     expect(field()).toHaveValue("52,40");
@@ -131,25 +137,25 @@ describe("AccountFormModal: trocar a moeda com o saldo já digitado (#290)", () 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ initial_balance: 52.4 }));
   });
 
-  it("texto ilegível na moeda antiga fica como está e a tela pede para conferir", () => {
-    renderModal();
-    fireEvent.click(screen.getByText(/Dólar/i));
-    fireEvent.change(field(), { target: { value: "1,5000" } }); // inválido em US$
-    fireEvent.click(screen.getByText(/Real/i));
-
-    expect(field()).toHaveValue("1,5000");
-    expect(screen.getByRole("status")).toHaveTextContent(/Confira o saldo inicial/);
-  });
-
-  it("aviso ativo: trocar de novo NÃO reescreve, o texto e o aviso ficam e Salvar trava (revisão #302)", () => {
+  it("saldo negativo: o '-' continua valendo e atravessa a troca de moeda", () => {
     const onSubmit = renderModal();
     fillName();
-    fireEvent.click(screen.getByText(/Dólar/i));
-    fireEvent.change(field(), { target: { value: "1.2345" } }); // ilegível em US$
-    fireEvent.click(screen.getByText(/Real/i));
+    typeMoney(field(), "-150000");
+    expect(field()).toHaveValue("-1.500,00");
     fireEvent.click(screen.getByText(/Dólar/i));
 
-    expect(field()).toHaveValue("1.2345");
+    expect(field()).toHaveValue("-1,500.00");
+    fireEvent.click(screen.getByText(/Salvar conta/i));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency: "USD", initial_balance: -1500 }));
+  });
+
+  it("moeda nova sem centavos: não arredonda — mantém o texto e avisa para conferir", () => {
+    const onSubmit = renderModal();
+    fillName();
+    typeMoney(field(), "123456");
+    fireEvent.click(screen.getByText(/Iene/i));
+
+    expect(field()).toHaveValue("1.234,56");
     expect(screen.getByRole("status")).toHaveTextContent(/Confira o saldo inicial/);
     const save = screen.getByText(/Salvar conta/i).closest("button");
     expect(save).toBeDisabled();
@@ -157,39 +163,31 @@ describe("AccountFormModal: trocar a moeda com o saldo já digitado (#290)", () 
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("aviso ativo com texto que a moeda do meio LERIA: mesmo assim nada é reescrito", () => {
-    renderModal();
-    fireEvent.click(screen.getByText(/Dólar/i));
-    fireEvent.change(field(), { target: { value: "1,5000" } }); // ilegível em US$, "1,5" em R$
-    fireEvent.click(screen.getByText(/Real/i));
-    fireEvent.click(screen.getByText(/Dólar/i));
-
-    expect(field()).toHaveValue("1,5000");
-    expect(screen.getByRole("status")).toHaveTextContent(/Confira o saldo inicial/);
-  });
-
-  it("editar o campo tira o aviso e destrava; a próxima troca volta a reescrever", () => {
+  it("valor inteiro passa para a moeda sem centavos: '1.500,00' vira '1,500'", () => {
     const onSubmit = renderModal();
     fillName();
-    fireEvent.click(screen.getByText(/Dólar/i));
-    fireEvent.change(field(), { target: { value: "1.2345" } });
-    fireEvent.click(screen.getByText(/Real/i));
-    fireEvent.change(field(), { target: { value: "1,50" } });
+    typeMoney(field(), "150000");
+    fireEvent.click(screen.getByText(/Iene/i));
 
+    expect(field()).toHaveValue("1,500");
     expect(screen.queryByRole("status")).toBeNull();
-    fireEvent.click(screen.getByText(/Dólar/i));
-    expect(field()).toHaveValue("1,50");
     fireEvent.click(screen.getByText(/Salvar conta/i));
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency: "USD", initial_balance: 1.5 }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency: "JPY", initial_balance: 1500 }));
   });
 
-  it("mais casas do que a moeda nova guarda: não arredonda — mantém o texto e avisa (revisão #302)", () => {
-    renderModal();
-    fireEvent.change(field(), { target: { value: "1,2345" } }); // 1,2345 em R$
-    fireEvent.click(screen.getByText(/Dólar/i));
+  it("editar o campo tira o aviso e destrava", () => {
+    const onSubmit = renderModal();
+    fillName();
+    typeMoney(field(), "123456");
+    fireEvent.click(screen.getByText(/Iene/i));
+    expect(screen.getByRole("status")).toBeInTheDocument();
 
-    expect(field()).toHaveValue("1,2345");
-    expect(screen.getByRole("status")).toHaveTextContent(/Confira o saldo inicial/);
+    backspaceMoney(field(), 2); // 1.234,56 → 12,34 → o campo (agora ¥) segue o texto digitado
+    typeMoney(field(), "0");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText(/Salvar conta/i).closest("button")).not.toBeDisabled();
+    fireEvent.click(screen.getByText(/Salvar conta/i));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency: "JPY" }));
   });
 
   it("campo vazio: trocar a moeda não escreve nada", () => {

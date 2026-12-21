@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { buildCreateCreditCardPayload, formatCreditCardsApiError } from "../../data/creditCardsAdapter.js";
 import { CardFormSheet } from "../creditCards/CardFormSheet.jsx";
+import { parseMoneyInputFor } from "../../money/moneyInput.js";
 import { useOrganizationBaseCurrency } from "../../money/useOrganizationBaseCurrency.js";
 
 export function CreateCardDialog({ organizationId, isMobile, onCreate, onClose }) {
@@ -27,7 +28,8 @@ export function CreateCardDialog({ organizationId, isMobile, onCreate, onClose }
         brand: brand || issuer,
         displayName: name || issuer,
         last4Digits: last4,
-        limitInput: limit,
+        // O texto do campo é mascarado na moeda do cartão; o adaptador só lê "1.234,56", então vai o número.
+        limitInput: limit ? (parseMoneyInputFor(limit, orgBase.currency) ?? 0) : limit,
         dueDay,
         closingDay,
       }));

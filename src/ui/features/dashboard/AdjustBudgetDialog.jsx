@@ -5,6 +5,7 @@ import { G } from "../../typography";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { deleteBudgetMonthLimit, notifyBudgetsChanged, setBudgetMonthLimit, updateBudget } from "../../../api/budgets";
+import { MoneyInput } from "../../money/MoneyInput.jsx";
 import { parseBudgetAmountInput } from "../../data/budgetsAdapter.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
 import { BudgetSuggestionPills } from "../budgets/BudgetSuggestionPills.jsx";
@@ -138,14 +139,12 @@ export function AdjustBudgetDialog({ alert, budget, organizationId, asOfDate, is
       <label htmlFor="adjust-budget-amount" style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink }}>Novo limite mensal</label>
       <div style={{ display: "flex", alignItems: "center", gap: 8, height: fieldH, boxSizing: "border-box", padding: "0 14px", border: `2px solid ${T.ink}`, borderRadius: isMobile ? 12 : 10 }}>
         <span style={{ ...G, fontSize: fieldFont, fontWeight: 600, color: T.inkGhost }}>{symbol}</span>
-        <input
+        <MoneyInput
           id="adjust-budget-amount"
           ref={inputRef}
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
+          currency={currency}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onValueChange={setText}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }}
           style={{ ...G, flex: 1, minWidth: 0, width: "100%", border: "none", outline: "none", fontSize: fieldFont, fontWeight: 600, background: "transparent", color: T.ink }}
         />

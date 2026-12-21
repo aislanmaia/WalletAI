@@ -43,8 +43,9 @@ import {
 import { useAiSuggestion } from "./useAiSuggestion.js";
 import { useAmountInput } from "./useValorInput.js";
 import { AccountMoveValue } from "./AccountMoveValue.jsx";
-import { formatAmountInput, parseAmountInput } from "./accountConversion.js";
-import { moneyInputStatus, reformatMoneyInputOnBlur } from "../../money/moneyInput.js";
+import { parseAmountInput } from "./accountConversion.js";
+import { moneyInputStatus } from "../../money/moneyInput.js";
+import { formatMoneyMinor, formatMoneyValue } from "../../money/moneyMask.js";
 import { PLAIN_DECIMAL_RE } from "../../money/convertAmount.js";
 import { convertByQuote, quoteDirection } from "../../money/quoteDirection.js";
 import { useOrganizationBaseCurrency } from "../../money/useOrganizationBaseCurrency.js";
@@ -637,21 +638,6 @@ export const NovaTransacaoModal = ({
   // useInstallmentCalculator (precisa de `setAmountCents` no onApply).
   const setCalcOpenRef = useRef(null);
 
-  const {
-    amount,
-    cents,
-    amountNum,
-    amountInputRef,
-    handleAmountKey,
-    setAmountCents,
-    setAmountFromDecimal,
-    resetAmount,
-  } = useAmountInput({
-    open,
-    descFocused,
-    onCancelInstallmentCalc: () => setCalcOpenRef.current?.(false),
-  });
-
   /* Mover um lançamento para conta de OUTRA moeda, no Editar (regra do Owner, opção 1).
      A cotação do dia SUGERE o valor na moeda nova num campo editável; o PUT leva
      `account_id` + esse `value`. Sem cotação o campo fica vazio — nunca taxa 1.
@@ -701,6 +687,33 @@ export const NovaTransacaoModal = ({
   // A moeda do VALOR digitado — o símbolo do campo, a revisão e o sucesso: o
   // lançamento é gravado na moeda da conta escolhida (ou, ao editar, na dele).
   const formCurrency = (editingStoredAccountId ? moveFrom : null) || (targetAccountCurrency ? String(targetAccountCurrency).toUpperCase() : null) || "BRL";
+
+  const {
+    amount,
+    cents,
+    amountNum,
+    amountConflict,
+    pasteRefused,
+    amountInputRef,
+    handleAmountKey,
+    handleAmountPaste,
+    setAmountCents,
+    setAmountFromDecimal,
+    resetAmount,
+  } = useAmountInput({
+    open,
+    descFocused,
+    onCancelInstallmentCalc: () => setCalcOpenRef.current?.(false),
+    currency: formCurrency,
+  });
+  const amountNote = amountConflict
+    ? "Confira o valor: ele não cabe exato nesta moeda. Digite de novo."
+    : pasteRefused
+      ? "Não entendi o valor colado"
+      : null;
+  const amountNoteEl = amountNote ? (
+    <div role="alert" data-testid="amount-note" style={{ ...G, fontSize:12, fontWeight:600, color: amountConflict ? T.red : T.inkLight, marginTop:4 }}>{amountNote}</div>
+  ) : null;
 
   // Cotação e rascunho POR PAR de moedas, enquanto o drawer está aberto: alternar
   // entre contas não rebusca a cotação nem apaga o valor que a pessoa digitou.
@@ -759,7 +772,7 @@ export const NovaTransacaoModal = ({
   useEffect(() => {
     if (!movePairKey || moveQuote.status !== "ready" || moveDraft.touched) return;
     const converted = convertByQuote(originalAmountFixed, moveQuote.rate, moveQuote.direction.op);
-    const text = converted != null ? formatAmountInput(converted) : "";
+    const text = converted != null ? formatMoneyValue(converted, moveTo) : "";
     if (text === moveDraft.text) return;
     setMoveDrafts((cur) => ({ ...cur, [movePairKey]: { text, touched: false } }));
   }, [movePairKey, moveQuote.status, moveQuote.rate, moveQuote.direction, moveDraft.touched, moveDraft.text, originalAmountFixed]);
@@ -1963,12 +1976,9 @@ export const NovaTransacaoModal = ({
             loading={moveQuote.status === "loading"}
             value={moveValueText}
             onChange={setMoveValueByUser}
-            onBlur={() => {
-              const shown = reformatMoneyInputOnBlur(moveValueText, moveTo);
-              if (shown !== moveValueText) setMoveValueByUser(shown);
-            }}
+            onNormalize={(text) => setMoveDrafts((cur) => ({ ...cur, [movePairKey]: { text, touched: cur[movePairKey]?.touched ?? false } }))}
             originalAmount={Math.abs(amountNum || 0)}
-            onUseSameNumber={() => setMoveValueByUser(formatAmountInput(Math.abs(amountNum || 0)))}
+            onUseSameNumber={() => setMoveValueByUser(formatMoneyValue(Math.abs(amountNum || 0), moveTo))}
             error={moveValueError}
           />
         ) : null}
@@ -2122,7 +2132,7 @@ export const NovaTransacaoModal = ({
         return;
       }
       if (!(amountNum > 0)) {
-        setTxSubmitError("Informe um valor válido.");
+        setTxSubmitError(amountConflict ? "Confira o valor." : "Informe um valor válido.");
         return;
       }
       if (method === "credito") {
@@ -2787,6 +2797,7 @@ export const NovaTransacaoModal = ({
                       value={amount}
                       onChange={() => {}}
                       onKeyDown={handleAmountKey}
+                      onPaste={handleAmountPaste}
                       placeholder="0,00"
                       inputMode="numeric"
                       style={{
@@ -2805,6 +2816,7 @@ export const NovaTransacaoModal = ({
                       }}
                     />
                   </div>
+                  {amountNoteEl}
                   {/* Parcela + saldo — same row, pill style */}
                   <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:8, marginTop:6, flexWrap:"wrap" }}>
                     {!isRefund && method === "credito" && modalityChoice === "parcelado" && installments > 1 && amountNum > 0 && (
@@ -3688,7 +3700,9 @@ export const NovaTransacaoModal = ({
                       value={amount}
                       onChange={() => {}}
                       onKeyDown={handleAmountKey}
+                      onPaste={handleAmountPaste}
                       placeholder="0,00"
+                      inputMode="numeric"
                       tabIndex={0}
                       style={{ ...G, ...NUM, flex:1, fontSize:38, fontWeight:800,
                         color: cents===0 ? T.inkGhost : T.ink,
@@ -3696,6 +3710,7 @@ export const NovaTransacaoModal = ({
                         letterSpacing:"-0.02em", caretColor:T.ink, cursor:"text",
                         minWidth:0 }} />
                   </div>
+                  {amountNoteEl}
                   {!isRefund && method === "credito" && modalityChoice === "parcelado" && installments > 1 && amountNum > 0 && (
                     <div style={{ display:"flex", alignItems:"baseline", gap:5, marginTop:4 }}>
                       <span style={{ ...G, fontSize:11, color:T.inkGhost, fontWeight:400 }}>em</span>
@@ -3720,10 +3735,11 @@ export const NovaTransacaoModal = ({
                         <div style={{ display:"flex", alignItems:"baseline", gap:5, flex:"0 0 auto" }}>
                           <span style={{ ...G, fontSize:13, fontWeight:700, color:T.purple, flexShrink:0 }}>{currencyInfo(formCurrency).symbol}</span>
                           <input
-                            value={calcCents===0 ? "" : (calcCents/100).toLocaleString("pt-BR",{minimumFractionDigits:2})}
+                            value={calcCents===0 ? "" : formatMoneyMinor(String(calcCents), formCurrency)}
                             onChange={() => {}}
                             onKeyDown={handleCalcKey}
                             placeholder="0,00"
+                            inputMode="numeric"
                             tabIndex={0}
                             autoFocus
                             style={{ ...G, ...NUM, width:100, fontSize:22, fontWeight:800, color:T.purple,
@@ -3785,7 +3801,7 @@ export const NovaTransacaoModal = ({
                           {calcCents > 0 ? (
                             <div style={{ ...G, fontSize:13, color:T.inkMid }}>
                               Total: <strong style={{ color:T.ink, ...NUM, fontSize:14 }}>
-                                {currencyInfo(formCurrency).symbol}{((calcCents*calcCount)/100).toLocaleString("pt-BR",{minimumFractionDigits:2})}
+                                {currencyInfo(formCurrency).symbol}{formatMoneyMinor(String(calcCents*calcCount), formCurrency)}
                               </strong>
                             </div>
                           ) : (

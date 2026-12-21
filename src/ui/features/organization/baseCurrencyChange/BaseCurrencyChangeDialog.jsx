@@ -11,7 +11,7 @@ import { getOrganization } from "../../../../api/organizations";
 import { getApiErrorCode, handleApiError } from "../../../../api/client";
 import { currencyInfo, currencyRegistryLoaded, offeredCurrencies } from "../../../money/currencyRegistry.js";
 import { formatMoney } from "../../../money/formatMoney.js";
-import { reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
+import { MoneyInput } from "../../../money/MoneyInput.jsx";
 import { ensureCurrencyRegistry } from "../../../money/useCurrencyRegistry.js";
 import {
   buildApplyRequest,
@@ -166,12 +166,8 @@ function ItemRow({ item, group, preview, choices, onItemMode, onItemText }) {
           {ov?.mode === "value" ? (
             <label style={{ display: "flex", alignItems: "center", gap: 4, background: T.surface, border: `1px solid ${out.error ? T.red : T.border}`, borderRadius: 8, padding: "4px 6px" }}>
               <span style={{ color: T.inkMid, fontWeight: 600 }}>{sym(to)}</span>
-              <input aria-label={`Valor de ${item.label} em ${sym(to)}`} inputMode="decimal" placeholder="0,00"
-                value={text} onChange={(e) => onItemText(item.key, e.target.value)}
-                onBlur={() => {
-                  const shown = reformatMoneyInputOnBlur(text, to);
-                  if (shown !== text) onItemText(item.key, shown);
-                }}
+              <MoneyInput aria-label={`Valor de ${item.label} em ${sym(to)}`} placeholder="0,00"
+                value={text} currency={to} onValueChange={(next) => onItemText(item.key, next)}
                 style={{ ...G, ...NUM, width: 96, border: "none", outline: "none", background: "transparent", fontSize: 12.5, fontWeight: 700, color: T.ink }} />
             </label>
           ) : null}

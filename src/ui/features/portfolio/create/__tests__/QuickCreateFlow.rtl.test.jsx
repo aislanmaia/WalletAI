@@ -451,14 +451,14 @@ describe("round 6 #1 · E4 falhou", () => {
   });
 });
 
-describe("N2 · vírgula ambígua no “Valor de hoje”", () => {
-  it("“1,234,56” é recusado com “Confira este campo.” e nada é enviado", async () => {
+describe("N2 · vírgula ambígua no “Valor de hoje” (colada: a máscara recusa, o campo fica vazio)", () => {
+  it("“1,234,56” colado é recusado e nada é enviado", async () => {
     http = installCreateHttp({ over: [post(() => ({ status: 201, data: created() }))] });
     const { navigate } = mount();
     await toStepTwo();
-    type("Valor de hoje", "1,234,56");
+    fireEvent.paste(screen.getByLabelText("Valor de hoje"), { clipboardData: { getData: () => "1,234,56" } });
+    expect(screen.getByLabelText("Valor de hoje")).toHaveValue("");
     click("Salvar");
-    expect(await screen.findByText("Confira este campo.")).toBeInTheDocument();
     expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(0);
     expect(navigate).not.toHaveBeenCalled();
   });

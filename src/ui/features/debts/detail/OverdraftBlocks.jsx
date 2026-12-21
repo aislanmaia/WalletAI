@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 
 import { Btn, Card } from "../../../components/primitives.jsx";
-import { moneyInputPlaceholder, reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
+import { moneyInputPlaceholder } from "../../../money/moneyInput.js";
+import { MoneyInput } from "../../../money/MoneyInput.jsx";
 import { CARD_PAD, CONTROL_H, RADIUS, SPACE, T } from "../../../tokens";
 import { MONEY_SIZES, TYPE } from "../../../typography";
 import { moneyWire } from "../actions/actionsCommon.jsx";
@@ -96,8 +97,8 @@ export function RevolvingPayoffField({ organizationId, debt, isMobile = false })
     <div data-spec="OD-payoff" style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
       <label style={{ ...TYPE.link, color: T.ink, display: "flex", flexDirection: "column", gap: SPACE[6] }}>
         Pagando por mês
-        <input aria-label="Pagando por mês" inputMode="decimal" value={text} placeholder={moneyInputPlaceholder(cur)}
-          onChange={(e) => setText(e.target.value)} onBlur={(e) => setText(reformatMoneyInputOnBlur(e.target.value, cur))}
+        <MoneyInput aria-label="Pagando por mês" value={text} currency={cur} placeholder={moneyInputPlaceholder(cur)}
+          onValueChange={setText}
           style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), boxSizing: "border-box", width: "100%", height: isMobile ? CONTROL_H.xl : CONTROL_H.lg, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.control, border: `1px solid ${T.border}`, background: T.surface, color: T.ink }} />
       </label>
       {!valid ? <span style={{ ...TYPE.support, color: T.inkGhost }}>Digite quanto pretende pagar por mês para ver em quanto tempo a dívida acaba.</span> : null}

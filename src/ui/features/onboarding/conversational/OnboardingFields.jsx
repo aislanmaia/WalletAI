@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { T } from "../../../tokens";
 import { G } from "../../../typography";
+import { moneyMaskProps } from "../../../money/moneyMask.js";
+import { MoneyPasteNote, MoneySignToggle } from "../../../money/MoneyInputExtras.jsx";
 
 /* Todos os componentes ficam no nível do módulo (nunca dentro de outro componente): evita perder o foco ao digitar. */
 
@@ -18,8 +20,11 @@ const inputBase = {
   outline: "none",
 };
 
-export function TextField({ id, label, value, onChange, placeholder, error, inputMode, maxLength, prefix, autoFocus, onEnter, onBlur, type = "text" }) {
+/** `money` = { currency, allowNegative? }: campo de dinheiro com a máscara de app de banco (`onChange` recebe o texto mascarado). */
+export function TextField({ id, label, value, onChange, placeholder, error, inputMode, maxLength, prefix, autoFocus, onEnter, onBlur, type = "text", money = null }) {
   const [focus, setFocus] = useState(false);
+  const [pasteRefused, setPasteRefused] = useState(false);
+  const mask = money ? moneyMaskProps({ value, currency: money.currency, allowNegative: money.allowNegative, onValueChange: onChange, onPasteRefused: setPasteRefused }) : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <label htmlFor={id} style={{ ...G, fontSize: "var(--ob-fs-label, 12px)", fontWeight: 600, color: T.inkMid }}>{label}</label>
@@ -30,18 +35,22 @@ export function TextField({ id, label, value, onChange, placeholder, error, inpu
           type={type}
           value={value}
           autoFocus={autoFocus}
-          inputMode={inputMode}
+          inputMode={mask ? mask.inputMode : inputMode}
           maxLength={maxLength}
           placeholder={placeholder}
+          autoComplete={mask ? mask.autoComplete : undefined}
           aria-invalid={error ? "true" : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={mask ? mask.onChange : (e) => onChange(e.target.value)}
+          onPaste={mask ? mask.onPaste : undefined}
           onFocus={() => setFocus(true)}
           onBlur={() => { setFocus(false); onBlur?.(); }}
           onKeyDown={(e) => { if (e.key === "Enter") onEnter?.(); }}
           style={{ ...inputBase, paddingLeft: prefix ? "calc(var(--ob-fs-input, 14px) * 2.4)" : 12, borderColor: error ? T.red : focus ? T.blue : T.border }}
         />
+        {money?.allowNegative ? <MoneySignToggle value={value} onValueChange={onChange} /> : null}
       </div>
+      {pasteRefused ? <MoneyPasteNote /> : null}
       {error ? <span id={`${id}-error`} role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</span> : null}
     </div>
   );
