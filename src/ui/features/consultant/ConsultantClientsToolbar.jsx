@@ -52,6 +52,7 @@ export function ConsultantClientsToolbar({
   riskFilter, onRiskFilterChange,
   sortKey, onSortKeyChange,
   sortDir, onSortDirChange,
+  sortNote,
   view, onViewChange,
   counts = { all: 0, healthy: 0, attention: 0, risk: 0, none: 0 },
 }) {
@@ -91,6 +92,9 @@ export function ConsultantClientsToolbar({
         {SORT_OPTIONS.map((o) => (
           <button key={o.id} type="button" onClick={() => onSortKeyChange(o.id)} style={SORT_BTN(sortKey === o.id)}>{o.label}</button>
         ))}
+        {sortNote && (
+          <span role={sortNote.kind === "error" ? "alert" : "status"} style={{ ...G, fontSize: 11, color: sortNote.kind === "error" ? T.red : T.inkLight }}>{sortNote.text}</span>
+        )}
         <button
           type="button"
           onClick={() => onSortDirChange(sortDir === "asc" ? "desc" : "asc")}
