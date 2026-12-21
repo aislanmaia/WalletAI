@@ -189,7 +189,12 @@ export function PortfolioHomeScreen({ isMobile = false, organizationId, navigate
   } else if (state === "loading") {
     body = <HomeSkeleton isMobile={isMobile} />;
   } else if (empty) {
-    body = <PortfolioEmptyState isMobile={isMobile} onCreate={openCreate} />;
+    body = (
+      <>
+        <PortfolioEmptyState isMobile={isMobile} onCreate={openCreate} />
+        <SuggestionsSection suggestions={data.suggestions} organizationId={organizationId} institutions={data.institutions} today={today} isMobile={isMobile} />
+      </>
+    );
   } else {
     const activeAlerts = sortAlerts(data.alerts?.active).filter((alert) => !alerts.hiddenKeys.has(alert.alert_key));
     const invite = data.detail_invite?.account_id === hiddenInvite ? null : inviteCopy(data.detail_invite);
@@ -241,7 +246,7 @@ export function PortfolioHomeScreen({ isMobile = false, organizationId, navigate
             <span data-spec="I-M20" style={{ ...TYPE.rowMeta, color: T.inkGhost, textAlign: "center" }}>Você informa o valor de hoje; o Fincla soma tudo e mostra quanto rendeu.</span>
           </div>
         ) : null}
-        <SuggestionsSection suggestions={data.suggestions} organizationId={organizationId} isMobile={isMobile} />
+        <SuggestionsSection suggestions={data.suggestions} organizationId={organizationId} institutions={data.institutions} today={today} isMobile={isMobile} />
       </>
     );
   }

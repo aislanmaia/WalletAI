@@ -20,6 +20,7 @@ import { fmtDate as fmtFullDate } from "../debts/model/debtFormat.js";
 import { homeState, alertTarget, checkedColumn, institutionSeals, institutionSubtitle, mobileRowMeta, monthAbbr, monthBlock, rowGain, yearBlock } from "../portfolio/home/homeModel.js";
 import { NO_DATA_TEXT, fmtDate, fmtMoney, fmtPercent, monthName } from "../portfolio/model/portfolioFormat.js";
 import { useInstitution } from "../portfolio/model/useInstitution.js";
+import { ConsultantSuggestionsList } from "../portfolio/suggestions/ConsultantSuggestionsList.jsx";
 import { usePortfolioSummary } from "../portfolio/model/usePortfolioSummary.js";
 import { alertErrorText, sortAlerts } from "../portfolio/shared/alertModel.js";
 import { AuthorMeta, authorText } from "../portfolio/shared/AuthorMeta.jsx";
@@ -127,7 +128,7 @@ const strong = { fontWeight: TYPE.stateTag.fontWeight, color: T.inkMid };
 const card = (narrow) => ({ padding: narrow ? CARD_PAD.mobile : CARD_PAD.desktop, borderRadius: RADIUS.card, boxShadow: "none", display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 });
 const label = (narrow) => ({ ...(narrow ? TYPE.kpiLabelMobile : TYPE.kpiLabel), color: T.inkLight });
 
-function Actions({ narrow, disabled, onCreate, onCheck, onSuggest }) {
+function Actions({ narrow, disabled, onCreate, onCheck, onSuggest, suggestDisabled = false }) {
   if (narrow) {
     return (
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[8] }}>
@@ -140,7 +141,7 @@ function Actions({ narrow, disabled, onCreate, onCheck, onSuggest }) {
     <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap" }}>
       <Btn variant="dark" size="md" disabled={disabled} onClick={onCreate}>+ Informar um investimento</Btn>
       <Btn variant="outGray" size="md" disabled={disabled} onClick={onCheck}>Conferir valores do mês</Btn>
-      {onSuggest ? <Btn variant="outGray" size="md" disabled={disabled} onClick={onSuggest}>Sugerir investimento</Btn> : null}
+      {onSuggest ? <Btn variant="outGray" size="md" disabled={disabled || suggestDisabled} onClick={onSuggest}>Sugerir investimento</Btn> : null}
     </div>
   );
 }
@@ -422,6 +423,7 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
   const [view, setView] = useState({ view: "list" });
   const [dialog, setDialog] = useState(null);
   const [snoozedOpen, setSnoozedOpen] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const swipe = useSwipeActions();
   const resource = usePortfolioSummary({ organizationId });
   const state = homeState(resource);
@@ -443,6 +445,8 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
   const check = () => go("/investments/check");
   const forbidden = resource.status === "error" && resource.error?.forbidden;
   const busy = state === "loading" || state === "error" || Boolean(forbidden);
+  const suggestible = state === "active" || state === "empty";
+  const openSuggest = () => setSuggestOpen(true);
 
   const common = { organizationId, isMobile: narrow, navigate: go };
   if (view.view === "check") return <PortfolioCheckPage {...common} onDirtyChange={onDirtyChange} />;
@@ -455,10 +459,10 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
 
   const seen = today ? seenText(today) : null;
   const top = narrow ? (
-    <Actions narrow disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest} />
+    <Actions narrow disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest ?? openSuggest} suggestDisabled={!suggestible} />
   ) : (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
-      <Actions narrow={false} disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest} />
+      <Actions narrow={false} disabled={busy} onCreate={create} onCheck={check} onSuggest={onSuggest ?? openSuggest} suggestDisabled={!suggestible} />
       {seen ? <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{seen}</span> : null}
     </div>
   );
@@ -491,7 +495,6 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
         ) : null}
         <Numbers data={data} narrow={narrow} clientName={clientName} />
         <InstitutionTable data={data} narrow={narrow} onOpen={(accountId) => go(`/accounts/${accountId}`)} />
-        {/* T10: a seção “Suas sugestões para a {Nome}” (B13 AI12–AI15, E19a) entra aqui, como último bloco da aba. */}
         {narrow && seen ? <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{seen}</span> : null}
       </>
     );
@@ -501,6 +504,7 @@ function Scoped({ organizationId, clientName, today: todayProp, narrow, onSugges
     <div data-page="consultant-investments" data-state={forbidden ? "forbidden" : state} style={{ display: "flex", flexDirection: "column", gap: narrow ? SPACE[12] : SPACE[16], minWidth: 0 }}>
       {top}
       {body}
+      {state === "active" || state === "empty" ? <ConsultantSuggestionsList organizationId={organizationId} clientName={clientName} today={today} narrow={narrow} open={suggestOpen} onOpenChange={setSuggestOpen} /> : null}
       {view.view === "create" && !narrow ? <InvestmentCreatePage {...common} today={today} mode={view.mode} accountId={view.accountId} from={view.from} editId={view.editId} overlayOnly /> : null}
       {view.view === "idle" && !narrow ? <IdleDeclarationPage {...common} accountId={view.accountId} from={view.from} amount={view.amount} /> : null}
       {snoozedOpen ? <SnoozedAlertsPanel snoozed={data?.alerts?.snoozed} today={data?.today} isMobile={narrow} busyId={[...alerts.busyKeys].find((k) => !String(k).includes(":")) ?? null} onRestore={alerts.restore} onClose={() => setSnoozedOpen(false)} /> : null}

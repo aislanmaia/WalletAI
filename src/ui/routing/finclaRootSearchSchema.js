@@ -146,6 +146,8 @@ export const finclaRootSearchSchema = z.object({
   amount: optionalPositiveDecimalParam(),
   from: z.preprocess((val) => (typeof val === "string" && ["account", "investments"].includes(val.trim()) ? val.trim() : undefined), z.enum(["account", "investments"]).optional()),
   edit: optionalUuidParam(),
+  /** Carteira (B15): sugestão do consultor que o push abre (`/investments?suggestion=`). */
+  suggestion: optionalUuidParam(),
 
   [FC.MODAL]: fcModalSchema,
   [FC.TX]: optionalTxIdParam(),
