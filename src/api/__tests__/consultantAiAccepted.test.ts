@@ -50,7 +50,7 @@ describe('POST de IA do consultor: 202 (aceito) e 200 (resposta completa)', () =
 
   it.each(posts)('%s: 202 sem número do pedido é falha, não espera eterna', async (_name, call) => {
     vi.mocked(apiClient.post).mockResolvedValueOnce({ status: 202, data: { status: 'queued' } } as never);
-    await expect(call()).rejects.toThrow(/run_id/);
+    await expect(call()).rejects.toThrow(/acompanhar a análise/);
   });
 
   it('202 sem correlation_id usa o número do pedido', async () => {

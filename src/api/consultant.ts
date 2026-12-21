@@ -610,7 +610,8 @@ const asAccepted = (status: number, data: unknown): AiRunAccepted | null => {
   const body = (data ?? {}) as { run_id?: unknown; correlation_id?: unknown };
   const runId = typeof body.run_id === 'string' ? body.run_id : '';
   // Sem `run_id` não há o que acompanhar: falha, em vez de uma espera eterna.
-  if (!runId) throw new Error('AI request accepted without a run_id');
+  // A mensagem pode chegar à tela (`handleApiError` repassa erros sem resposta HTTP).
+  if (!runId) throw new Error('Não foi possível acompanhar a análise. Tente novamente.');
   const correlationId = typeof body.correlation_id === 'string' ? body.correlation_id : runId;
   return { accepted: true, run_id: runId, correlation_id: correlationId };
 };
