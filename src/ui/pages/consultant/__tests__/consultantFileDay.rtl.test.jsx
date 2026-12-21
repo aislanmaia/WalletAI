@@ -4,7 +4,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn(), useSearch: () => ({}) }));
 vi.mock("../../../routing/finclaPageContext.jsx", () => ({ useFinclaPages: () => ({ user: { subscription: { status: "active", features: [] } } }) }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>, CartesianGrid: () => null, ComposedChart: ({ children }) => <div>{children}</div>,
@@ -15,6 +15,7 @@ vi.mock("../../../features/consultant/ConsultantReportPdf.jsx", () => ({ Consult
 vi.mock("../../../../api/organizations", () => ({ getOrganization: vi.fn() }));
 vi.mock("../../../../api/consultant", () => ({
   getConsultantClients: vi.fn(),
+  getInvestmentsOverview: vi.fn(() => Promise.resolve({ base: {}, clients: [] })),
   getClientsAtRisk: vi.fn(() => Promise.resolve({ clients: [], total: 0 })),
   recomputeClientHealth: vi.fn(),
   evaluateClientWithAi: vi.fn(),

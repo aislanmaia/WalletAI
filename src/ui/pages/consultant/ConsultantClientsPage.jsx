@@ -1,11 +1,11 @@
 import React from "react";
 import { ReleaseClientDialog } from "../../features/consultant/ReleaseClientDialog.jsx";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { Btn, Card, PageTitle } from "../../components/primitives";
 import { T } from "../../tokens";
 import { G } from "../../typography";
-import { regenerateClientActivationLink } from "../../../api/consultant";
+import { getInvestmentsOverview, regenerateClientActivationLink } from "../../../api/consultant";
 import { handleApiError } from "../../../api/client";
 import { useClientView } from "../../features/clientView/clientViewContext.js";
 import { ACCESS_LOST_MESSAGE } from "../../features/clientView/viewedAccount.js";
@@ -23,7 +23,8 @@ import { Icon } from "../../features/consultant/consultantUi";
 import { useUserToday } from "../../time/useUserToday.js";
 import { fmtMoney } from "../../features/consultant/consultantFormat";
 import { fmtTotals } from "../../features/consultant/consultantCurrency.js";
-import { buildClientsCsv, countClientsByBand, hasLateDebt, lateDebtSentence, riskSituationText, selectConsultantClients, totalPatrimonio } from "../../features/consultant/consultantClientsView";
+import { withInvestmentTotals } from "../../features/consultant/consultantInvestmentsView.js";
+import { SORT_OPTIONS, buildClientsCsv, countClientsByBand, defaultSortDir, hasLateDebt, lateDebtSentence, riskSituationText, selectConsultantClients, totalPatrimonio } from "../../features/consultant/consultantClientsView";
 
 function EmptyState({ title, text }) {
   return (
@@ -74,7 +75,13 @@ export function ConsultantClientsPage() {
   const canEvaluate = useCanEvaluateClientWithAi();
   const navigate = useNavigate();
   const { openAddClient, clientsVersion, notifyClientsChanged, quota, quotaError } = useAddClient();
-  const { clients, total, isLoading, error, hasLoaded, loadedOk, refresh } = useConsultantClients();
+  const { clients, total, isLoading, error, hasLoaded, loadedOk, refresh: refreshClients } = useConsultantClients();
+  // E23 (ordem "Investimentos") é recarregado junto com a lista.
+  const [investmentsTick, setInvestmentsTick] = React.useState(0);
+  const refresh = React.useCallback(() => {
+    refreshClients();
+    setInvestmentsTick((n) => n + 1);
+  }, [refreshClients]);
   const risk = useConsultantClientsAtRisk({ limit: 50 });
 
   /**
@@ -113,13 +120,51 @@ export function ConsultantClientsPage() {
   const [releaseClient, setReleaseClient] = React.useState(null);
   const [query, setQuery] = React.useState("");
   const [riskFilter, setRiskFilter] = React.useState("all");
-  const [sortKey, setSortKey] = React.useState("health");
-  const [sortDir, setSortDir] = React.useState("asc");
+  // `?sort=` da rota ("Ver todos ›" do Painel abre em `investments`); a chave local espelha a URL e escreve de volta.
+  const routeSort = useSearch({ strict: false })?.sort;
+  const initialSort = SORT_OPTIONS.some((o) => o.id === routeSort) ? routeSort : "health";
+  const [sortKey, setSortKey] = React.useState(initialSort);
+  const [sortDir, setSortDir] = React.useState(defaultSortDir(initialSort));
+  const applySortKey = React.useCallback((key) => {
+    setSortKey(key);
+    setSortDir(defaultSortDir(key));
+  }, []);
+  // A URL mudou por fora (voltar/avançar, link): a ordem acompanha.
+  const lastRouteSort = React.useRef(routeSort);
+  React.useEffect(() => {
+    if (lastRouteSort.current === routeSort) return;
+    lastRouteSort.current = routeSort;
+    if (SORT_OPTIONS.some((o) => o.id === routeSort)) applySortKey(routeSort);
+  }, [routeSort, applySortKey]);
+  const changeSortKey = React.useCallback((key) => {
+    applySortKey(key);
+    lastRouteSort.current = key;
+    navigate({ to: "/consultant/clients", search: { sort: key }, replace: true });
+  }, [applySortKey, navigate]);
+
+  // E23 só serve à ordem "Investimentos": só é pedido com ela ativa. Enquanto não chega (ou se falha), a lista
+  // segue na ordem do servidor e a barra diz isso — nunca uma lista sem ordem passando por ordenada.
+  const wantsInvestments = sortKey === "investments";
+  const [investments, setInvestments] = React.useState({ status: "idle", data: null });
+  React.useEffect(() => {
+    if (!wantsInvestments) return undefined;
+    let cancelled = false;
+    setInvestments((prev) => (prev.data ? prev : { status: "loading", data: null }));
+    getInvestmentsOverview()
+      .then((data) => { if (!cancelled) setInvestments({ status: "ready", data }); })
+      .catch(() => { if (!cancelled) setInvestments((prev) => (prev.data ? prev : { status: "error", data: null })); });
+    return () => { cancelled = true; };
+  }, [wantsInvestments, investmentsTick]);
+  const sortNote = !wantsInvestments || investments.status === "ready" || investments.status === "idle"
+    ? null
+    : investments.status === "error"
+      ? { kind: "error", text: "Não foi possível carregar os investimentos para ordenar." }
+      : { kind: "loading", text: "Carregando investimentos para ordenar…" };
   const [view, setView] = React.useState("card");
 
   const visible = React.useMemo(
-    () => selectConsultantClients(clients, { query, riskFilter, sortKey, sortDir }),
-    [clients, query, riskFilter, sortKey, sortDir],
+    () => selectConsultantClients(sortKey === "investments" ? withInvestmentTotals(clients, investments.data) : clients, { query, riskFilter, sortKey, sortDir }),
+    [clients, investments.data, query, riskFilter, sortKey, sortDir],
   );
   const counts = React.useMemo(() => countClientsByBand(clients), [clients]);
   const patrimonio = React.useMemo(() => totalPatrimonio(clients), [clients]);
@@ -207,9 +252,10 @@ export function ConsultantClientsPage() {
             riskFilter={riskFilter}
             onRiskFilterChange={setRiskFilter}
             sortKey={sortKey}
-            onSortKeyChange={setSortKey}
+            onSortKeyChange={changeSortKey}
             sortDir={sortDir}
             onSortDirChange={setSortDir}
+            sortNote={sortNote}
             view={view}
             onViewChange={setView}
             counts={counts}

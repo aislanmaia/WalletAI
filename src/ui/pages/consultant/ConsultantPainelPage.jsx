@@ -14,6 +14,7 @@ import { ConsultantEvaluationDrawer } from "../../features/consultant/Consultant
 import { ConsultantBaseSummaryDrawer } from "../../features/consultant/ConsultantBaseSummaryDrawer.jsx";
 import { useEvaluationDrawer } from "../../features/consultant/useEvaluationDrawer.js";
 import { useCanEvaluateClientWithAi, useCanSummarizePortfolioWithAi } from "../../features/consultant/consultantAiAccess.js";
+import { ConsultantInvestmentsBlock } from "../../features/consultant/ConsultantInvestmentsBlock.jsx";
 import { ConsultantAiInsightCard } from "../../features/consultant/ConsultantAiInsightCard";
 import { ConsultantActivityFeed } from "../../features/consultant/ConsultantActivityFeed";
 import { Icon, useIsNarrow } from "../../features/consultant/consultantUi";
@@ -108,10 +109,14 @@ export function ConsultantPainelPage() {
   const attention = risk.loadedOk ? risk.total : null;
   const attentionLoaded = risk.loadedOk || Boolean(risk.error);
 
+  // O bloco de investimentos só pede o E23 quando a base tem clientes; desconhecido (carregando) = `null`.
+  const hasClients = wallet.loadedOk ? wallet.clients.length > 0 : wallet.error ? true : null;
+
   const openClient = React.useCallback((orgId, tab) => {
     navigate({ to: "/consultant/clients/$id", params: { id: orgId }, ...(tab ? { search: { tab } } : {}) });
   }, [navigate]);
   const goToWallet = React.useCallback(() => navigate({ to: "/consultant/clients" }), [navigate]);
+  const goToInvestments = React.useCallback(() => navigate({ to: "/consultant/clients", search: { sort: "investments" } }), [navigate]);
   const goToInsights = React.useCallback(() => navigate({ to: "/consultant/insights" }), [navigate]);
 
   // O dia do cabeçalho é o hoje do USUÁRIO (F-H3), nunca o do aparelho.
@@ -183,6 +188,8 @@ export function ConsultantPainelPage() {
         attention={attention}
         attentionLoaded={attentionLoaded}
       />
+
+      <ConsultantInvestmentsBlock hasClients={hasClients} onOpenClient={openClient} onViewAll={goToInvestments} />
 
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : "minmax(0,1fr) 340px", gap: 16, alignItems: "start" }}>
         {leftColumn}

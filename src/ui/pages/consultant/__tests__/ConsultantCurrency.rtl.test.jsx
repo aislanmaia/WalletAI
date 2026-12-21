@@ -12,7 +12,7 @@
  */
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -94,9 +94,29 @@ const receipt = () => (aggregates === "converted"
     : {});
 const aggregateAmount = (value) => (aggregates === "unavailable" ? null : money(value, readingCurrency));
 
+// E23 na moeda de cada cliente: 25.000,00 investidos, um vencimento de 8.000,00.
+const investmentsFor = (rows) => {
+  const agg = (amount, currency) => ({ total: null, by_currency: [money(amount, currency)], consolidation: { target_currency: currency, rates: [], unavailable: null } });
+  const first = rows[0]?.balance.currency ?? "BRL";
+  return {
+    base: {
+      invested: agg("25000.00", first), informed_clients: rows.length, total_clients: rows.length, stale_clients: 0,
+      maturities_30d: { count: 1, amount: agg("8000.00", first), items: [{ organization_id: rows[0]?.organization_id, client_name: rows[0]?.client_name, position_name: "T-Bill", maturity_on: "2027-01-09", value: money("8000.00", first) }] },
+    },
+    clients: rows.map((c) => ({
+      organization_id: c.organization_id, client_name: c.client_name, state: "active", invested: agg("25000.00", c.balance.currency),
+      institutions_total: 1, institutions_up_to_date: 1, stale: [], all_checked_on: "2026-06-20",
+      next_maturity: { position_name: "T-Bill", maturity_on: "2027-01-09", days_left: 9, value: money("8000.00", c.balance.currency), more_count: 0 },
+      attention_score: 1,
+    })),
+  };
+};
+
 const server = setupServer(
   http.get("*/v1/consultant/clients", () =>
     HttpResponse.json({ total: clients.length, clients, health_pending: 0 })),
+  // E23: o investido do cliente em dólar chega rotulado em US$ (moedas nunca somadas, nunca "R$").
+  http.get("*/v1/consultant/investments", () => HttpResponse.json(investmentsFor(clients))),
   http.get("*/v1/consultant/quota", () => HttpResponse.json({ limit: 10, used: clients.length, remaining: 10 - clients.length })),
   http.get("*/v1/consultant/clients-at-risk", () =>
     HttpResponse.json({ clients: atRisk, total: atRisk.length, as_of_date: "2026-06-30" })),
@@ -253,6 +273,17 @@ describe("Painel (#314)", () => {
     await waitFor(() => expect(text()).toContain("US$ 12.500"));
     await waitFor(() => expect(text()).toContain("−US$ 1.450,00"));
     noReal();
+  });
+
+  it("bloco de investimentos: cliente em dólar sai em US$, nunca R$", async () => {
+    render(<ConsultantPainelPage />);
+    const block = await screen.findByRole("region", { name: "Investimentos dos clientes" });
+    await within(block).findByRole("link", { name: /Rui/ });
+    const blockText = block.textContent ?? "";
+    expect(blockText).toContain("US$");
+    expect(blockText).toMatch(/US\$.25\.000,00/);
+    expect(blockText).toMatch(/US\$.8\.000,00/);
+    expect(blockText).not.toMatch(/R\$/);
   });
 
   it("carteira mista: o KPI mostra a quebra, não uma soma", async () => {
