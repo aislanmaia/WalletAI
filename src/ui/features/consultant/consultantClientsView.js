@@ -52,7 +52,25 @@ export const SORT_OPTIONS = [
   { id: "health", label: "Saúde" },
   { id: "patrimonio", label: "Patrimônio" },
   { id: "name", label: "Nome" },
+  // R-PC11: pelo investido consolidado na moeda base do consultor (`investments_total`, ver
+  // `withInvestmentTotals`); sem investimento ou sem cotação vai para o fim, nunca como o menor.
+  { id: "investments", label: "Investimentos" },
 ];
+
+/** Direção inicial de cada chave: investimentos do maior para o menor; as demais crescente ("piores primeiro" em saúde). */
+export function defaultSortDir(sortKey) {
+  return sortKey === "investments" ? "desc" : "asc";
+}
+
+/**
+ * `?sort=` de `/consultant/clients`: só um id conhecido sobrevive. É texto não numérico de propósito
+ * (o TanStack põe aspas em string que parece número). Usado no `validateSearch` da rota.
+ */
+export function clientsSortFromSearch(search) {
+  const sort = search?.sort;
+  // `sort: undefined` (e não `{}`): a raiz deixa passar chaves desconhecidas e o merge do TanStack só a derruba assim.
+  return { sort: typeof sort === "string" && SORT_OPTIONS.some((o) => o.id === sort) ? sort : undefined };
+}
 
 /**
  * Contagem de clientes por faixa (para os contadores dos filtros da carteira,
@@ -104,6 +122,13 @@ function sortValue(clientItem, sortKey) {
   if (sortKey === "patrimonio") {
     const bruto = "patrimonio_converted" in clientItem ? clientItem.patrimonio_converted : clientItem.patrimonio;
     const valor = Number.parseFloat(bruto);
+    return Number.isFinite(valor) ? valor : null;
+  }
+  if (sortKey === "investments") {
+    // `null`/ausente = "não sabemos" (sem investimento, sem cotação, fora do E23): ordena por último, não como 0.
+    const raw = clientItem.investments_total;
+    if (raw === null || raw === undefined || raw === "") return null;
+    const valor = Number.parseFloat(raw);
     return Number.isFinite(valor) ? valor : null;
   }
   if (sortKey === "name") return normalize(clientItem.client_name || clientItem.organization_name);
