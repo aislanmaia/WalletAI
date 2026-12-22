@@ -304,4 +304,12 @@
 .admin-consultant-clients { width: 100%; border-collapse: collapse; font-size: 13px; }
 .admin-consultant-clients th, .admin-consultant-clients td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e8ece5; }
 .admin-consultant-clients th { color: #536455; font-size: 12px; font-weight: 600; }
+@media (max-width: 760px) {
+  .admin-consultant-clients thead { display: none; }
+  .admin-consultant-clients, .admin-consultant-clients tbody, .admin-consultant-clients tr, .admin-consultant-clients td { display: block; }
+  .admin-consultant-clients tr { padding: 10px 0; border-bottom: 1px solid #e8ece5; }
+  .admin-consultant-clients td { border: 0; padding: 3px 0; overflow-wrap: anywhere; }
+  .admin-consultant-clients td[data-label] { display: flex; justify-content: space-between; gap: 12px; }
+  .admin-consultant-clients td[data-label]::before { content: attr(data-label); color: #536455; }
+}
 .admin-inline-action { border: 0; background: none; color: #365b41; text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; margin-left: 8px; }

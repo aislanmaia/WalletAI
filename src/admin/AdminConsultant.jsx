@@ -38,9 +38,9 @@ function ClientsTable({ clients }) {
     <thead><tr><th>Nome</th><th>Criado em</th><th>Ativou a conta?</th><th>Acesso</th></tr></thead>
     <tbody>{clients.map((client) => <tr key={client.organization_id}>
       <td>{client.owner_name || client.owner_email || client.organization_name || "—"}{client.owner_email && <><br /><small>{client.owner_email}</small></>}</td>
-      <td>{formatAdminDate(client.created_at, { day: "2-digit", month: "2-digit", year: "numeric" })}</td>
-      <td>{client.password_pending ? "Ainda não" : "Sim"}</td>
-      <td>{client.has_access ? "Ativo" : "Cortado"}</td>
+      <td data-label="Criado em">{formatAdminDate(client.created_at, { day: "2-digit", month: "2-digit", year: "numeric" })}</td>
+      <td data-label="Ativou a conta?">{client.password_pending ? "Ainda não" : "Sim"}</td>
+      <td data-label="Acesso">{client.has_access ? "Ativo" : "Cortado"}</td>
     </tr>)}</tbody>
   </table>;
 }
