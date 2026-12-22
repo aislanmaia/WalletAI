@@ -32,6 +32,8 @@ export const IDLE = {
   error: "",
   errorCode: "",
   result: null,
+  // Nome em português de cada métrica citada; a chave crua (`emergency_fund_months`) nunca vai à tela.
+  metricLabels: {},
   correlationId: "",
   // `cached` = o backend reaproveitou uma run anterior. `computedAt` = quando a
   // análise foi DE FATO calculada — e existe mesmo em run nova, porque o
@@ -236,6 +238,8 @@ export async function runEvaluation(organizationId, { refresh = false } = {}) {
       error: "",
       errorCode: "",
       result: response.output,
+      // O nome de cada métrica citada (`"<tool>/<metric>"` ou o `metric` do ponto de atenção).
+      metricLabels: response.metric_labels ?? {},
       // O backend ecoa o correlation_id definitivo; guardamos o dele, não o nosso.
       correlationId: response.correlation_id || correlationId,
       // Backend anterior ao cache não manda os campos — ausência é "não é cache".
@@ -319,6 +323,7 @@ async function followRun(organizationId, runId, myEpoch, fallback) {
         error: "",
         errorCode: "",
         result: run.output,
+        metricLabels: run.metric_labels ?? {},
         correlationId: run.correlation_id || runId,
         // Não veio do cache: é a run que nós mesmos pedimos, reencontrada.
         cached: false,

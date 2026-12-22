@@ -2898,6 +2898,20 @@ export interface AiEvaluationRequest {
   session_id?: string;
 }
 
+/**
+ * Como a tela nomeia uma métrica citada pela IA. `evidence[].metric` e
+ * `watch_points[].metric` são a chave da ferramenta (`emergency_fund_months`) e
+ * NUNCA vão à tela. Chaves de `metric_labels`: `"<source_tool>/<metric>"` para
+ * evidência, o `metric` puro para ponto de atenção. Sem entrada → só o valor.
+ */
+export interface MetricLabel {
+  label: string;
+  /** `ratio` = 0..1 (0,61 → 61%); `percent` = 0..100. */
+  unit: "money" | "ratio" | "percent" | "months" | "score" | "count" | "bool" | null;
+  /** Quando o VALOR é um código (`cash_flow_risk: "low"`): cada código e sua palavra. */
+  values: Record<string, string> | null;
+}
+
 export interface AiEvaluationResponse {
   correlation_id: string;
   session_id: string;
@@ -2917,6 +2931,8 @@ export interface AiEvaluationResponse {
    * JS leria o timestamp como hora local e a conta daria errado por fusos.
    */
   computed_at?: string | null;
+  /** Nome em português de cada métrica citada — ver `MetricLabel`. Ausente em backend anterior. */
+  metric_labels?: Record<string, MetricLabel>;
 }
 
 /**
@@ -2957,6 +2973,8 @@ export interface AiEvaluationRunStatusResponse {
   status: AiRunStatus;
   output?: EvaluateClientOutput | null;
   computed_at?: string | null;
+  /** Nome em português de cada métrica citada — ver `MetricLabel`. Ausente em backend anterior. */
+  metric_labels?: Record<string, MetricLabel>;
 }
 
 // ===== CONSULTOR IA — A2 ("Resumo da base por IA") =====
@@ -3029,6 +3047,8 @@ export interface AiPortfolioSummaryResponse {
   cached?: boolean;
   /** ISO datetime COM offset de quando o relatório foi de fato calculado. Nunca "agora". */
   computed_at?: string | null;
+  /** Nome em português de cada métrica citada — ver `MetricLabel`. Ausente em backend anterior. */
+  metric_labels?: Record<string, MetricLabel>;
 }
 
 /**
@@ -3041,6 +3061,8 @@ export interface AiPortfolioSummaryRunStatusResponse {
   status: AiRunStatus;
   output?: PortfolioSummaryOutput | null;
   computed_at?: string | null;
+  /** Nome em português de cada métrica citada — ver `MetricLabel`. Ausente em backend anterior. */
+  metric_labels?: Record<string, MetricLabel>;
 }
 
 // ===== CONSULTOR IA — A3 ("Tendências detectadas pela IA") =====
@@ -3081,6 +3103,8 @@ export interface AiPortfolioTrendsResponse {
   output: PortfolioTrendsOutput;
   cached?: boolean;
   computed_at?: string | null;
+  /** Nome em português de cada métrica citada — ver `MetricLabel`. Ausente em backend anterior. */
+  metric_labels?: Record<string, MetricLabel>;
 }
 
 export interface AiPortfolioTrendsRunStatusResponse {
@@ -3089,6 +3113,8 @@ export interface AiPortfolioTrendsRunStatusResponse {
   status: AiRunStatus;
   output?: PortfolioTrendsOutput | null;
   computed_at?: string | null;
+  /** Nome em português de cada métrica citada — ver `MetricLabel`. Ausente em backend anterior. */
+  metric_labels?: Record<string, MetricLabel>;
 }
 
 // ===== CONSULTOR IA — A4 ("Copiloto IA", chat escopado) =====

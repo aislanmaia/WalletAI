@@ -6,6 +6,7 @@ import { AiChart } from "./AiChart.jsx";
 import { fmtComputedAt } from "./consultantFormat";
 import { Icon } from "./consultantUi";
 import { ERROR_INSUFFICIENT_DATA, usePortfolioSummary } from "./usePortfolioSummary.js";
+import { evidenceChipText } from "./aiMetricLabels.js";
 
 /**
  * Drawer "Resumo da base por IA" (Consultor IA — A2).
@@ -78,27 +79,15 @@ function PortfolioReadCard({ read }) {
   );
 }
 
-/**
- * Formata o valor escalar de uma evidência. O contrato (`EvidenceItem.value`)
- * permite `str|int|float|bool|null`; sem tratar boolean/null, um `String(true)`
- * mostraria "true" e um `String(null)` mostraria o literal "null" num chip PT-BR.
- */
-function formatEvidenceValue(value) {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "boolean") return value ? "sim" : "não";
-  if (typeof value === "number") return value.toLocaleString("pt-BR");
-  return String(value);
-}
-
-/** Chips de evidência, iguais aos do plano de ação do A1 (grounding visível). */
-function EvidenceChips({ evidence }) {
+/** Chips de evidência, iguais aos do plano de ação do A1 (grounding visível), com o NOME da métrica. */
+function EvidenceChips({ evidence, metricLabels }) {
   if (!evidence?.length) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
       {evidence.map((e, j) => (
-        <span key={j} title={`Fonte: ${e.source_tool}`}
+        <span key={j}
           style={{ ...G, ...NUM, fontSize: 11, fontWeight: 700, color: T.purple, background: T.purpleLight, borderRadius: 6, padding: "3px 7px" }}>
-          {e.metric}: {formatEvidenceValue(e.value)}
+          {evidenceChipText(e, metricLabels)}
         </span>
       ))}
     </div>
@@ -109,7 +98,7 @@ function EvidenceChips({ evidence }) {
  * Clientes que precisam de atenção. Cada um é clicável se `onOpenClient` existir —
  * o `organization_id` é o que liga o nome minimizado ("Ana P.") ao cliente real.
  */
-function PriorityList({ items, onOpenClient }) {
+function PriorityList({ items, onOpenClient, metricLabels }) {
   if (!items?.length) return null;
   const clickable = typeof onOpenClient === "function";
   return (
@@ -133,7 +122,7 @@ function PriorityList({ items, onOpenClient }) {
             {p.note && (
               <p style={{ ...G, fontSize: 12, color: T.inkMid, lineHeight: 1.55, margin: "6px 0 0" }}>{p.note}</p>
             )}
-            <EvidenceChips evidence={p.evidence} />
+            <EvidenceChips evidence={p.evidence} metricLabels={metricLabels} />
           </div>
         ))}
       </div>
@@ -142,7 +131,7 @@ function PriorityList({ items, onOpenClient }) {
 }
 
 /** Oportunidades — ações sobre o CONJUNTO, bullet verde. */
-function OpportunityList({ items }) {
+function OpportunityList({ items, metricLabels }) {
   if (!items?.length) return null;
   return (
     <div>
@@ -153,7 +142,7 @@ function OpportunityList({ items }) {
             <span style={{ width: 6, height: 6, borderRadius: 99, background: T.green, marginTop: 6, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ ...G, fontSize: 12.5, color: T.inkMid, lineHeight: 1.5 }}>{o.note}</span>
-              <EvidenceChips evidence={o.evidence} />
+              <EvidenceChips evidence={o.evidence} metricLabels={metricLabels} />
             </div>
           </div>
         ))}
@@ -265,7 +254,7 @@ function SoonButton({ icon, children }) {
 // `currency`: a moeda da carteira, quando ela inteira está numa só
 // (`portfolioCurrency`); senão `null` e os gráficos da IA não afirmam unidade (#314).
 export function ConsultantBaseSummaryDrawer({ open, onClose, onOpenClient, onAddClient, currency = null }) {
-  const { loading, error, errorCode, result, correlationId, computedAt, run, refresh, reset } =
+  const { loading, error, errorCode, result, metricLabels, correlationId, computedAt, run, refresh, reset } =
     usePortfolioSummary();
 
   // Idempotente por carteira (ver `portfolioSummaryStore`): reabrir o drawer
@@ -344,9 +333,9 @@ export function ConsultantBaseSummaryDrawer({ open, onClose, onOpenClient, onAdd
 
               {result.charts?.map((spec, i) => <AiChart key={i} spec={spec} currency={currency} />)}
 
-              <PriorityList items={result.priorities} onOpenClient={openClient} />
+              <PriorityList items={result.priorities} onOpenClient={openClient} metricLabels={metricLabels} />
 
-              <OpportunityList items={result.opportunities} />
+              <OpportunityList items={result.opportunities} metricLabels={metricLabels} />
 
               {result.disclaimers?.length > 0 && (
                 <div style={{ ...G, fontSize: 11, color: T.inkGhost, lineHeight: 1.5, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>

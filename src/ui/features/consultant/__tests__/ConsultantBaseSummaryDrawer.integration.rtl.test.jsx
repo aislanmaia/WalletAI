@@ -136,13 +136,19 @@ describe("ConsultantBaseSummaryDrawer + usePortfolioSummary (hook real)", () => 
     };
     vi.mocked(summarizePortfolioWithAi).mockResolvedValue({
       correlation_id: "c", session_id: "s", run_id: "r", output: withEdgeEvidence,
+      metric_labels: {
+        "query_clients/tem_reserva": { label: "Reserva formada", unit: "bool", values: null },
+        "query_clients/score_pendente": { label: "Índice de saúde", unit: "score", values: null },
+      },
     });
 
     render(<StrictMode>{drawer()}</StrictMode>);
 
     await waitFor(() => expect(screen.getByText("Cliente com reserva formada.")).toBeInTheDocument());
-    expect(screen.getByText(/tem_reserva: sim/)).toBeInTheDocument();
-    expect(screen.getByText(/score_pendente: —/)).toBeInTheDocument();
+    expect(screen.getByText("Reserva formada: sim")).toBeInTheDocument();
+    expect(screen.getByText("Índice de saúde: —")).toBeInTheDocument();
+    // A chave da ferramenta nunca chega à tela.
+    expect(screen.queryByText(/tem_reserva|score_pendente|query_clients/)).not.toBeInTheDocument();
     expect(screen.queryByText(/: true/)).not.toBeInTheDocument();
     expect(screen.queryByText(/: null/)).not.toBeInTheDocument();
   });

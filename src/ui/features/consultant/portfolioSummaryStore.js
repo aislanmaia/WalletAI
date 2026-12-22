@@ -28,6 +28,8 @@ export const IDLE = {
   error: "",
   errorCode: "",
   result: null,
+  // Nome em português de cada métrica citada; a chave crua (`emergency_fund_months`) nunca vai à tela.
+  metricLabels: {},
   correlationId: "",
   cached: false,
   computedAt: null,
@@ -185,6 +187,8 @@ export async function runPortfolioSummary({ refresh = false } = {}) {
       error: "",
       errorCode: "",
       result: response.output,
+      // O nome de cada métrica citada (`"<tool>/<metric>"` ou o `metric` do ponto de atenção).
+      metricLabels: response.metric_labels ?? {},
       correlationId: response.correlation_id || correlationId,
       cached: response.cached === true,
       // Run nova datamos aqui: o resultado fica na tela por horas, e sem idade o
@@ -256,6 +260,7 @@ async function followRun(runId, myEpoch, fallback) {
         error: "",
         errorCode: "",
         result: run.output,
+        metricLabels: run.metric_labels ?? {},
         correlationId: run.correlation_id || runId,
         cached: false,
         computedAt: run.computed_at ?? new Date().toISOString(),
