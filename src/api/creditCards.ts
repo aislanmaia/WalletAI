@@ -82,8 +82,11 @@ export const listCreditCards = async (
       params: { organization_id: organizationId, ...(includeArchived ? { include_archived: true } : {}) },
     }
   );
-  return unwrapMoney(response.data);
+  return normalizeCardList(response.data);
 };
+
+/** A lista de cartões como a tela lê (dinheiro desembrulhado): a rota da lista e a da home usam a mesma conversão. */
+const normalizeCardList = (data: CreditCard[]): CreditCard[] => unwrapMoney(data);
 
 /**
  * Obtém um cartão de crédito específico
@@ -194,10 +197,12 @@ export const getCreditCardInvoice = async (
       params: { organization_id: organizationId, ...(includeMetrics ? { include_metrics: true } : {}), ...(includeChanges ? { include_changes: true } : {}), ...(emptyAsNull ? { empty_as_null: true } : {}) },
     }
   );
-  if (response.data === null) return null;
-  const currency = toCurrency(response.data.total_amount);
-  return { ...unwrapMoney(response.data), currency };
+  return normalizeMonthInvoice(response.data);
 };
+
+/** A fatura de um mês como a tela lê; `null` = sem lançamento. */
+const normalizeMonthInvoice = <T extends { total_amount: unknown; currency?: string | null }>(data: T | null): T | null =>
+  data === null ? null : { ...unwrapMoney(data), currency: toCurrency(data.total_amount) };
 
 /**
  * Fatura em aberto do cartão (a que ainda aceita lançamentos), sem informar ano e mês.
@@ -214,8 +219,12 @@ export const getCurrentCreditCardInvoice = async (
       params: { organization_id: organizationId, ...(emptyAsNull ? { empty_as_null: true } : {}) },
     }
   );
-  return response.data === null ? null : unwrapMoney(response.data);
+  return normalizeCurrentInvoice(response.data);
 };
+
+/** A fatura aberta como a tela lê; `null` = sem lançamento. */
+const normalizeCurrentInvoice = <T,>(data: T | null): T | null =>
+  data === null ? null : unwrapMoney(data);
 
 /**
  * Obtém o histórico de faturas de um cartão
@@ -339,26 +348,31 @@ export const getFutureCommitments = async (
       params: { organization_id: organizationId, months, ...(includeInventory ? { include_inventory: true } : {}), ...(includeRemaining ? { include_remaining: true } : {}) },
     }
   );
+  return normalizeFutureCommitments(response.data, includeInventory, includeRemaining);
+};
+
+/** Os compromissos futuros como a tela lê (as listas opcionais ganham a moeda de cada valor). */
+const normalizeFutureCommitments = (raw: FutureCommitmentsWithByInvoice, includeInventory: boolean, includeRemaining: boolean): FutureCommitmentsWithByInvoice => {
   const data = includeInventory || includeRemaining ? {
-    ...response.data,
-    monthly_breakdown: includeInventory ? response.data.monthly_breakdown.map((row) => ({
+    ...raw,
+    monthly_breakdown: includeInventory ? raw.monthly_breakdown.map((row) => ({
       ...row,
       installments: row.installments?.map((item) => ({ ...item, amount_currency: toCurrency(item.amount) })),
       recurrences: row.recurrences?.map((item) => ({ ...item, amount_currency: toCurrency(item.amount) })),
-    })) : response.data.monthly_breakdown,
-    remaining_balance: includeRemaining && response.data.remaining_balance ? {
-      ...response.data.remaining_balance,
-      gross_amount_currency: toCurrency(response.data.remaining_balance.gross_amount),
-      linked_refunds_amount_currency: toCurrency(response.data.remaining_balance.linked_refunds_amount),
-      net_amount_currency: toCurrency(response.data.remaining_balance.net_amount),
-      series: response.data.remaining_balance.series.map((item) => ({
+    })) : raw.monthly_breakdown,
+    remaining_balance: includeRemaining && raw.remaining_balance ? {
+      ...raw.remaining_balance,
+      gross_amount_currency: toCurrency(raw.remaining_balance.gross_amount),
+      linked_refunds_amount_currency: toCurrency(raw.remaining_balance.linked_refunds_amount),
+      net_amount_currency: toCurrency(raw.remaining_balance.net_amount),
+      series: raw.remaining_balance.series.map((item) => ({
         ...item,
         remaining_amount_currency: toCurrency(item.remaining_amount),
         linked_refunds_amount_currency: toCurrency(item.linked_refunds_amount),
         next_amount_currency: toCurrency(item.next_amount),
       })),
-    } : response.data.remaining_balance,
-  } : response.data;
+    } : raw.remaining_balance,
+  } : raw;
   return unwrapMoney(data);
 };
 
@@ -408,23 +422,106 @@ export const getOverdueInvoices = async (
   organizationId: string,
   limit: number = 20
 ): Promise<OverdueInvoicesResponse> => {
-  const response = await apiClient.get<{
-    count: number;
-    total_amount: { amount: string; currency: string } | null;
-    by_currency: { amount: string; currency: string }[];
-    oldest_due_date: string | null;
-    items: (Omit<OverdueInvoicesResponse['items'][number], 'amount'> & { amount: { amount: string; currency: string } | null })[];
-  }>('/credit-cards/overdue-invoices', { params: { organization_id: organizationId, limit } });
+  const response = await apiClient.get<OverdueWire>('/credit-cards/overdue-invoices', { params: { organization_id: organizationId, limit } });
+  return normalizeOverdue(response.data);
+};
+
+type OverdueWire = {
+  count: number;
+  total_amount: { amount: string; currency: string } | null;
+  by_currency: { amount: string; currency: string }[];
+  oldest_due_date: string | null;
+  items: (Omit<OverdueInvoicesResponse['items'][number], 'amount'> & { amount: { amount: string; currency: string } | null })[];
+};
+
+/** As vencidas como a tela lê (cada valor com a sua moeda; nunca somadas). */
+const normalizeOverdue = (data: OverdueWire): OverdueInvoicesResponse => {
   const money = (wire: { amount: string; currency: string } | null): OverdueMoney | null => {
     const amount = wire ? Number(wire.amount) : NaN;
     return wire && Number.isFinite(amount) ? { amount, currency: wire.currency } : null;
   };
-  const data = response.data;
   return {
     count: data.count,
     total_amount: money(data.total_amount),
     by_currency: data.by_currency.map(money).filter((value): value is OverdueMoney => value !== null),
     oldest_due_date: data.oldest_due_date,
     items: data.items.map((item) => ({ ...item, amount: money(item.amount) })),
+  };
+};
+
+/** Os campos da fatura completa que o resumo da home traz (mesmos valores, sem os itens). */
+export interface CardInvoiceHead {
+  invoice_id: number;
+  month: string;
+  status: string;
+  due_date: string;
+  closing_date: string;
+  days_until_due: number;
+  is_overdue: boolean;
+  paid_date: string | null;
+  total_amount: number;
+  items_count: number;
+  currency?: string | null;
+}
+
+/** Item de `ending_soon` de future-commitments, sem a categoria. */
+export interface CardEndingSoonHead {
+  description: string;
+  purchase_date: string;
+  total_value: number;
+  monthly_amount: number;
+  total_installments: number;
+  remaining_installments: number;
+  last_installment_date: string;
+  last_installment_month: string;
+}
+
+export interface CardsHomeSummary {
+  card_id: number;
+  open_invoice: { year: number; month: number };
+  previous_invoice_month: { year: number; month: number };
+  /** `null` = fatura sem lançamento. */
+  current_invoice: CardInvoiceHead | null;
+  previous_invoice: CardInvoiceHead | null;
+  ending_soon: CardEndingSoonHead[];
+}
+
+export interface CardsHomeResponse {
+  cards: CreditCard[];
+  /** `null` = não foi possível ler (está em `failed`): desconhecido, nunca "nenhuma vencida". */
+  overdue: OverdueInvoicesResponse | null;
+  /** `null` = os resumos não puderam ser lidos (está em `failed`): a lista ainda vem; cada cartão fica sem a fotografia. */
+  summaries: CardsHomeSummary[] | null;
+  failed: ('overdue' | 'summaries')[];
+}
+
+/** Parâmetro que a home usa nas vencidas (o servidor responde o que a rota delas responderia com ele). */
+export const CARDS_HOME_PARTS = { overdueLimit: 20 } as const;
+
+/**
+ * Tudo o que a tela inicial de Cartões lê antes de escolher um cartão, num pedido só (GET /credit-cards/home): a lista
+ * (arquivados inclusive), as vencidas e o resumo de cada cartão ativo (cabeçalho da fatura aberta e da anterior, e as
+ * compras que terminam em breve). O detalhe do cartão escolhido vem das rotas dele. A lista, as vencidas e as faturas passam
+ * pela MESMA conversão das rotas individuais.
+ */
+export const getCardsHome = async (organizationId: string): Promise<CardsHomeResponse> => {
+  // Como nas outras rotas daqui, o dinheiro chega como objeto {amount, currency} e `unwrapMoney` o converte em número.
+  const response = await apiClient.get<{
+    cards: CreditCard[];
+    overdue: OverdueWire | null;
+    failed: ('overdue' | 'summaries')[];
+    summaries: CardsHomeSummary[] | null;
+  }>('/credit-cards/home', { params: { organization_id: organizationId } });
+  const data = response.data;
+  return {
+    cards: normalizeCardList(data.cards),
+    overdue: data.overdue === null ? null : normalizeOverdue(data.overdue),
+    failed: data.failed ?? [],
+    summaries: data.summaries === null ? null : data.summaries.map((summary) => ({
+      ...summary,
+      current_invoice: normalizeCurrentInvoice(summary.current_invoice),
+      previous_invoice: normalizeMonthInvoice(summary.previous_invoice),
+      ending_soon: summary.ending_soon.map((item) => unwrapMoney(item)),
+    })),
   };
 };

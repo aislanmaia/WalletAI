@@ -61,21 +61,36 @@ describe("CardHomePage (FE-T03)", () => {
 
   // Cada pedido de compromissos futuros é pesado no servidor: o bloco do cartão em foco e os avisos dividem o mesmo pedido,
   // e nenhum cartão é pedido duas vezes (antes eram duas formas diferentes do mesmo pedido para o cartão em foco).
-  it("compromissos futuros: um pedido por cartão, todos na mesma forma", async () => {
+  it("compromissos futuros: só o cartão da frente pede, na forma única de 24 meses com inventário e saldo; o resumo vem na home", async () => {
     http = installHttp(routes());
     mount();
     expect(await screen.findByText(/A pagar até/)).toBeTruthy();
-    await waitFor(() => expect(http.count(/\/credit-cards\/2\/future-commitments$/)).toBe(1));
-    const future = http.calls.filter((c) => /\/future-commitments$/.test(c.path));
-    expect(future.map((c) => c.path).sort()).toEqual(["/credit-cards/1/future-commitments", "/credit-cards/2/future-commitments"]);
-    for (const c of future) expect(c.params).toMatchObject({ months: 24, include_inventory: true, include_remaining: true });
+    await waitFor(() => expect(http.count(/\/future-commitments$/)).toBe(1));
+    expect(http.count(/\/credit-cards\/home$/)).toBe(1);
+    const [front] = http.calls.filter((c) => /\/future-commitments$/.test(c.path));
+    expect(front.params).toMatchObject({ months: 24, include_inventory: true, include_remaining: true });
+    // O "termina em breve" de todos os cartões veio no resumo da home, não de um pedido por cartão.
+    const home = http.served.filter((c) => /\/future-commitments$/.test(c.path)).map((c) => c.path).sort();
+    expect(home).toEqual(["/credit-cards/1/future-commitments", "/credit-cards/2/future-commitments"]);
   });
 
-  it("uma fatura que não carregou: o total do A pagar não aparece e o erro nomeia o cartão", async () => {
+  it("a home que não carregou: nenhum total, o erro dos cartões com tentar de novo", async () => {
+    http = installHttp([{ match: /\/credit-cards\/home$/, reply: () => fail(500) }, ...routes()]);
+    mount();
+    expect(await screen.findByText("Não foi possível carregar seus cartões.")).toBeTruthy();
+    expect(screen.queryByText(/A pagar até/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+  });
+
+  // Os resumos dos cartões são lidos juntos: se falham, a lista continua (dá para adicionar, editar, escolher um cartão) e o
+  // "A pagar" diz quais cartões não somou, em vez de a tela toda virar erro.
+  it("resumos que o servidor não leu: a lista fica, nenhum total, o aviso nomeia os cartões", async () => {
     http = installHttp(routes({ cur2: fail(500) }));
     mount();
-    expect(await screen.findByText(/Não foi possível somar as faturas de Loja/)).toBeTruthy();
+    expect(await screen.findByText("Não foi possível somar as faturas de Principal, Loja.")).toBeTruthy();
+    expect(screen.queryByText("Não foi possível carregar seus cartões.")).toBeNull();
     expect(screen.queryByText(/A pagar até/)).toBeNull();
+    expect(screen.getAllByText(/4821/).length).toBeGreaterThan(0);
   });
 
   it("compras recentes vazias: texto de vazio do cartão em foco", async () => {

@@ -43,6 +43,16 @@ export const fetchShared = (key, load) => {
   });
 };
 
+/**
+ * Guarda na memória respostas que vieram juntas num pedido só (a home de Cartões traz as partes que cada rota daria), sob a chave
+ * de cada uma: quem abrir aquela chave depois (o painel do cartão) já nasce pronto. `generation` = `memoryGeneration(chave)` lida
+ * ANTES do pedido sair: se a organização foi esquecida enquanto ele voava (mutação), nada entra.
+ */
+export const memoryGeneration = (key) => generationOf(key);
+export const rememberAll = (generation, entries) => {
+  for (const [key, data] of entries) if (generationOf(key) === generation) MEMORY.set(key, { data });
+};
+
 /** Esquece tudo (troca de usuário, sair da conta). */
 export const clearRequestMemory = () => { EPOCH += 1; MEMORY.clear(); INFLIGHT.clear(); };
 

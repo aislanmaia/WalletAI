@@ -122,7 +122,8 @@ describe("troca de cartão e de organização: resposta atrasada nunca aparece",
     await waitFor(() => expect(focused.textContent).toContain("R$ 1.638,25"));
     fireEvent.click(document.querySelector('[data-wallet-card="2"]'));
     await waitFor(() => expect(screen.getByTestId("card-home-page").dataset.front).toBe("2"));
-    await waitFor(() => expect(http.count(/\/credit-cards\/2\/invoices\/2026\/11$/)).toBeGreaterThanOrEqual(2), { timeout: 2000 });
+    // A 1ª leitura (a da carteira) veio dentro da home; o pedido da tela é o da fatura em foco, que fica segurado.
+    await waitFor(() => expect(http.count(/\/credit-cards\/2\/invoices\/2026\/11$/)).toBeGreaterThanOrEqual(1), { timeout: 2000 });
     const now = await focusedOf();
     expect(now.textContent).not.toContain("R$ 1.638,25");
     expect(now.textContent).not.toMatch(/Principal/);
@@ -367,15 +368,15 @@ describe("estados da tela inicial por situação de carregamento (§5)", () => {
     mount({ urlCard: "p1" });
     const block = await screen.findByLabelText("Parcelas que ainda vêm");
     await within(block).findByText("Não foi possível carregar as parcelas.");
-    const walletCalls = http.count(/\/credit-cards\/1\/invoices\/current$/);
+    const homeCalls = http.count(/\/credit-cards\/home$/);
     fail = false;
     fireEvent.click(within(block).getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(within(block).queryByText("Não foi possível carregar as parcelas.")).toBeNull());
-    expect(http.count(/\/credit-cards\/1\/invoices\/current$/)).toBe(walletCalls);
+    expect(http.count(/\/credit-cards\/home$/)).toBe(homeCalls);
   });
 
   it("avisos: uma fonte falhou lista as outras e diz 'Alguns avisos não carregaram.', nunca 'nada pedindo atenção'", async () => {
-    http = installHttp(massRoutes({ future: { status: 500, data: {} } }));
+    http = installHttp(massRoutes({ overdue: { status: 500, data: {} } }));
     mount({ urlCard: "p1" });
     const block = await screen.findByLabelText("O que precisa da sua atenção");
     await waitFor(() => expect(block.textContent).toMatch(/Alguns avisos não carregaram|Não foi possível carregar os avisos/));
