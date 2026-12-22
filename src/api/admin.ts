@@ -50,10 +50,44 @@ export interface AdminSubscription {
   beta_enabled: boolean;
   courtesy_plan: string | null;
   courtesy_until: string | null;
+  courtesy_client_seats?: number | null;
   coupon_id: string | null;
   coupon_discounted_charges: number | null;
   coupon_reprice_due: boolean;
   coupon_repriced_at: string | null;
+}
+
+export type AdminConsultantStatus = 'trial' | 'trial_ended' | 'paid' | 'beta' | 'inactive';
+
+export interface AdminConsultantClient {
+  organization_id: string;
+  organization_name: string;
+  owner_user_id: string | null;
+  owner_name: string | null;
+  owner_email: string | null;
+  created_at: string;
+  password_pending: boolean;
+  has_access: boolean;
+}
+
+export interface AdminConsultant {
+  status: AdminConsultantStatus;
+  access_active: boolean;
+  plan: string;
+  access_plan: string | null;
+  courtesy_until: string | null;
+  client_seats: number;
+  client_seats_source: 'courtesy' | 'plan';
+  clients_used: number;
+  ai: {
+    period_start: string;
+    resets_at: string;
+    evaluations_used: number;
+    evaluations_limit: number;
+    portfolio_summaries_used: number;
+    portfolio_summaries_limit: number;
+  };
+  clients: AdminConsultantClient[];
 }
 
 export interface AdminUser {
@@ -66,6 +100,7 @@ export interface AdminUser {
   password_pending: boolean;
   blocked_at: string | null;
   subscription: AdminSubscription | null;
+  consultant?: AdminConsultant | null;
 }
 
 export interface AdminOrganization {
@@ -109,8 +144,8 @@ export const changeAdminUserAccess = async (id: string, action: 'block' | 'unblo
 export const getAdminUserAudit = async (id: string) =>
   (await apiClient.get<{ items: Array<{ id: string; actor_user_id: string; action: string; reason: string; created_at: string }> }>(`/admin/users/${id}/audit`)).data;
 
-export const createAdminAccount = async (data: { setup?: 'ready' | 'self_onboarding'; email: string; first_name: string; last_name?: string; organization_name?: string; organization_type?: string; monthly_income?: string; initial_access?: 'none' | 'beta' | 'courtesy'; courtesy_plan?: string; courtesy_days?: number }) =>
-  (await apiClient.post<{ user_id: string; organization_id: string | null; setup: 'ready' | 'self_onboarding'; email_sent: boolean; initial_access: 'none' | 'beta' | 'courtesy'; courtesy_until: string | null }>('/admin/users', data)).data;
+export const createAdminAccount = async (data: { account_kind?: 'personal' | 'consultant_trial'; client_seats?: number; setup?: 'ready' | 'self_onboarding'; email: string; first_name: string; last_name?: string; organization_name?: string; organization_type?: string; monthly_income?: string; initial_access?: 'none' | 'beta' | 'courtesy'; courtesy_plan?: string; courtesy_days?: number }) =>
+  (await apiClient.post<{ user_id: string; organization_id: string | null; setup: 'ready' | 'self_onboarding' | 'consultant_trial'; account_kind?: 'personal' | 'consultant_trial'; client_seats?: number | null; email_sent: boolean; initial_access: 'none' | 'beta' | 'courtesy'; courtesy_until: string | null }>('/admin/users', data)).data;
 
 export const sendAdminPasswordReset = async (id: string, reason: string) =>
   (await apiClient.post<{ email_sent: boolean; kind?: 'invite' | 'recovery' }>(`/admin/users/${id}/password-reset-email`, { reason })).data;
@@ -118,8 +153,9 @@ export const sendAdminPasswordReset = async (id: string, reason: string) =>
 export const changeAdminBeta = async (id: string, enabled: boolean, reason: string) =>
   (await apiClient.post(`/admin/users/${id}/beta${enabled ? '' : '/end'}`, { reason })).data;
 
-export const grantAdminCourtesy = async (id: string, plan: string, expires_at: string, reason: string) =>
-  (await apiClient.post(`/admin/users/${id}/courtesy`, { plan, expires_at, reason })).data;
+// `expires_at: null` keeps the current end date (consultant seat change only).
+export const grantAdminCourtesy = async (id: string, plan: string, expires_at: string | null, reason: string, client_seats?: number) =>
+  (await apiClient.post(`/admin/users/${id}/courtesy`, { plan, reason, ...(expires_at ? { expires_at } : {}), ...(client_seats != null ? { client_seats } : {}) })).data;
 
 export const endAdminCourtesy = async (id: string, reason: string) =>
   (await apiClient.post(`/admin/users/${id}/courtesy/end`, { reason })).data;
