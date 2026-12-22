@@ -10,7 +10,7 @@ describe("SponsoredAccessPage", () => {
   it("avisa que o acesso está pausado e que os dados continuam guardados", () => {
     render(<SponsoredAccessPage session={session(false)} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Seu acesso está pausado");
-    expect(screen.getByText(/O acesso oferecido pela sua consultoria terminou\. Seus dados continuam guardados\./)).toBeInTheDocument();
+    expect(screen.getByText(/O acesso oferecido pela sua consultoria não está ativo no momento\. Seus dados continuam guardados\./)).toBeInTheDocument();
   });
   it("mantém o texto de acesso patrocinado quando há acesso", () => {
     render(<SponsoredAccessPage session={session(true)} />);

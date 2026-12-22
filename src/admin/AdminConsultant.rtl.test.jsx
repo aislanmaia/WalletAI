@@ -28,7 +28,7 @@ async function pickConsultant() {
 
 describe("criação de conta de consultor (teste)", () => {
   it("mostra só os campos do consultor e envia o payload esperado", async () => {
-    mocks.createAdminAccount.mockResolvedValue({ user_id: "u1", email_sent: true, courtesy_until: "2027-01-03T12:00:00" });
+    mocks.createAdminAccount.mockResolvedValue({ user_id: "u1", account_kind: "consultant_trial", setup: "consultant_trial", client_seats: 4, email_sent: true, courtesy_until: "2027-01-03T12:00:00" });
     const onCreated = vi.fn();
     render(<AdminCreateAccount onCreated={onCreated} onCancel={vi.fn()} />);
     await pickConsultant();
@@ -65,7 +65,7 @@ describe("bloco Consultora", () => {
     mocks.grantAdminCourtesy.mockResolvedValue({});
     const onChanged = vi.fn().mockResolvedValue();
     render(<AdminConsultant userId="u9" consultant={base()} courtesyPlan="consultant_pro" onChanged={onChanged} />);
-    expect(screen.getByText(/Em teste · vence em 12 dias/)).toBeInTheDocument();
+    expect(screen.getByText(/Em teste · vence em 1[12] dias/)).toBeInTheDocument();
     expect(screen.getByText("Consultor (cortesia)")).toBeInTheDocument();
     expect(screen.getByText(/2 de 3 vagas usadas · 1 livre/)).toBeInTheDocument();
     expect(screen.getByText(/Avaliações de cliente: 4 de 9 · Resumos da carteira: 1 de 10 · renova em 01\/01/)).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("bloco Consultora", () => {
     expect(seats.value).toBe("1");
     fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Reduzir" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    await waitFor(() => expect(mocks.grantAdminCourtesy).toHaveBeenCalledWith("u9", "consultant_pro", expect.any(String), "Reduzir", 1));
+    await waitFor(() => expect(mocks.grantAdminCourtesy).toHaveBeenCalledWith("u9", "consultant_pro", null, "Reduzir", 1));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
@@ -124,6 +124,23 @@ describe("bloco Consultora", () => {
     fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Novo teste" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(mocks.grantAdminCourtesy).toHaveBeenCalledWith("u9", "consultant_pro", expect.stringContaining("2027-02-0"), "Novo teste", 2));
+  });
+
+  it("no último dia diz vence hoje (dia do calendário em São Paulo)", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T13:00:00Z"));
+    try {
+      render(<AdminConsultant userId="u9" consultant={base({ courtesy_until: "2026-12-23T02:59:59" })} courtesyPlan="consultant_pro" onChanged={vi.fn()} />);
+      expect(screen.getByText("Em teste · vence hoje (22/12/2026)")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("conta sem plano de consultor não ganha ações de teste", () => {
+    render(<AdminConsultant userId="u9" consultant={base({ status: "inactive", plan: "pro", access_active: false, courtesy_until: null })} courtesyPlan={null} onChanged={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Liberar novo teste" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Prorrogar" })).toBeNull();
   });
 
   it("mostra assinante sem ações de teste", () => {

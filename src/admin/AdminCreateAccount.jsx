@@ -67,7 +67,7 @@ export function AdminCreateAccount({ onCreated, onCancel }) {
           courtesy_days: Number(form.courtesy_days),
           client_seats: Number(form.client_seats),
         });
-        onCreated({ ...created, account_kind: "consultant_trial" });
+        onCreated(created);
         return;
       }
       const trial = form.setup === "self_onboarding";

@@ -9,10 +9,15 @@ const shortDate = (value) => formatAdminDate(value, { day: "2-digit", month: "2-
 const fullDate = (value) => formatAdminDate(value, { day: "2-digit", month: "2-digit", year: "numeric" });
 const plural = (count, one, many) => (count === 1 ? one : many);
 
+// Calendar days in São Paulo between today and the end date: the last day reads "vence hoje".
+const spDay = (date) => {
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(date).split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+};
 function daysLeft(until) {
   const end = parseAdminDate(until);
   if (!end) return null;
-  return Math.max(0, Math.ceil((end.getTime() - Date.now()) / DAY_MS));
+  return Math.max(0, Math.round((spDay(end) - spDay(new Date())) / DAY_MS));
 }
 
 export function consultantSituation(consultant) {
@@ -32,7 +37,7 @@ function ClientsTable({ clients }) {
   return <table className="admin-consultant-clients">
     <thead><tr><th>Nome</th><th>Criado em</th><th>Ativou a conta?</th><th>Acesso</th></tr></thead>
     <tbody>{clients.map((client) => <tr key={client.organization_id}>
-      <td>{client.owner_name || client.owner_email}<br /><small>{client.owner_email}</small></td>
+      <td>{client.owner_name || client.owner_email || client.organization_name || "—"}{client.owner_email && <><br /><small>{client.owner_email}</small></>}</td>
       <td>{formatAdminDate(client.created_at, { day: "2-digit", month: "2-digit", year: "numeric" })}</td>
       <td>{client.password_pending ? "Ainda não" : "Sim"}</td>
       <td>{client.has_access ? "Ativo" : "Cortado"}</td>
@@ -48,8 +53,9 @@ export function AdminConsultant({ userId, consultant, courtesyPlan, onChanged })
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const trial = consultant.status === "trial";
-  const canExtend = trial || consultant.status === "trial_ended" || consultant.status === "inactive";
+  const managed = Boolean(consultant.plan?.startsWith("consultant_"));
+  const trial = managed && consultant.status === "trial";
+  const canExtend = trial || (managed && (consultant.status === "trial_ended" || consultant.status === "inactive"));
   const free = Math.max(0, consultant.client_seats - consultant.clients_used);
   const ai = consultant.ai;
   const seatsValid = /^\d+$/.test(seats) && Number(seats) >= 1 && Number(seats) <= MAX_SEATS;
@@ -57,7 +63,7 @@ export function AdminConsultant({ userId, consultant, courtesyPlan, onChanged })
 
   function open(next) {
     setAction(next); setReason(""); setUntil(""); setError("");
-    setSeats(next === "seats" || next === "extend" ? String(consultant.client_seats) : "");
+    setSeats(next === "seats" || next === "extend" ? (consultant.client_seats >= 1 ? String(consultant.client_seats) : "") : "");
   }
 
   async function submit(event) {
@@ -66,7 +72,7 @@ export function AdminConsultant({ userId, consultant, courtesyPlan, onChanged })
     setBusy(true); setError("");
     try {
       if (action === "extend") await grantAdminCourtesy(userId, courtesyPlan || consultant.plan, new Date(`${until}T23:59:59`).toISOString(), reason.trim(), Number(seats));
-      if (action === "seats") await grantAdminCourtesy(userId, courtesyPlan, parseAdminDate(consultant.courtesy_until).toISOString(), reason.trim(), Number(seats));
+      if (action === "seats") await grantAdminCourtesy(userId, courtesyPlan, null, reason.trim(), Number(seats));
       if (action === "end") await endAdminCourtesy(userId, reason.trim());
       setAction(""); setReason("");
       await onChanged();
