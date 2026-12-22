@@ -78,7 +78,7 @@ describe("bloco Consultora", () => {
     expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Mais tempo" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    await waitFor(() => expect(mocks.grantAdminCourtesy).toHaveBeenCalledWith("u9", "consultant_pro", expect.stringContaining("2027-02-0"), "Mais tempo"));
+    await waitFor(() => expect(mocks.grantAdminCourtesy).toHaveBeenCalledWith("u9", "consultant_pro", expect.stringContaining("2027-02-0"), "Mais tempo", 3));
     expect(onChanged).toHaveBeenCalled();
   });
 
@@ -113,6 +113,17 @@ describe("bloco Consultora", () => {
     expect(screen.getByRole("button", { name: "Prorrogar" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Encerrar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Mudar vagas" })).toBeNull();
+  });
+
+  it("libera novo teste depois de encerrado, com novas vagas", async () => {
+    mocks.grantAdminCourtesy.mockResolvedValue({});
+    render(<AdminConsultant userId="u9" consultant={base({ status: "inactive", access_active: false, courtesy_until: null, client_seats: 10, client_seats_source: "plan" })} courtesyPlan={null} onChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Liberar novo teste" }));
+    fireEvent.change(screen.getByLabelText("Nova data final"), { target: { value: "2027-02-01" } });
+    fireEvent.change(screen.getByLabelText("Quantos clientes"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Novo teste" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(mocks.grantAdminCourtesy).toHaveBeenCalledWith("u9", "consultant_pro", expect.stringContaining("2027-02-0"), "Novo teste", 2));
   });
 
   it("mostra assinante sem ações de teste", () => {

@@ -99,7 +99,7 @@ export function AdminDirectory({ section, initialAction = "" }) {
       : result.initial_access === "beta" ? " Acesso beta ativo." : "";
     const consultantTrial = result.account_kind === "consultant_trial" || result.kind === "consultant_trial";
     setNotice(consultantTrial
-      ? (result.email_sent ? "Conta de consultor criada e convite enviado por e-mail (o link vale 7 dias)." : "Conta de consultor criada, mas o e-mail do convite não foi enviado. Envie um novo link pelo detalhe da conta.") + (result.courtesy_until ? ` Teste até ${courtesyDate(result.courtesy_until)}.` : "")
+      ? (result.email_sent ? "Conta de consultor criada e convite enviado por e-mail (o link vale 3 dias)." : "Conta de consultor criada, mas o e-mail do convite não foi enviado. Envie um novo link pelo detalhe da conta.") + (result.courtesy_until ? ` Teste até ${courtesyDate(result.courtesy_until)}.` : "")
       : result.email_sent
       ? `Conta criada e convite enviado por e-mail (o link vale 3 dias).${access}`
       : `Conta criada, mas o e-mail do convite não foi enviado. Envie um novo link pelo detalhe da conta.${access}`);

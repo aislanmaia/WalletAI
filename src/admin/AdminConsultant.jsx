@@ -48,15 +48,15 @@ export function AdminConsultant({ userId, consultant, courtesyPlan, onChanged })
   const [busy, setBusy] = useState(false);
 
   const trial = consultant.status === "trial";
-  const canExtend = trial || consultant.status === "trial_ended";
+  const canExtend = trial || consultant.status === "trial_ended" || consultant.status === "inactive";
   const free = Math.max(0, consultant.client_seats - consultant.clients_used);
   const ai = consultant.ai;
   const seatsValid = /^\d+$/.test(seats) && Number(seats) >= 1 && Number(seats) <= MAX_SEATS;
-  const ready = reason.trim().length >= 3 && (action === "end" || (action === "extend" && !!until) || (action === "seats" && seatsValid));
+  const ready = reason.trim().length >= 3 && (action === "end" || (action === "extend" && !!until && seatsValid) || (action === "seats" && seatsValid));
 
   function open(next) {
     setAction(next); setReason(""); setUntil(""); setError("");
-    setSeats(next === "seats" ? String(consultant.client_seats) : "");
+    setSeats(next === "seats" || next === "extend" ? String(consultant.client_seats) : "");
   }
 
   async function submit(event) {
@@ -64,7 +64,7 @@ export function AdminConsultant({ userId, consultant, courtesyPlan, onChanged })
     if (!ready) return;
     setBusy(true); setError("");
     try {
-      if (action === "extend") await grantAdminCourtesy(userId, courtesyPlan, new Date(`${until}T23:59:59`).toISOString(), reason.trim());
+      if (action === "extend") await grantAdminCourtesy(userId, courtesyPlan || consultant.plan, new Date(`${until}T23:59:59`).toISOString(), reason.trim(), Number(seats));
       if (action === "seats") await grantAdminCourtesy(userId, courtesyPlan, parseAdminDate(consultant.courtesy_until).toISOString(), reason.trim(), Number(seats));
       if (action === "end") await endAdminCourtesy(userId, reason.trim());
       setAction(""); setReason("");
@@ -85,12 +85,12 @@ export function AdminConsultant({ userId, consultant, courtesyPlan, onChanged })
       <dt>IA (este mês)</dt><dd>Avaliações de cliente: {ai.evaluations_used} de {ai.evaluations_limit} · Resumos da carteira: {ai.portfolio_summaries_used} de {ai.portfolio_summaries_limit} · renova em {shortDate(ai.resets_at)}</dd>
     </dl>
     {!consultant.access_active && <p>O acesso dela está desligado: os números acima mostram o que foi liberado.</p>}
-    {canExtend && <div className="admin-grant-buttons"><button type="button" onClick={() => open("extend")}>Prorrogar</button>{trial && <button type="button" onClick={() => open("end")}>Encerrar</button>}</div>}
+    {canExtend && <div className="admin-grant-buttons"><button type="button" onClick={() => open("extend")}>{consultant.status === "inactive" ? "Liberar novo teste" : "Prorrogar"}</button>{trial && <button type="button" onClick={() => open("end")}>Encerrar</button>}</div>}
     {error && <div className="admin-error" role="alert">{error}</div>}
     {action && <form className="admin-access-form" onSubmit={submit}>
       <strong>{action === "extend" ? "Prorrogar o teste" : action === "seats" ? "Mudar vagas de clientes" : "Encerrar o teste"}</strong>
       {action === "extend" && <><label htmlFor="admin-consultant-until">Nova data final</label><input id="admin-consultant-until" type="date" value={until} onChange={(event) => setUntil(event.target.value)} required /></>}
-      {action === "seats" && <><label htmlFor="admin-consultant-seats">Quantos clientes</label><input id="admin-consultant-seats" type="text" inputMode="numeric" value={seats} onChange={(event) => setSeats(event.target.value.replace(/\D/g, ""))} required />{!seatsValid && <p>Informe de 1 a {MAX_SEATS}.</p>}</>}
+      {(action === "seats" || action === "extend") && <><label htmlFor="admin-consultant-seats">Quantos clientes</label><input id="admin-consultant-seats" type="text" inputMode="numeric" value={seats} onChange={(event) => setSeats(event.target.value.replace(/\D/g, ""))} required />{!seatsValid && <p>Informe de 1 a {MAX_SEATS}.</p>}</>}
       {action === "end" && <p>O acesso dela e dos clientes dela termina agora. Os dados ficam guardados.</p>}
       <label htmlFor="admin-consultant-reason">Motivo</label>
       <textarea id="admin-consultant-reason" value={reason} onChange={(event) => setReason(event.target.value)} minLength={3} maxLength={2000} required />

@@ -111,7 +111,7 @@ export function AdminCreateAccount({ onCreated, onCancel }) {
       <label>Quantos clientes<input name="client_seats" type="text" inputMode="numeric" value={form.client_seats} onChange={(event) => setForm((current) => ({ ...current, client_seats: onlyDigits(event.target.value) }))} required /></label>
     </div>
     <p className="admin-create-access-note">{consultantValid
-      ? <>Teste de {Number(form.courtesy_days)} {plural(form.courtesy_days, "dia", "dias")}, até {courtesyEndLabel(form.courtesy_days)}, com {Number(form.client_seats)} {plural(form.client_seats, "cliente", "clientes")}. O convite vale 7 dias.</>
+      ? <>Teste de {Number(form.courtesy_days)} {plural(form.courtesy_days, "dia", "dias")}, até {courtesyEndLabel(form.courtesy_days)}, com {Number(form.client_seats)} {plural(form.client_seats, "cliente", "clientes")}. O convite vale 3 dias.</>
       : <>Informe de 1 a {MAX_COURTESY_DAYS} dias e de 1 a {MAX_CLIENT_SEATS} clientes.</>}</p>
     {error && <div className="admin-error" role="alert">{error}</div>}
     <div className="admin-create-actions"><button type="button" onClick={onCancel}>Cancelar</button><button type="submit" disabled={busy || !consultantValid}>{busy ? "Criando…" : "Criar e enviar convite"}</button></div>
