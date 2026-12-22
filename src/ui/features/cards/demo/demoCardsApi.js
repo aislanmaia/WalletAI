@@ -655,27 +655,34 @@ function homeOf(params, today) {
   const cards = sub("/credit-cards", { include_archived: true });
   if (!isOk(cards)) return cards;
   const overdue = sub("/credit-cards/overdue-invoices", { limit: 20 });
-  const summaries = [];
-  for (const card of cards[1].filter((c) => c.archived_at == null)) {
-    const current = sub(`/credit-cards/${card.id}/invoices/current`, { empty_as_null: true });
-    if (!isOk(current)) return [500, {}];
-    const stored = store.cards.find((c) => String(c.id) === String(card.id));
-    const currentBody = current[1];
-    const open = currentBody?.month ? { year: Number(currentBody.month.slice(0, 4)), month: Number(currentBody.month.slice(5, 7)) } : openRef(stored ?? card, today);
-    const prev = addMonths(open, -1);
-    const previous = sub(`/credit-cards/${card.id}/invoices/${prev.year}/${prev.month}`, { empty_as_null: true });
-    const future = sub(`/credit-cards/${card.id}/future-commitments`, { months: 24, include_remaining: true });
-    if (!isOk(previous) || !isOk(future)) return [500, {}];
-    summaries.push({
-      card_id: card.id,
-      open_invoice: open,
-      previous_invoice_month: prev,
-      current_invoice: homeHead(currentBody),
-      previous_invoice: homeHead(previous[1]),
-      ending_soon: (future[1]?.ending_soon ?? []).map(({ category_name: _category, ...rest }) => rest),
-    });
-  }
-  return [200, { cards: cards[1], overdue: isOk(overdue) ? overdue[1] : null, summaries, failed: isOk(overdue) ? [] : ["overdue"] }];
+  // Como no servidor: os resumos são lidos juntos (uma fatura que falha derruba todos, nunca a lista); a falha dos compromissos
+  // futuros não conta (as compras que terminam em breve são calculadas à parte da rota).
+  const readSummaries = () => {
+    const summaries = [];
+    for (const card of cards[1].filter((c) => c.archived_at == null)) {
+      const current = sub(`/credit-cards/${card.id}/invoices/current`, { empty_as_null: true });
+      if (!isOk(current)) return null;
+      const stored = store.cards.find((c) => String(c.id) === String(card.id));
+      const currentBody = current[1];
+      const open = currentBody?.month ? { year: Number(currentBody.month.slice(0, 4)), month: Number(currentBody.month.slice(5, 7)) } : openRef(stored ?? card, today);
+      const prev = addMonths(open, -1);
+      const previous = sub(`/credit-cards/${card.id}/invoices/${prev.year}/${prev.month}`, { empty_as_null: true });
+      if (!isOk(previous)) return null;
+      const future = sub(`/credit-cards/${card.id}/future-commitments`, { months: 24, include_remaining: true });
+      summaries.push({
+        card_id: card.id,
+        open_invoice: open,
+        previous_invoice_month: prev,
+        current_invoice: homeHead(currentBody),
+        previous_invoice: homeHead(previous[1]),
+        ending_soon: isOk(future) ? (future[1]?.ending_soon ?? []).map(({ category_name: _category, ...rest }) => rest) : [],
+      });
+    }
+    return summaries;
+  };
+  const summaries = readSummaries();
+  const failed = [...(isOk(overdue) ? [] : ["overdue"]), ...(summaries === null ? ["summaries"] : [])];
+  return [200, { cards: cards[1], overdue: isOk(overdue) ? overdue[1] : null, summaries, failed }];
 }
 
 const orgOf = (config, body) => config.params?.organization_id ?? body?.organization_id ?? null;

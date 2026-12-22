@@ -14,7 +14,7 @@ const same = (a, b) => a.year === b.year && a.month === b.month;
  * cartão tem a fotografia completa: todos entram em `failed` (o total do "A pagar" NÃO aparece quando falta algum).
  */
 export function walletFromHome(home, cards, today) {
-  const byCard = new Map(home.summaries.map((s) => [String(s.card_id), s]));
+  const byCard = new Map((home.summaries ?? []).map((s) => [String(s.card_id), s]));
   const overdueItems = home.overdue?.items ?? [];
   const overdueFailed = home.failed.includes("overdue");
   const failed = [];
@@ -34,7 +34,7 @@ export function walletFromHome(home, cards, today) {
 
 /** Os avisos (N43a) a partir da home: a mesma montagem de `useCardAlerts`, com as fontes que o servidor não leu em `failedSources`. */
 export function alertsFromHome(home, active, today) {
-  const byCard = new Map(home.summaries.map((s) => [String(s.card_id), s]));
+  const byCard = new Map((home.summaries ?? []).map((s) => [String(s.card_id), s]));
   const got = {};
   const failedSources = [];
   if (home.failed.includes("overdue")) failedSources.push("overdue");
@@ -51,16 +51,9 @@ export function alertsFromHome(home, active, today) {
   return alertsFrom({ active, got, failedSources, today });
 }
 
-/** A carteira de uma lista de cartões, lida da home de Cartões (um pedido só para todos). */
-export function useWalletEntries({ organizationId, cards, today }) {
-  const home = useCardsHome({ organizationId, today });
-  const wallet = React.useMemo(() => (home.status === "ready" && home.data ? walletFromHome(home.data, cards, today) : null), [home.status, home.data, cards, today]);
-  return { ...home, data: wallet, entries: wallet?.entries ?? [], failed: wallet?.failed ?? [] };
-}
-
 
 /**
- * Tudo o que a tela inicial lê da organização, num lugar só (D4): os cartões, a "fotografia" de cada um (`useWalletEntries`), os avisos,
+ * Tudo o que a tela inicial lê da organização, num lugar só (D4): os cartões, a "fotografia" de cada um (`walletFromHome`), os avisos,
  * a carteira na ordem da N40 (`?card=` primeiro) e os números dos blocos "A pagar", "Próximo vencimento" e "Comprometido em parcelas".
  * Nada aqui soma moedas nem transforma ausência em zero: o total do "A pagar" NÃO existe quando uma fatura falhou (`payState: "error"`).
  * Resposta de outra organização ou de outro dia é descartada pela chave dos pedidos.

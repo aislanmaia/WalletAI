@@ -38,30 +38,37 @@ function homeRoute(routes, served) {
       const cards = await answer("/credit-cards", { ...org, include_archived: true });
       if (!isOk(cards)) return cards;
       const overdue = await answer("/credit-cards/overdue-invoices", { ...org, limit: 20 });
-      const summaries = [];
-      for (const card of cards.data.filter((c) => c.archived_at == null)) {
-        const currentOut = await answer(`/credit-cards/${card.id}/invoices/current`, { ...org, empty_as_null: true });
-        if (!isOk(currentOut)) return { status: 500, data: {} };
-        const current = currentOut.data;
-        const today = localToday();
-        const closing = Number(card.closing_day);
-        const open = current?.month
-          ? { year: Number(current.month.slice(0, 4)), month: Number(current.month.slice(5, 7)) }
-          : Number.isFinite(closing) && closing > 0 && today.day >= closing ? shift(today, 1) : today;
-        const prev = shift(open, -1);
-        const previousOut = await answer(`/credit-cards/${card.id}/invoices/${prev.year}/${prev.month}`, { ...org, empty_as_null: true });
-        const futureOut = await answer(`/credit-cards/${card.id}/future-commitments`, { ...org, months: 24, include_remaining: true });
-        if (!isOk(previousOut)) return { status: 500, data: {} };
-        summaries.push({
-          card_id: card.id,
-          open_invoice: open,
-          previous_invoice_month: prev,
-          current_invoice: headOf(current),
-          previous_invoice: headOf(previousOut.data),
-          ending_soon: isOk(futureOut) ? (futureOut.data?.ending_soon ?? []).map(endingOf) : [],
-        });
-      }
-      return { status: 200, data: { cards: cards.data, overdue: isOk(overdue) ? overdue.data : null, summaries, failed: isOk(overdue) ? [] : ["overdue"] } };
+      // Os resumos são lidos juntos no servidor: uma fatura que falha derruba todos (`summaries: null`, "summaries" em `failed`),
+      // nunca a lista. As compras que terminam em breve são calculadas à parte da rota de compromissos: a falha dela não conta.
+      const readSummaries = async () => {
+        const summaries = [];
+        for (const card of cards.data.filter((c) => c.archived_at == null)) {
+          const currentOut = await answer(`/credit-cards/${card.id}/invoices/current`, { ...org, empty_as_null: true });
+          if (!isOk(currentOut)) return null;
+          const current = currentOut.data;
+          const today = localToday();
+          const closing = Number(card.closing_day);
+          const open = current?.month
+            ? { year: Number(current.month.slice(0, 4)), month: Number(current.month.slice(5, 7)) }
+            : Number.isFinite(closing) && closing > 0 && today.day >= closing ? shift(today, 1) : today;
+          const prev = shift(open, -1);
+          const previousOut = await answer(`/credit-cards/${card.id}/invoices/${prev.year}/${prev.month}`, { ...org, empty_as_null: true });
+          const futureOut = await answer(`/credit-cards/${card.id}/future-commitments`, { ...org, months: 24, include_remaining: true });
+          if (!isOk(previousOut)) return null;
+          summaries.push({
+            card_id: card.id,
+            open_invoice: open,
+            previous_invoice_month: prev,
+            current_invoice: headOf(current),
+            previous_invoice: headOf(previousOut.data),
+            ending_soon: isOk(futureOut) ? (futureOut.data?.ending_soon ?? []).map(endingOf) : [],
+          });
+        }
+        return summaries;
+      };
+      const summaries = await readSummaries();
+      const failed = [...(isOk(overdue) ? [] : ["overdue"]), ...(summaries === null ? ["summaries"] : [])];
+      return { status: 200, data: { cards: cards.data, overdue: isOk(overdue) ? overdue.data : null, summaries, failed } };
     },
   };
 }

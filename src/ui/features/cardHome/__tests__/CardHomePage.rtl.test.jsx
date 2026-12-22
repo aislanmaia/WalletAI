@@ -82,6 +82,17 @@ describe("CardHomePage (FE-T03)", () => {
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
   });
 
+  // Os resumos dos cartões são lidos juntos: se falham, a lista continua (dá para adicionar, editar, escolher um cartão) e o
+  // "A pagar" diz quais cartões não somou, em vez de a tela toda virar erro.
+  it("resumos que o servidor não leu: a lista fica, nenhum total, o aviso nomeia os cartões", async () => {
+    http = installHttp(routes({ cur2: fail(500) }));
+    mount();
+    expect(await screen.findByText("Não foi possível somar as faturas de Principal, Loja.")).toBeTruthy();
+    expect(screen.queryByText("Não foi possível carregar seus cartões.")).toBeNull();
+    expect(screen.queryByText(/A pagar até/)).toBeNull();
+    expect(screen.getAllByText(/4821/).length).toBeGreaterThan(0);
+  });
+
   it("compras recentes vazias: texto de vazio do cartão em foco", async () => {
     http = installHttp(routes());
     mount();

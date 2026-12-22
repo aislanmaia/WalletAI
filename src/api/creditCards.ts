@@ -201,7 +201,7 @@ export const getCreditCardInvoice = async (
 };
 
 /** A fatura de um mês como a tela lê; `null` = sem lançamento. */
-const normalizeMonthInvoice = (data: CardInvoiceResponse | null): CardInvoiceResponse | null =>
+const normalizeMonthInvoice = <T extends { total_amount: unknown; currency?: string | null }>(data: T | null): T | null =>
   data === null ? null : { ...unwrapMoney(data), currency: toCurrency(data.total_amount) };
 
 /**
@@ -223,7 +223,7 @@ export const getCurrentCreditCardInvoice = async (
 };
 
 /** A fatura aberta como a tela lê; `null` = sem lançamento. */
-const normalizeCurrentInvoice = (data: CardInvoiceResponse | null): CardInvoiceResponse | null =>
+const normalizeCurrentInvoice = <T,>(data: T | null): T | null =>
   data === null ? null : unwrapMoney(data);
 
 /**
@@ -490,8 +490,9 @@ export interface CardsHomeResponse {
   cards: CreditCard[];
   /** `null` = não foi possível ler (está em `failed`): desconhecido, nunca "nenhuma vencida". */
   overdue: OverdueInvoicesResponse | null;
-  summaries: CardsHomeSummary[];
-  failed: 'overdue'[];
+  /** `null` = os resumos não puderam ser lidos (está em `failed`): a lista ainda vem; cada cartão fica sem a fotografia. */
+  summaries: CardsHomeSummary[] | null;
+  failed: ('overdue' | 'summaries')[];
 }
 
 /** Parâmetro que a home usa nas vencidas (o servidor responde o que a rota delas responderia com ele). */
@@ -508,18 +509,18 @@ export const getCardsHome = async (organizationId: string): Promise<CardsHomeRes
   const response = await apiClient.get<{
     cards: CreditCard[];
     overdue: OverdueWire | null;
-    failed: 'overdue'[];
-    summaries: CardsHomeSummary[];
+    failed: ('overdue' | 'summaries')[];
+    summaries: CardsHomeSummary[] | null;
   }>('/credit-cards/home', { params: { organization_id: organizationId } });
   const data = response.data;
   return {
     cards: normalizeCardList(data.cards),
     overdue: data.overdue === null ? null : normalizeOverdue(data.overdue),
     failed: data.failed ?? [],
-    summaries: data.summaries.map((summary) => ({
+    summaries: data.summaries === null ? null : data.summaries.map((summary) => ({
       ...summary,
-      current_invoice: summary.current_invoice === null ? null : unwrapMoney(summary.current_invoice),
-      previous_invoice: summary.previous_invoice === null ? null : { ...unwrapMoney(summary.previous_invoice), currency: toCurrency(summary.previous_invoice.total_amount) },
+      current_invoice: normalizeCurrentInvoice(summary.current_invoice),
+      previous_invoice: normalizeMonthInvoice(summary.previous_invoice),
       ending_soon: summary.ending_soon.map((item) => unwrapMoney(item)),
     })),
   };

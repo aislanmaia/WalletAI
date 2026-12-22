@@ -146,8 +146,9 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const txRes = useCardTransactions({ organizationId, card, limit: lastPurchases, includeSummary: false, purchasesOnly: true, enabled: Boolean(card) });
 
   React.useEffect(() => {
-    alertsReloadRef.current = [homeRes.reload].filter(Boolean);
-    // A lista, a carteira e os avisos vêm todos da home: recarregá-la uma vez atualiza os três.
+    // A lista, a carteira e os avisos vêm todos da home: recarregá-la uma vez (em `reloadRef`) atualiza os três. Toda recarga dos
+    // avisos anda junto com a de `reloadRef`, então os avisos não têm recarga própria (senão a home seria pedida duas vezes).
+    alertsReloadRef.current = [];
     reloadRef.current = [homeRes.reload, invoiceRes.reload, futureRes.reload, txRes.list.reload].filter(Boolean);
   });
 

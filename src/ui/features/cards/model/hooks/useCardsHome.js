@@ -6,8 +6,9 @@ import { memoryGeneration, rememberAll, requestKey, useKeyedResource } from "./r
  * cada cartão ativo (cabeçalho da fatura aberta e da anterior, compras que terminam em breve), com o mesmo custo para 1 ou 10
  * cartões. O detalhe do cartão escolhido (fatura com compras, compromissos futuros) vem das rotas dele, só para ele.
  *
- * A lista e as vencidas entram também na memória sob a chave da rota individual (a mesma de `useCards` e das vencidas): as outras
- * telas já nascem prontas. O resumo NÃO entra sob a chave da fatura: é só o cabeçalho dela, sem as compras.
+ * A lista entra também na memória sob a chave de `useCards`: as telas que a leem já nascem prontas. O resumo NÃO entra sob a
+ * chave da fatura: é só o cabeçalho dela, sem as compras. Se os resumos não puderam ser lidos, `summaries` é `null` e
+ * `failed` traz "summaries": a lista ainda vem.
  * A chave leva o dia: virou o dia, a fatura aberta e as vencidas mudam e a home é pedida de novo.
  */
 export const homeKey = (organizationId, today) => requestKey("cards-home", organizationId, today);
@@ -15,9 +16,7 @@ export const homeKey = (organizationId, today) => requestKey("cards-home", organ
 async function loadCardsHome(organizationId, today) {
   const generation = memoryGeneration(homeKey(organizationId, today));
   const home = await getCardsHome(organizationId);
-  const parts = [[requestKey("cards", organizationId, true), home.cards]];
-  if (!home.failed.includes("overdue")) parts.push([requestKey("overdue", organizationId), home.overdue]);
-  rememberAll(generation, parts);
+  rememberAll(generation, [[requestKey("cards", organizationId, true), home.cards]]);
   return home;
 }
 
