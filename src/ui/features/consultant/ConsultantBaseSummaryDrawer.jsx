@@ -80,14 +80,14 @@ function PortfolioReadCard({ read }) {
 }
 
 /** Chips de evidência, iguais aos do plano de ação do A1 (grounding visível), com o NOME da métrica. */
-function EvidenceChips({ evidence, metricLabels }) {
+function EvidenceChips({ evidence, metricLabels, currency }) {
   if (!evidence?.length) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
       {evidence.map((e, j) => (
         <span key={j}
           style={{ ...G, ...NUM, fontSize: 11, fontWeight: 700, color: T.purple, background: T.purpleLight, borderRadius: 6, padding: "3px 7px" }}>
-          {evidenceChipText(e, metricLabels)}
+          {evidenceChipText(e, metricLabels, currency)}
         </span>
       ))}
     </div>
@@ -98,7 +98,7 @@ function EvidenceChips({ evidence, metricLabels }) {
  * Clientes que precisam de atenção. Cada um é clicável se `onOpenClient` existir —
  * o `organization_id` é o que liga o nome minimizado ("Ana P.") ao cliente real.
  */
-function PriorityList({ items, onOpenClient, metricLabels }) {
+function PriorityList({ items, onOpenClient, metricLabels, currency }) {
   if (!items?.length) return null;
   const clickable = typeof onOpenClient === "function";
   return (
@@ -122,7 +122,7 @@ function PriorityList({ items, onOpenClient, metricLabels }) {
             {p.note && (
               <p style={{ ...G, fontSize: 12, color: T.inkMid, lineHeight: 1.55, margin: "6px 0 0" }}>{p.note}</p>
             )}
-            <EvidenceChips evidence={p.evidence} metricLabels={metricLabels} />
+            <EvidenceChips evidence={p.evidence} metricLabels={metricLabels} currency={currency} />
           </div>
         ))}
       </div>
@@ -131,7 +131,7 @@ function PriorityList({ items, onOpenClient, metricLabels }) {
 }
 
 /** Oportunidades — ações sobre o CONJUNTO, bullet verde. */
-function OpportunityList({ items, metricLabels }) {
+function OpportunityList({ items, metricLabels, currency }) {
   if (!items?.length) return null;
   return (
     <div>
@@ -142,7 +142,7 @@ function OpportunityList({ items, metricLabels }) {
             <span style={{ width: 6, height: 6, borderRadius: 99, background: T.green, marginTop: 6, flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ ...G, fontSize: 12.5, color: T.inkMid, lineHeight: 1.5 }}>{o.note}</span>
-              <EvidenceChips evidence={o.evidence} metricLabels={metricLabels} />
+              <EvidenceChips evidence={o.evidence} metricLabels={metricLabels} currency={currency} />
             </div>
           </div>
         ))}
@@ -333,9 +333,9 @@ export function ConsultantBaseSummaryDrawer({ open, onClose, onOpenClient, onAdd
 
               {result.charts?.map((spec, i) => <AiChart key={i} spec={spec} currency={currency} />)}
 
-              <PriorityList items={result.priorities} onOpenClient={openClient} metricLabels={metricLabels} />
+              <PriorityList items={result.priorities} onOpenClient={openClient} metricLabels={metricLabels} currency={currency} />
 
-              <OpportunityList items={result.opportunities} metricLabels={metricLabels} />
+              <OpportunityList items={result.opportunities} metricLabels={metricLabels} currency={currency} />
 
               {result.disclaimers?.length > 0 && (
                 <div style={{ ...G, fontSize: 11, color: T.inkGhost, lineHeight: 1.5, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>

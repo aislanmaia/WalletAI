@@ -39,7 +39,24 @@ describe("formatMetricValue", () => {
     expect(formatMetricValue(null, null)).toBe("—");
   });
 
-  it("says one month in the singular", () => {
+  it("says one month in the singular, also when it rounds to one", () => {
     expect(formatMetricValue(1, { unit: "months" })).toBe("1 mês");
+    expect(formatMetricValue(0.96, { unit: "months" })).toBe("1 mês");
+    expect(formatMetricValue(1.04, { unit: "months" })).toBe("1 mês");
+    expect(formatMetricValue(1.3, { unit: "months" })).toBe("1,3 meses");
+  });
+
+  it("writes money in the record's currency, else the client's, else as a bare number", () => {
+    const money = { label: "Total", unit: "money", values: null };
+    const nbsp = /\u00a0/g;
+    expect(formatMetricValue(1563.46, money, "BRL").replace(nbsp, " ")).toBe("R$ 1.563,46");
+    expect(formatMetricValue(1563.46, money, null)).toBe("1.563,46");
+    const labels = { "list_debts/total (USD)": money, "list_debts/amount (Carro)": money };
+    expect(
+      evidenceChipText({ source_tool: "list_debts", metric: "total (USD)", value: 10 }, labels, "BRL").replace(nbsp, " ")
+    ).toBe("Total: US$ 10,00");
+    expect(
+      evidenceChipText({ source_tool: "list_debts", metric: "amount (Carro)", value: 10 }, labels, "BRL").replace(nbsp, " ")
+    ).toBe("Total: R$ 10,00");
   });
 });

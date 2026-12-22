@@ -12,7 +12,19 @@
 
 const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const ONE_DECIMAL = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-const MONEY = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const PLAIN_MONEY = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// `total (USD)`: the record in parentheses is a currency code when the value is a per-currency total.
+const CURRENCY_OWNER = /\(([A-Z]{3})\)$/;
+
+function moneyText(value, currency) {
+  if (!currency) return PLAIN_MONEY.format(value);
+  try {
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(value);
+  } catch {
+    return PLAIN_MONEY.format(value);
+  }
+}
 
 export function evidenceLabel(evidence, metricLabels) {
   return metricLabels?.[`${evidence.source_tool}/${evidence.metric}`] ?? null;
@@ -22,8 +34,11 @@ export function watchPointLabel(watchPoint, metricLabels) {
   return metricLabels?.[watchPoint.metric] ?? null;
 }
 
-/** O valor na unidade que o servidor declarou: `0.61` de `ratio` é "61%", nunca "0,61". */
-export function formatMetricValue(value, label) {
+/**
+ * O valor na unidade que o servidor declarou: `0.61` de `ratio` é "61%", nunca "0,61".
+ * `currency`: a moeda do dinheiro (a do registro, se a métrica a nomeia; senão a do cliente); sem ela, só o número.
+ */
+export function formatMetricValue(value, label, currency = null) {
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? "sim" : "não";
   if (typeof value === "string") return label?.values?.[value] ?? value;
@@ -33,18 +48,21 @@ export function formatMetricValue(value, label) {
       return `${ONE_DECIMAL.format(value * 100)}%`;
     case "percent":
       return `${ONE_DECIMAL.format(value)}%`;
-    case "months":
-      return `${ONE_DECIMAL.format(value)} ${value === 1 ? "mês" : "meses"}`;
+    case "months": {
+      const shown = ONE_DECIMAL.format(value);
+      return `${shown} ${shown === "1" ? "mês" : "meses"}`;
+    }
     case "money":
-      return MONEY.format(value);
+      return moneyText(value, currency);
     default:
       return NUMBER.format(value);
   }
 }
 
 /** "Reserva de emergência: 5,3 meses" — ou só "5,3" quando a métrica não tem nome. */
-export function evidenceChipText(evidence, metricLabels) {
+export function evidenceChipText(evidence, metricLabels, currency = null) {
   const label = evidenceLabel(evidence, metricLabels);
-  const value = formatMetricValue(evidence.value, label);
+  const ownCurrency = CURRENCY_OWNER.exec(evidence.metric ?? "")?.[1] ?? currency;
+  const value = formatMetricValue(evidence.value, label, ownCurrency);
   return label ? `${label.label}: ${value}` : value;
 }

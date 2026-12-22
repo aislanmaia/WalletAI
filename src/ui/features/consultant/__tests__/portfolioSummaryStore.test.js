@@ -26,6 +26,8 @@ import {
 const REQ_ID = "22222222-2222-4222-8222-222222222222";
 const RUN_ID = "33333333-3333-4333-8333-333333333333";
 
+const LABELS = { "list_portfolio_clients/health": { label: "Índice de saúde", unit: "score", values: null } };
+
 const output = {
   summary: "Base com 10 clientes, saude media 57.",
   portfolio_read: {
@@ -81,12 +83,13 @@ const httpError = (status, detail) =>
 
 describe("portfolioSummaryStore — execução", () => {
   it("run() bem-sucedida entrega o output e data o resultado", async () => {
-    vi.mocked(summarizePortfolioWithAi).mockResolvedValue({ output, correlation_id: REQ_ID });
+    vi.mocked(summarizePortfolioWithAi).mockResolvedValue({ output, correlation_id: REQ_ID, metric_labels: LABELS });
 
     await runPortfolioSummary();
 
     const slice = getSlice();
     expect(slice.result?.portfolio_read.client_count).toBe(10);
+    expect(slice.metricLabels).toEqual(LABELS);
     expect(slice.loading).toBe(false);
     expect(slice.correlationId).toBe(REQ_ID);
     // Run nova sem `computed_at` do backend é datada aqui — senão o consultor
@@ -272,7 +275,7 @@ describe("portfolioSummaryStore — reencontrar a run (409 portfolio_summary_in_
     vi.mocked(summarizePortfolioWithAi).mockResolvedValue({ accepted: true, run_id: RUN_ID, correlation_id: REQ_ID });
     vi.mocked(getAiPortfolioSummaryRun)
       .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "queued" })
-      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "ok", output });
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "ok", output, metric_labels: LABELS });
 
     const emVoo = runPortfolioSummary();
     await vi.advanceTimersByTimeAsync(3_000);
@@ -283,6 +286,8 @@ describe("portfolioSummaryStore — reencontrar a run (409 portfolio_summary_in_
     await emVoo;
 
     expect(getSlice().result?.portfolio_read.client_count).toBe(10);
+    // Os nomes das métricas vêm do GET da run depois do 202.
+    expect(getSlice().metricLabels).toEqual(LABELS);
     expect(summarizePortfolioWithAi).toHaveBeenCalledTimes(1);
     expect(getAiPortfolioSummaryRun).toHaveBeenCalledWith(RUN_ID);
   });
