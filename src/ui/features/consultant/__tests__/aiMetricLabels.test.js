@@ -46,17 +46,20 @@ describe("formatMetricValue", () => {
     expect(formatMetricValue(1.3, { unit: "months" })).toBe("1,3 meses");
   });
 
-  it("writes money in the record's currency, else the client's, else as a bare number", () => {
+  it("writes a currency symbol only when the metric names a real currency", () => {
     const money = { label: "Total", unit: "money", values: null };
     const nbsp = /\u00a0/g;
-    expect(formatMetricValue(1563.46, money, "BRL").replace(nbsp, " ")).toBe("R$ 1.563,46");
-    expect(formatMetricValue(1563.46, money, null)).toBe("1.563,46");
-    const moneyLabels = { "list_debts/total (USD)": money, "list_debts/amount (Carro)": money };
-    expect(
-      evidenceChipText({ source_tool: "list_debts", metric: "total (USD)", value: 10 }, moneyLabels, "BRL").replace(nbsp, " ")
-    ).toBe("Total: US$ 10,00");
-    expect(
-      evidenceChipText({ source_tool: "list_debts", metric: "amount (Carro)", value: 10 }, moneyLabels, "BRL").replace(nbsp, " ")
-    ).toBe("Total: R$ 10,00");
+    const moneyLabels = {
+      "list_debts/total (USD)": money,
+      "list_debts/amount (Carro)": money,
+      "list_debts/amount (BMG)": money,
+    };
+    const moneyChip = (metric) =>
+      evidenceChipText({ source_tool: "list_debts", metric, value: 10 }, moneyLabels).replace(nbsp, " ");
+    expect(moneyChip("total (USD)")).toBe("Total: US$ 10,00");
+    // The card or debt may be in its own currency: no symbol we cannot vouch for.
+    expect(moneyChip("amount (Carro)")).toBe("Total: 10,00");
+    // Three capitals that are not a currency (a bank) do not become one.
+    expect(moneyChip("amount (BMG)")).toBe("Total: 10,00");
   });
 });

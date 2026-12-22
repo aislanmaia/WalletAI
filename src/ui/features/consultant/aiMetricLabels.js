@@ -14,8 +14,22 @@ const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const ONE_DECIMAL = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const PLAIN_MONEY = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// `total (USD)`: the record in parentheses is a currency code when the value is a per-currency total.
+// `total (USD)`: the record in parentheses is a currency when the value is a per-currency total. Only a real ISO
+// code counts ("Empréstimo (BMG)" is a bank, not a currency). Without it the chip writes the bare number: the value
+// may be in the card's or the debt's own currency, and a symbol would assert one we do not know (#314).
 const CURRENCY_OWNER = /\(([A-Z]{3})\)$/;
+const ISO_CURRENCIES = (() => {
+  try {
+    return new Set(Intl.supportedValuesOf("currency"));
+  } catch {
+    return new Set(["BRL", "USD", "EUR", "GBP", "CAD", "ARS", "CLP", "MXN", "COP", "PEN", "UYU", "JPY", "CHF"]);
+  }
+})();
+
+function currencyOf(metric) {
+  const code = CURRENCY_OWNER.exec(metric ?? "")?.[1];
+  return code && ISO_CURRENCIES.has(code) ? code : null;
+}
 
 function moneyText(value, currency) {
   if (!currency) return PLAIN_MONEY.format(value);
@@ -36,7 +50,7 @@ export function watchPointLabel(watchPoint, metricLabels) {
 
 /**
  * O valor na unidade que o servidor declarou: `0.61` de `ratio` é "61%", nunca "0,61".
- * `currency`: a moeda do dinheiro (a do registro, se a métrica a nomeia; senão a do cliente); sem ela, só o número.
+ * `currency`: a moeda do dinheiro, só quando a métrica a nomeia (`total (USD)`); sem ela, só o número.
  */
 export function formatMetricValue(value, label, currency = null) {
   if (value === null || value === undefined) return "—";
@@ -60,9 +74,8 @@ export function formatMetricValue(value, label, currency = null) {
 }
 
 /** "Reserva de emergência: 5,3 meses" — ou só "5,3" quando a métrica não tem nome. */
-export function evidenceChipText(evidence, metricLabels, currency = null) {
+export function evidenceChipText(evidence, metricLabels) {
   const label = evidenceLabel(evidence, metricLabels);
-  const ownCurrency = CURRENCY_OWNER.exec(evidence.metric ?? "")?.[1] ?? currency;
-  const value = formatMetricValue(evidence.value, label, ownCurrency);
+  const value = formatMetricValue(evidence.value, label, currencyOf(evidence.metric));
   return label ? `${label.label}: ${value}` : value;
 }

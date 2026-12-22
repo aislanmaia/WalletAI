@@ -99,7 +99,7 @@ function WatchPointList({ title, items, metricLabels }) {
  * `rationale`, `priority` e as evidências que ancoram a recomendação nos dados
  * (grounding). A evidência é o que separa análise de chute, então ela aparece.
  */
-function ActionPlan({ items, metricLabels, currency }) {
+function ActionPlan({ items, metricLabels }) {
   if (!items?.length) return null;
   return (
     <div>
@@ -123,7 +123,7 @@ function ActionPlan({ items, metricLabels, currency }) {
                   {item.evidence.map((e, j) => (
                     <span key={j}
                       style={{ ...G, ...NUM, fontSize: 11, fontWeight: 700, color: T.purple, background: T.purpleLight, borderRadius: 6, padding: "3px 7px" }}>
-                      {evidenceChipText(e, metricLabels, currency)}
+                      {evidenceChipText(e, metricLabels)}
                     </span>
                   ))}
                 </div>
@@ -359,7 +359,7 @@ export function ConsultantEvaluationDrawer({ open, organizationId, clientName, c
 
               <WatchPointList title="Pontos de atenção" items={result.watch_points} metricLabels={metricLabels} />
 
-              <ActionPlan items={result.action_plan} metricLabels={metricLabels} currency={currency} />
+              <ActionPlan items={result.action_plan} metricLabels={metricLabels} />
 
               {result.disclaimers?.length > 0 && (
                 <div style={{ ...G, fontSize: 11, color: T.inkGhost, lineHeight: 1.5, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
