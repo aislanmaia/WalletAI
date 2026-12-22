@@ -74,9 +74,10 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     const { result, rerender } = run();
     await waitFor(() => expect(result.current.payable?.totalText).toBe("R$ 1.638,25"));
     rerender({ organizationId: "org-2" });
-    await waitFor(() => expect(result.current.cardsRes.status).toBe("ready"));
     await new Promise((r) => setTimeout(r, 30));
-    // Os cartões da org-2 já chegaram, a fatura dela ainda não: nada da org-1 pode aparecer no lugar.
+    // A home da org-2 ainda não chegou (a fatura dela está segurada): nada da org-1 pode aparecer no lugar.
+    expect(result.current.cardsRes.status).toBe("loading");
+    expect(result.current.active).toEqual([]);
     expect(result.current.payState).toBe("loading");
     expect(result.current.payable).toBeNull();
     late.release(ok(invoiceWire({ month: "2026-11", total_amount: money(100) })));
@@ -107,20 +108,30 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     }));
     const { result } = run({ today: "2026-11-25" });
     await waitFor(() => expect(result.current.payState).toBe("ready"));
-    expect(http.calls.some((c) => /\/credit-cards\/3\/invoices\/2026\/11$/.test(c.path))).toBe(true); // buscou novembro, não outubro
+    expect(http.served.some((c) => /\/credit-cards\/3\/invoices\/2026\/11$/.test(c.path))).toBe(true); // a home leu novembro, não outubro
     expect(result.current.payable.totalText).toBe("R$ 1.165,18");
   });
 });
 
-describe("useCardHomeData: um pedido por fonte", () => {
-  it("as vencidas saem uma vez e a fatura atual uma vez por cartão (a carteira e os avisos dividem o pedido)", async () => {
+describe("useCardHomeData: um pedido só", () => {
+  it("a lista, as vencidas, as faturas e os compromissos de todos os cartões saem num pedido (a home); nada é pedido em separado", async () => {
     http = installHttp(massRoutes());
     const { result } = run();
     await waitFor(() => expect(result.current.payState).toBe("ready"));
     await waitFor(() => expect(result.current.alertsRes.status).toBe("ready"));
-    const cards = result.current.active.length;
-    expect(cards).toBeGreaterThan(1);
-    expect(http.count(/\/credit-cards\/overdue-invoices$/)).toBe(1);
-    expect(http.count(/\/credit-cards\/\d+\/invoices\/current$/)).toBe(cards);
+    expect(result.current.active.length).toBeGreaterThan(1);
+    expect(http.calls.map((c) => c.path)).toEqual(["/credit-cards/home"]);
+    expect(http.calls[0].params).toEqual({ organization_id: "org-1" });
+  });
+
+  it("vencidas que o servidor não leu: todos os cartões ficam sem total (nunca 'nenhuma vencida') e o aviso diz que é parcial", async () => {
+    http = installHttp(massRoutes({ overdue: { status: 500, data: {} } }));
+    const { result } = run();
+    await waitFor(() => expect(result.current.payState).toBe("error"));
+    expect(result.current.cardsRes.status).toBe("ready");
+    expect(result.current.failedNames).toEqual(["Principal", "Loja", "Travel"]);
+    await waitFor(() => expect(result.current.alertsRes.status).toBe("ready"));
+    expect(result.current.alertsRes.partial).toBe(true);
+    expect(result.current.alertsRes.failedSources).toContain("overdue");
   });
 });

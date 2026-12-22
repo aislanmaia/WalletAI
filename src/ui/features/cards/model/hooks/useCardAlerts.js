@@ -13,6 +13,42 @@ import { fetchFutureCommitments } from "./useFutureCommitments.js";
 export const fetchOverdueInvoices = (organizationId) => fetchShared(requestKey("overdue", organizationId), () => getOverdueInvoices(organizationId));
 
 /**
+ * Os avisos a partir das fontes já lidas (o hook abaixo e a home de Cartões, que traz tudo num pedido só). `got` = por fonte
+ * (`overdue`, `invoice:<id>`, `future:<id>`) a resposta, ou `undefined` quando aquela fonte falhou (listada em `failedSources`).
+ */
+export function alertsFrom({ active, got, failedSources, today }) {
+  const overdueItems = got.overdue?.items ?? [];
+  const entries = active.map((card) => {
+    const overdueOfCard = overdueItems.filter((i) => String(i.credit_card_id) === String(card.id));
+    const currentRaw = got[`invoice:${card.id}`];
+    const current = currentRaw ? toInvoice(currentRaw, card.currency ?? null, { today }) : null;
+    const focus = focusInvoice([...overdueOfCard.map((i) => toInvoice(i, card.currency ?? null, { today })), ...(current ? [current] : [])]);
+    const future = got[`future:${card.id}`];
+    const byInvoice = Array.isArray(future?.by_invoice) ? future.by_invoice : null;
+    const open = byInvoice?.find((e) => e.status === "open")?.invoice ?? null;
+    const complete = got.overdue !== undefined && currentRaw !== undefined;
+    return {
+      card,
+      focus,
+      overdue: overdueOfCard,
+      // Composição do limite (N8): só com todas as partes conhecidas; senão fica só a linha do limite.
+      usage: complete ? { overdueCents: overdueOfCard.map((i) => toCents(i.amount)), openCents: current && current.status === "open" ? current.totalCents : 0, futureCents: toCents(card.future_installments?.amount) } : null,
+      endingSoon: future?.ending_soon ?? [],
+      currentInvoice: open,
+      byInvoice,
+    };
+  });
+  return { alerts: buildAttention(entries, today), failedSources };
+}
+
+/** O que o hook devolve a partir do recurso (o da home usa o mesmo formato). */
+export function alertsView(resource, { waiting = false } = {}) {
+  const failedSources = resource.data?.failedSources ?? [];
+  if (waiting) return { ...resource, status: "loading", alerts: [], failedSources: [], partial: false, isEmpty: false };
+  return { ...resource, alerts: resource.data?.alerts ?? [], failedSources, partial: failedSources.length > 0, isEmpty: resource.status === "ready" && failedSources.length === 0 && (resource.data?.alerts ?? []).length === 0 };
+}
+
+/**
  * "O que precisa da sua atenção" (N43a): junta as fontes (vencidas da organização; por cartão a fatura atual e os compromissos
  * futuros), monta os avisos com `buildAttention` e diz o que falhou.
  *
@@ -41,32 +77,9 @@ export function useCardAlerts({ organizationId, cards, today, enabled = true }) 
         throw first.reason;
       }
       const got = Object.fromEntries(tasks.map((t, i) => [t.source, settled[i].status === "fulfilled" ? settled[i].value : undefined]));
-      const overdueItems = got.overdue?.items ?? [];
-      const entries = active.map((card) => {
-        const overdueOfCard = overdueItems.filter((i) => String(i.credit_card_id) === String(card.id));
-        const currentRaw = got[`invoice:${card.id}`];
-        const current = currentRaw ? toInvoice(currentRaw, card.currency ?? null, { today }) : null;
-        const focus = focusInvoice([...overdueOfCard.map((i) => toInvoice(i, card.currency ?? null, { today })), ...(current ? [current] : [])]);
-        const future = got[`future:${card.id}`];
-        const byInvoice = Array.isArray(future?.by_invoice) ? future.by_invoice : null;
-        const open = byInvoice?.find((e) => e.status === "open")?.invoice ?? null;
-        const complete = got.overdue !== undefined && currentRaw !== undefined;
-        return {
-          card,
-          focus,
-          overdue: overdueOfCard,
-          // Composição do limite (N8): só com todas as partes conhecidas; senão fica só a linha do limite.
-          usage: complete ? { overdueCents: overdueOfCard.map((i) => toCents(i.amount)), openCents: current && current.status === "open" ? current.totalCents : 0, futureCents: toCents(card.future_installments?.amount) } : null,
-          endingSoon: future?.ending_soon ?? [],
-          currentInvoice: open,
-          byInvoice,
-        };
-      });
-      return { alerts: buildAttention(entries, today), failedSources };
+      return alertsFrom({ active, got, failedSources, today });
     },
   });
-  const failedSources = resource.data?.failedSources ?? [];
   // F-H2: sem o hoje da organização o aviso não é calculado: Carregando (nunca o dia do aparelho).
-  if (enabled && organizationId && cards && !today) return { ...resource, status: "loading", alerts: [], failedSources: [], partial: false, isEmpty: false };
-  return { ...resource, alerts: resource.data?.alerts ?? [], failedSources, partial: failedSources.length > 0, isEmpty: resource.status === "ready" && failedSources.length === 0 && (resource.data?.alerts ?? []).length === 0 };
+  return alertsView(resource, { waiting: Boolean(enabled && organizationId && cards && !today) });
 }

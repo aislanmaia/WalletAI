@@ -82,8 +82,11 @@ export const listCreditCards = async (
       params: { organization_id: organizationId, ...(includeArchived ? { include_archived: true } : {}) },
     }
   );
-  return unwrapMoney(response.data);
+  return normalizeCardList(response.data);
 };
+
+/** A lista de cartões como a tela lê (dinheiro desembrulhado): a rota da lista e a da home usam a mesma conversão. */
+const normalizeCardList = (data: CreditCard[]): CreditCard[] => unwrapMoney(data);
 
 /**
  * Obtém um cartão de crédito específico
@@ -194,10 +197,12 @@ export const getCreditCardInvoice = async (
       params: { organization_id: organizationId, ...(includeMetrics ? { include_metrics: true } : {}), ...(includeChanges ? { include_changes: true } : {}), ...(emptyAsNull ? { empty_as_null: true } : {}) },
     }
   );
-  if (response.data === null) return null;
-  const currency = toCurrency(response.data.total_amount);
-  return { ...unwrapMoney(response.data), currency };
+  return normalizeMonthInvoice(response.data);
 };
+
+/** A fatura de um mês como a tela lê; `null` = sem lançamento. */
+const normalizeMonthInvoice = (data: CardInvoiceResponse | null): CardInvoiceResponse | null =>
+  data === null ? null : { ...unwrapMoney(data), currency: toCurrency(data.total_amount) };
 
 /**
  * Fatura em aberto do cartão (a que ainda aceita lançamentos), sem informar ano e mês.
@@ -214,8 +219,12 @@ export const getCurrentCreditCardInvoice = async (
       params: { organization_id: organizationId, ...(emptyAsNull ? { empty_as_null: true } : {}) },
     }
   );
-  return response.data === null ? null : unwrapMoney(response.data);
+  return normalizeCurrentInvoice(response.data);
 };
+
+/** A fatura aberta como a tela lê; `null` = sem lançamento. */
+const normalizeCurrentInvoice = (data: CardInvoiceResponse | null): CardInvoiceResponse | null =>
+  data === null ? null : unwrapMoney(data);
 
 /**
  * Obtém o histórico de faturas de um cartão
@@ -339,26 +348,31 @@ export const getFutureCommitments = async (
       params: { organization_id: organizationId, months, ...(includeInventory ? { include_inventory: true } : {}), ...(includeRemaining ? { include_remaining: true } : {}) },
     }
   );
+  return normalizeFutureCommitments(response.data, includeInventory, includeRemaining);
+};
+
+/** Os compromissos futuros como a tela lê (as listas opcionais ganham a moeda de cada valor). */
+const normalizeFutureCommitments = (raw: FutureCommitmentsWithByInvoice, includeInventory: boolean, includeRemaining: boolean): FutureCommitmentsWithByInvoice => {
   const data = includeInventory || includeRemaining ? {
-    ...response.data,
-    monthly_breakdown: includeInventory ? response.data.monthly_breakdown.map((row) => ({
+    ...raw,
+    monthly_breakdown: includeInventory ? raw.monthly_breakdown.map((row) => ({
       ...row,
       installments: row.installments?.map((item) => ({ ...item, amount_currency: toCurrency(item.amount) })),
       recurrences: row.recurrences?.map((item) => ({ ...item, amount_currency: toCurrency(item.amount) })),
-    })) : response.data.monthly_breakdown,
-    remaining_balance: includeRemaining && response.data.remaining_balance ? {
-      ...response.data.remaining_balance,
-      gross_amount_currency: toCurrency(response.data.remaining_balance.gross_amount),
-      linked_refunds_amount_currency: toCurrency(response.data.remaining_balance.linked_refunds_amount),
-      net_amount_currency: toCurrency(response.data.remaining_balance.net_amount),
-      series: response.data.remaining_balance.series.map((item) => ({
+    })) : raw.monthly_breakdown,
+    remaining_balance: includeRemaining && raw.remaining_balance ? {
+      ...raw.remaining_balance,
+      gross_amount_currency: toCurrency(raw.remaining_balance.gross_amount),
+      linked_refunds_amount_currency: toCurrency(raw.remaining_balance.linked_refunds_amount),
+      net_amount_currency: toCurrency(raw.remaining_balance.net_amount),
+      series: raw.remaining_balance.series.map((item) => ({
         ...item,
         remaining_amount_currency: toCurrency(item.remaining_amount),
         linked_refunds_amount_currency: toCurrency(item.linked_refunds_amount),
         next_amount_currency: toCurrency(item.next_amount),
       })),
-    } : response.data.remaining_balance,
-  } : response.data;
+    } : raw.remaining_balance,
+  } : raw;
   return unwrapMoney(data);
 };
 
@@ -408,23 +422,82 @@ export const getOverdueInvoices = async (
   organizationId: string,
   limit: number = 20
 ): Promise<OverdueInvoicesResponse> => {
-  const response = await apiClient.get<{
-    count: number;
-    total_amount: { amount: string; currency: string } | null;
-    by_currency: { amount: string; currency: string }[];
-    oldest_due_date: string | null;
-    items: (Omit<OverdueInvoicesResponse['items'][number], 'amount'> & { amount: { amount: string; currency: string } | null })[];
-  }>('/credit-cards/overdue-invoices', { params: { organization_id: organizationId, limit } });
+  const response = await apiClient.get<OverdueWire>('/credit-cards/overdue-invoices', { params: { organization_id: organizationId, limit } });
+  return normalizeOverdue(response.data);
+};
+
+type OverdueWire = {
+  count: number;
+  total_amount: { amount: string; currency: string } | null;
+  by_currency: { amount: string; currency: string }[];
+  oldest_due_date: string | null;
+  items: (Omit<OverdueInvoicesResponse['items'][number], 'amount'> & { amount: { amount: string; currency: string } | null })[];
+};
+
+/** As vencidas como a tela lê (cada valor com a sua moeda; nunca somadas). */
+const normalizeOverdue = (data: OverdueWire): OverdueInvoicesResponse => {
   const money = (wire: { amount: string; currency: string } | null): OverdueMoney | null => {
     const amount = wire ? Number(wire.amount) : NaN;
     return wire && Number.isFinite(amount) ? { amount, currency: wire.currency } : null;
   };
-  const data = response.data;
   return {
     count: data.count,
     total_amount: money(data.total_amount),
     by_currency: data.by_currency.map(money).filter((value): value is OverdueMoney => value !== null),
     oldest_due_date: data.oldest_due_date,
     items: data.items.map((item) => ({ ...item, amount: money(item.amount) })),
+  };
+};
+
+export type CardsHomePart = 'current_invoice' | 'previous_invoice' | 'future_commitments';
+
+export interface CardsHomeEntry {
+  card_id: number;
+  previous_invoice_month: { year: number; month: number };
+  current_invoice: CardInvoiceResponse | null;
+  previous_invoice: CardInvoiceResponse | null;
+  future_commitments: FutureCommitmentsWithByInvoice | null;
+  /** Partes que o servidor não conseguiu ler: o campo vem `null` e quer dizer "desconhecido", nunca vazio. */
+  failed: CardsHomePart[];
+}
+
+export interface CardsHomeResponse {
+  cards: CreditCard[];
+  /** `null` = não foi possível ler (está em `failed`): desconhecido, nunca "nenhuma vencida". */
+  overdue: OverdueInvoicesResponse | null;
+  entries: CardsHomeEntry[];
+  failed: 'overdue'[];
+}
+
+/** Parâmetros que a home usa em cada parte (o servidor responde exatamente o que a rota de cada uma responderia com eles). */
+export const CARDS_HOME_PARTS = { overdueLimit: 20, futureMonths: 24, includeInventory: true, includeRemaining: true } as const;
+
+/**
+ * Tudo o que a tela inicial de Cartões lê antes de escolher o cartão da frente, num pedido só (GET /credit-cards/home):
+ * a lista (arquivados inclusive), as vencidas e, por cartão ativo, a fatura aberta, a anterior e os compromissos futuros.
+ * Cada parte passa pela MESMA conversão da rota individual: a tela recebe o mesmo dado de antes.
+ */
+export const getCardsHome = async (organizationId: string): Promise<CardsHomeResponse> => {
+  const response = await apiClient.get<{
+    cards: CreditCard[];
+    overdue: OverdueWire | null;
+    failed: 'overdue'[];
+    entries: (Omit<CardsHomeEntry, 'current_invoice' | 'previous_invoice' | 'future_commitments'> & {
+      current_invoice: CardInvoiceResponse | null;
+      previous_invoice: CardInvoiceResponse | null;
+      future_commitments: FutureCommitmentsWithByInvoice | null;
+    })[];
+  }>('/credit-cards/home', { params: { organization_id: organizationId } });
+  const data = response.data;
+  return {
+    cards: normalizeCardList(data.cards),
+    overdue: data.overdue === null ? null : normalizeOverdue(data.overdue),
+    failed: data.failed ?? [],
+    entries: data.entries.map((entry) => ({
+      ...entry,
+      current_invoice: normalizeCurrentInvoice(entry.current_invoice),
+      previous_invoice: normalizeMonthInvoice(entry.previous_invoice),
+      future_commitments: entry.future_commitments === null ? null : normalizeFutureCommitments(entry.future_commitments, CARDS_HOME_PARTS.includeInventory, CARDS_HOME_PARTS.includeRemaining),
+    })),
   };
 };

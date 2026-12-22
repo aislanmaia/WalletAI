@@ -513,6 +513,7 @@ function summaryWire(params, today) {
 const REFUSED = { detail: { error: "FORBIDDEN", message: "Sem organização, nada é gravado.", type: "forbidden" } };
 
 function route({ method, path, params, body, today }) {
+  if (method === "GET" && path === "/credit-cards/home") return homeOf(params, today);
   const empty = scenario === "empty";
   if (method !== "GET" && empty) return [403, REFUSED];
   if (method === "GET" && path === "/credit-cards") return [200, empty ? [] : store.cards.filter((c) => !c.archived_at || String(params.include_archived) === "true").map((c) => cardWire(c, today))];
@@ -639,6 +640,30 @@ function route({ method, path, params, body, today }) {
     return [200, { budgets, summary: { total_budgeted: money(90000), total_spent: money(0), total_remaining: money(0), budgets_exceeded: 0, budgets_warning: 0, budgets_ok: budgets.length } }];
   }
   return null;
+}
+
+/**
+ * `GET /credit-cards/home` da demonstração: montada com as respostas das rotas individuais daqui, com os mesmos parâmetros
+ * que o servidor usa (a anterior é a fatura antes da aberta).
+ */
+function homeOf(params, today) {
+  const sub = (path, extra = {}) => route({ method: "GET", path, params: { organization_id: params.organization_id, ...extra }, body: {}, today }) ?? [404, {}];
+  const isOk = ([status]) => status >= 200 && status < 300;
+  const cards = sub("/credit-cards", { include_archived: true });
+  if (!isOk(cards)) return cards;
+  const overdue = sub("/credit-cards/overdue-invoices", { limit: 20 });
+  const entries = cards[1].filter((c) => c.archived_at == null).map((card) => {
+    const failed = [];
+    const part = (name, out) => { if (isOk(out)) return out[1]; failed.push(name); return null; };
+    const current = part("current_invoice", sub(`/credit-cards/${card.id}/invoices/current`, { empty_as_null: true }));
+    const stored = store.cards.find((c) => String(c.id) === String(card.id));
+    const open = current?.month ? { year: Number(current.month.slice(0, 4)), month: Number(current.month.slice(5, 7)) } : openRef(stored ?? card, today);
+    const prev = addMonths(open, -1);
+    const previous = part("previous_invoice", sub(`/credit-cards/${card.id}/invoices/${prev.year}/${prev.month}`, { empty_as_null: true }));
+    const future = part("future_commitments", sub(`/credit-cards/${card.id}/future-commitments`, { months: 24, include_inventory: true, include_remaining: true }));
+    return { card_id: card.id, previous_invoice_month: prev, current_invoice: current, previous_invoice: previous, future_commitments: future, failed };
+  });
+  return [200, { cards: cards[1], overdue: isOk(overdue) ? overdue[1] : null, entries, failed: isOk(overdue) ? [] : ["overdue"] }];
 }
 
 const orgOf = (config, body) => config.params?.organization_id ?? body?.organization_id ?? null;

@@ -242,7 +242,7 @@ describe("estado vazio na tela (TI.94): só o título 'Cartões', sem '+ Adicion
 
   it.each([[1440, "desktop"], [390, "mobile"]])("a %i: um h1 'Cartões' e UM botão de adicionar (o do bloco central)", async (width) => {
     window.innerWidth = width;
-    http = installHttp([{ match: /\/credit-cards$/, reply: () => ok([]) }, { match: /\/credit-cards\/overdue-invoices$/, reply: () => ok({ count: 0, items: [] }) }]);
+    http = installHttp([{ match: /\/credit-cards$/, reply: () => ok([]) }, { match: /\/credit-cards\/overdue-invoices$/, reply: () => ok({ count: 0, total_amount: null, by_currency: [], oldest_due_date: null, items: [] }) }]);
     render(<CardHomePage organizationId="org-1" navigate={() => {}} />);
     await screen.findByText(EMPTY_TITLE);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Cartões");

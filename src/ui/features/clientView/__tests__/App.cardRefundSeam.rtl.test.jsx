@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeServer, openApp, setWidth } from "./appClientViewHarness.jsx";
 import { viewedClientStore } from "../viewedClientStore.js";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
+import { withCardsHome } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { PUB, TODAY_DATE, ledgerRoutes } from "../../cardTransactions/__tests__/ledgerFixture.js";
 vi.mock("../../../time/useOrganizationToday.js", async () => (await import("../../cardHub/__tests__/orgTodayMock.js")).orgTodayModule());
 
@@ -29,7 +30,7 @@ beforeEach(() => {
   viewedClientStore.clear();
   setWidth(1280);
   server = createFakeServer();
-  routes = ledgerRoutes();
+  routes = withCardsHome(ledgerRoutes());
   // Os pedidos do cartão vão para as rotas do Extrato; o resto (sessão, organizações) segue no servidor falso do harness.
   server.override = async (request) => {
     const path = String(request.url).replace(/^https?:\/\/[^/]+/, "").replace(/^\/v1/, "");

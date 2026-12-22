@@ -122,7 +122,8 @@ describe("troca de cartão e de organização: resposta atrasada nunca aparece",
     await waitFor(() => expect(focused.textContent).toContain("R$ 1.638,25"));
     fireEvent.click(document.querySelector('[data-wallet-card="2"]'));
     await waitFor(() => expect(screen.getByTestId("card-home-page").dataset.front).toBe("2"));
-    await waitFor(() => expect(http.count(/\/credit-cards\/2\/invoices\/2026\/11$/)).toBeGreaterThanOrEqual(2), { timeout: 2000 });
+    // A 1ª leitura (a da carteira) veio dentro da home; o pedido da tela é o da fatura em foco, que fica segurado.
+    await waitFor(() => expect(http.count(/\/credit-cards\/2\/invoices\/2026\/11$/)).toBeGreaterThanOrEqual(1), { timeout: 2000 });
     const now = await focusedOf();
     expect(now.textContent).not.toContain("R$ 1.638,25");
     expect(now.textContent).not.toMatch(/Principal/);

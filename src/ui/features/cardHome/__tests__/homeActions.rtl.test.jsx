@@ -31,12 +31,13 @@ describe("tela inicial: janelas e atalhos dos cartões (decisões do orquestrado
     fireEvent.change(within(dialog).getByLabelText("Limite total"), { target: { value: "2.000,00" } });
     fireEvent.change(within(dialog).getByLabelText("Dia do vencimento"), { target: { value: "10" } });
     fireEvent.change(within(dialog).getByLabelText("Dia do fechamento"), { target: { value: "3" } });
-    const before = http.count(/\/credit-cards$/);
+    // A lista vem da home de Cartões (um pedido só): recarregar a lista é pedir a home de novo.
+    const before = http.count(/\/credit-cards\/home$/);
     fireEvent.click(within(dialog).getByRole("button", { name: /Adicionar cartão|Salvar/ }));
     await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/credit-cards")).toBe(true));
     const post = http.calls.find((c) => c.method === "POST");
     expect(post.data).toMatchObject({ organization_id: "org-1", last4: "1234", due_day: 10, closing_day: 3 });
-    await waitFor(() => expect(http.calls.filter((c) => c.method === "GET" && c.path === "/credit-cards").length).toBeGreaterThan(before));
+    await waitFor(() => expect(http.count(/\/credit-cards\/home$/)).toBeGreaterThan(before));
   });
 
   it("'⋯' (Ajustes do cartão) abre 'Editar cartão' com os dados do cartão em foco", async () => {

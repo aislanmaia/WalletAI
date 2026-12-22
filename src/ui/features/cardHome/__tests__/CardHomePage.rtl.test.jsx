@@ -61,12 +61,14 @@ describe("CardHomePage (FE-T03)", () => {
 
   // Cada pedido de compromissos futuros é pesado no servidor: o bloco do cartão em foco e os avisos dividem o mesmo pedido,
   // e nenhum cartão é pedido duas vezes (antes eram duas formas diferentes do mesmo pedido para o cartão em foco).
-  it("compromissos futuros: um pedido por cartão, todos na mesma forma", async () => {
+  it("compromissos futuros: vêm na home (um pedido para todos os cartões), na forma única de 24 meses com inventário e saldo", async () => {
     http = installHttp(routes());
     mount();
     expect(await screen.findByText(/A pagar até/)).toBeTruthy();
-    await waitFor(() => expect(http.count(/\/credit-cards\/2\/future-commitments$/)).toBe(1));
-    const future = http.calls.filter((c) => /\/future-commitments$/.test(c.path));
+    await waitFor(() => expect(document.querySelector('[data-block="upcoming"]')).not.toBeNull());
+    expect(http.count(/\/credit-cards\/home$/)).toBe(1);
+    expect(http.count(/\/future-commitments$/)).toBe(0); // nem o cartão da frente pede de novo
+    const future = http.served.filter((c) => /\/future-commitments$/.test(c.path));
     expect(future.map((c) => c.path).sort()).toEqual(["/credit-cards/1/future-commitments", "/credit-cards/2/future-commitments"]);
     for (const c of future) expect(c.params).toMatchObject({ months: 24, include_inventory: true, include_remaining: true });
   });
