@@ -22,13 +22,13 @@ import { MoneyInput } from "../../money/MoneyInput.jsx";
  */
 
 const STEPS = [
-  { id: "cliente", num: "01", bg: "#1E3A5F", acc: "#93C5FD", h: "Quem é o cliente?", s: "Vamos criar a conta de acesso. O cliente recebe um convite por e-mail para definir a senha." },
+  { id: "cliente", num: "01", bg: "#1E3A5F", acc: "#93C5FD", h: "Quem é o cliente?", s: "Vamos criar a conta de acesso. No fim, você recebe um link para enviar ao cliente definir a senha." },
   { id: "org", num: "02", bg: "#14532D", acc: "#86EFAC", h: "A organização financeira", s: "Toda conta no Fincla vive dentro de uma organização. Isso personaliza linguagem e relatórios." },
   { id: "inicio", num: "03", bg: "#4C1D95", acc: "#C4B5FD", h: "Ponto de partida", s: "Saldo inicial e categorias em destaque deixam a conta pronta para o primeiro lançamento." },
   { id: "cartao", num: "04", bg: "#3F1D38", acc: "#F0ABFC", h: "Cartão de crédito", s: "Opcional. Se o cliente usa cartão, o Fincla acompanha faturas, parcelas e assinaturas." },
   { id: "receita", num: "05", bg: "#064E3B", acc: "#6EE7B7", h: "Receita recorrente", s: "Opcional. Registrar a renda mensal já calibra os relatórios para a realidade do cliente." },
   { id: "perfil", num: "06", bg: "#1E1B4B", acc: "#A5B4FC", h: "Seu perfil do cliente", s: "Anotações e tags — visíveis apenas para você, o consultor. Não aparecem para o cliente." },
-  { id: "revisar", num: "07", bg: "#0F0F0D", acc: "#F8F7F5", h: "Tudo pronto", s: "Revise os dados antes de criar a conta e enviar o convite." },
+  { id: "revisar", num: "07", bg: "#0F0F0D", acc: "#F8F7F5", h: "Tudo pronto", s: "Revise os dados antes de criar a conta. Em seguida, você recebe o link de acesso para enviar ao cliente." },
 ];
 
 const ORG_TYPES = [
@@ -224,7 +224,7 @@ export function ConsultantAddClientWizard({ open, onClose, onCreated, quota = nu
   if (step.id === "cliente") body = (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <Field label="Nome completo" required><TextInput value={f.nome} onChange={(v) => set("nome", v)} placeholder="Ex.: Mariana Torres" /></Field>
-      <Field label="E-mail" required hint="O convite de acesso é enviado para este e-mail."><TextInput value={f.email} onChange={(v) => set("email", v)} placeholder="mariana@email.com" type="email" /></Field>
+      <Field label="E-mail" required hint="É o e-mail que o cliente vai usar para entrar no Fincla."><TextInput value={f.email} onChange={(v) => set("email", v)} placeholder="mariana@email.com" type="email" /></Field>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <Field label="Telefone"><TextInput value={f.telefone} onChange={(v) => set("telefone", v)} placeholder="(11) 90000-0000" /></Field>
         <Field label="Ocupação"><TextInput value={f.ocupacao} onChange={(v) => set("ocupacao", v)} placeholder="Ex.: Autônomo · TI" /></Field>
