@@ -368,15 +368,15 @@ describe("estados da tela inicial por situação de carregamento (§5)", () => {
     mount({ urlCard: "p1" });
     const block = await screen.findByLabelText("Parcelas que ainda vêm");
     await within(block).findByText("Não foi possível carregar as parcelas.");
-    const walletCalls = http.count(/\/credit-cards\/1\/invoices\/current$/);
+    const homeCalls = http.count(/\/credit-cards\/home$/);
     fail = false;
     fireEvent.click(within(block).getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(within(block).queryByText("Não foi possível carregar as parcelas.")).toBeNull());
-    expect(http.count(/\/credit-cards\/1\/invoices\/current$/)).toBe(walletCalls);
+    expect(http.count(/\/credit-cards\/home$/)).toBe(homeCalls);
   });
 
   it("avisos: uma fonte falhou lista as outras e diz 'Alguns avisos não carregaram.', nunca 'nada pedindo atenção'", async () => {
-    http = installHttp(massRoutes({ future: { status: 500, data: {} } }));
+    http = installHttp(massRoutes({ overdue: { status: 500, data: {} } }));
     mount({ urlCard: "p1" });
     const block = await screen.findByLabelText("O que precisa da sua atenção");
     await waitFor(() => expect(block.textContent).toMatch(/Alguns avisos não carregaram|Não foi possível carregar os avisos/));

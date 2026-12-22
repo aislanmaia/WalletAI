@@ -15,6 +15,8 @@ export const fetchOverdueInvoices = (organizationId) => fetchShared(requestKey("
 /**
  * Os avisos a partir das fontes já lidas (o hook abaixo e a home de Cartões, que traz tudo num pedido só). `got` = por fonte
  * (`overdue`, `invoice:<id>`, `future:<id>`) a resposta, ou `undefined` quando aquela fonte falhou (listada em `failedSources`).
+ * A home manda, no lugar de `future:<id>`, `ending:<id>` = `{ ending_soon, open_invoice }` do resumo do cartão: o mesmo
+ * `ending_soon` dos compromissos futuros e a fatura aberta (a de status "open" do `by_invoice`).
  */
 export function alertsFrom({ active, got, failedSources, today }) {
   const overdueItems = got.overdue?.items ?? [];
@@ -24,8 +26,9 @@ export function alertsFrom({ active, got, failedSources, today }) {
     const current = currentRaw ? toInvoice(currentRaw, card.currency ?? null, { today }) : null;
     const focus = focusInvoice([...overdueOfCard.map((i) => toInvoice(i, card.currency ?? null, { today })), ...(current ? [current] : [])]);
     const future = got[`future:${card.id}`];
+    const ending = got[`ending:${card.id}`];
     const byInvoice = Array.isArray(future?.by_invoice) ? future.by_invoice : null;
-    const open = byInvoice?.find((e) => e.status === "open")?.invoice ?? null;
+    const open = ending ? ending.open_invoice : byInvoice?.find((e) => e.status === "open")?.invoice ?? null;
     const complete = got.overdue !== undefined && currentRaw !== undefined;
     return {
       card,
@@ -33,7 +36,7 @@ export function alertsFrom({ active, got, failedSources, today }) {
       overdue: overdueOfCard,
       // Composição do limite (N8): só com todas as partes conhecidas; senão fica só a linha do limite.
       usage: complete ? { overdueCents: overdueOfCard.map((i) => toCents(i.amount)), openCents: current && current.status === "open" ? current.totalCents : 0, futureCents: toCents(card.future_installments?.amount) } : null,
-      endingSoon: future?.ending_soon ?? [],
+      endingSoon: (ending ?? future)?.ending_soon ?? [],
       currentInvoice: open,
       byInvoice,
     };

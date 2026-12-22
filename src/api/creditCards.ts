@@ -449,55 +449,78 @@ const normalizeOverdue = (data: OverdueWire): OverdueInvoicesResponse => {
   };
 };
 
-export type CardsHomePart = 'current_invoice' | 'previous_invoice' | 'future_commitments';
+/** Os campos da fatura completa que o resumo da home traz (mesmos valores, sem os itens). */
+export interface CardInvoiceHead {
+  invoice_id: number;
+  month: string;
+  status: string;
+  due_date: string;
+  closing_date: string;
+  days_until_due: number;
+  is_overdue: boolean;
+  paid_date: string | null;
+  total_amount: number;
+  items_count: number;
+  currency?: string | null;
+}
 
-export interface CardsHomeEntry {
+/** Item de `ending_soon` de future-commitments, sem a categoria. */
+export interface CardEndingSoonHead {
+  description: string;
+  purchase_date: string;
+  total_value: number;
+  monthly_amount: number;
+  total_installments: number;
+  remaining_installments: number;
+  last_installment_date: string;
+  last_installment_month: string;
+}
+
+export interface CardsHomeSummary {
   card_id: number;
+  open_invoice: { year: number; month: number };
   previous_invoice_month: { year: number; month: number };
-  current_invoice: CardInvoiceResponse | null;
-  previous_invoice: CardInvoiceResponse | null;
-  future_commitments: FutureCommitmentsWithByInvoice | null;
-  /** Partes que o servidor não conseguiu ler: o campo vem `null` e quer dizer "desconhecido", nunca vazio. */
-  failed: CardsHomePart[];
+  /** `null` = fatura sem lançamento. */
+  current_invoice: CardInvoiceHead | null;
+  previous_invoice: CardInvoiceHead | null;
+  ending_soon: CardEndingSoonHead[];
 }
 
 export interface CardsHomeResponse {
   cards: CreditCard[];
   /** `null` = não foi possível ler (está em `failed`): desconhecido, nunca "nenhuma vencida". */
   overdue: OverdueInvoicesResponse | null;
-  entries: CardsHomeEntry[];
+  summaries: CardsHomeSummary[];
   failed: 'overdue'[];
 }
 
-/** Parâmetros que a home usa em cada parte (o servidor responde exatamente o que a rota de cada uma responderia com eles). */
-export const CARDS_HOME_PARTS = { overdueLimit: 20, futureMonths: 24, includeInventory: true, includeRemaining: true } as const;
+/** Parâmetro que a home usa nas vencidas (o servidor responde o que a rota delas responderia com ele). */
+export const CARDS_HOME_PARTS = { overdueLimit: 20 } as const;
 
 /**
- * Tudo o que a tela inicial de Cartões lê antes de escolher o cartão da frente, num pedido só (GET /credit-cards/home):
- * a lista (arquivados inclusive), as vencidas e, por cartão ativo, a fatura aberta, a anterior e os compromissos futuros.
- * Cada parte passa pela MESMA conversão da rota individual: a tela recebe o mesmo dado de antes.
+ * Tudo o que a tela inicial de Cartões lê antes de escolher um cartão, num pedido só (GET /credit-cards/home): a lista
+ * (arquivados inclusive), as vencidas e o resumo de cada cartão ativo (cabeçalho da fatura aberta e da anterior, e as
+ * compras que terminam em breve). O detalhe do cartão escolhido vem das rotas dele. A lista, as vencidas e as faturas passam
+ * pela MESMA conversão das rotas individuais.
  */
 export const getCardsHome = async (organizationId: string): Promise<CardsHomeResponse> => {
+  // Como nas outras rotas daqui, o dinheiro chega como objeto {amount, currency} e `unwrapMoney` o converte em número.
   const response = await apiClient.get<{
     cards: CreditCard[];
     overdue: OverdueWire | null;
     failed: 'overdue'[];
-    entries: (Omit<CardsHomeEntry, 'current_invoice' | 'previous_invoice' | 'future_commitments'> & {
-      current_invoice: CardInvoiceResponse | null;
-      previous_invoice: CardInvoiceResponse | null;
-      future_commitments: FutureCommitmentsWithByInvoice | null;
-    })[];
+    summaries: CardsHomeSummary[];
   }>('/credit-cards/home', { params: { organization_id: organizationId } });
   const data = response.data;
   return {
     cards: normalizeCardList(data.cards),
     overdue: data.overdue === null ? null : normalizeOverdue(data.overdue),
     failed: data.failed ?? [],
-    entries: data.entries.map((entry) => ({
-      ...entry,
-      current_invoice: normalizeCurrentInvoice(entry.current_invoice),
-      previous_invoice: normalizeMonthInvoice(entry.previous_invoice),
-      future_commitments: entry.future_commitments === null ? null : normalizeFutureCommitments(entry.future_commitments, CARDS_HOME_PARTS.includeInventory, CARDS_HOME_PARTS.includeRemaining),
+    summaries: data.summaries.map((summary) => ({
+      ...summary,
+      current_invoice: summary.current_invoice === null ? null : unwrapMoney(summary.current_invoice),
+      previous_invoice: summary.previous_invoice === null ? null : { ...unwrapMoney(summary.previous_invoice), currency: toCurrency(summary.previous_invoice.total_amount) },
+      ending_soon: summary.ending_soon.map((item) => unwrapMoney(item)),
     })),
   };
 };

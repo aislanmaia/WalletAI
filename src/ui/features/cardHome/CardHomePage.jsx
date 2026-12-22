@@ -25,6 +25,7 @@ import { fmtCents, shortMonthYear } from "../cards/model/format.js";
 import { useTransactionsSync } from "../cards/model/hooks/useTransactionsSync.js";
 import { useCardInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useCardTransactions } from "../cards/model/hooks/useCardTransactions.js";
+import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
 import { upcomingBars } from "../cards/model/upcomingChart.js";
 import { alertInvoice, withFacts } from "./alertFacts.js";
 import { PANEL } from "../../routing/searchContract.js";
@@ -95,7 +96,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const width = useContentWidth(rootRef);
   const band = isMobile ? "mobile" : homeBandOf(width);
 
-  const { homeRes, futureOf, cardsRes, summary, active, walletRes, alertsRes, ordered, stable, loadingAll, anyFailed, payState, payable, bars, later, next, committed, failedNames } = useCardHomeData({ organizationId, today, urlCard });
+  const { homeRes, cardsRes, summary, active, walletRes, alertsRes, ordered, stable, loadingAll, anyFailed, payState, payable, bars, later, next, committed, failedNames } = useCardHomeData({ organizationId, today, urlCard });
   const [frontId, setFrontId] = React.useState(null);
   const [detailId, setDetailId] = React.useState(null);
   const [moving, setMoving] = React.useState(false);
@@ -139,14 +140,15 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 
   const focus = entry?.focus ?? null;
   const invoiceRes = useCardInvoice({ organizationId, card, year: focus?.year ?? null, month: focus?.month ?? null, includeMetrics: true, today, enabled: Boolean(card && focus) });
-  const futureRes = futureOf(card?.id ?? null);
+  // Só o cartão da frente: o gráfico de 24 meses e as parcelas são pedidos para ele (e para o próximo escolhido), nunca para todos.
+  const futureRes = useFutureCommitments({ organizationId, card, enabled: Boolean(card) });
   const lastPurchases = summary?.lastPurchases ?? 4;
   const txRes = useCardTransactions({ organizationId, card, limit: lastPurchases, includeSummary: false, purchasesOnly: true, enabled: Boolean(card) });
 
   React.useEffect(() => {
     alertsReloadRef.current = [homeRes.reload].filter(Boolean);
-    // A lista, a carteira, os avisos e os compromissos vêm todos da home: recarregá-la uma vez atualiza os quatro.
-    reloadRef.current = [homeRes.reload, invoiceRes.reload, txRes.list.reload].filter(Boolean);
+    // A lista, a carteira e os avisos vêm todos da home: recarregá-la uma vez atualiza os três.
+    reloadRef.current = [homeRes.reload, invoiceRes.reload, futureRes.reload, txRes.list.reload].filter(Boolean);
   });
 
   const reloadAll = () => [...reloadRef.current, ...alertsReloadRef.current].forEach((fn) => fn());

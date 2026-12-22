@@ -61,23 +61,25 @@ describe("CardHomePage (FE-T03)", () => {
 
   // Cada pedido de compromissos futuros é pesado no servidor: o bloco do cartão em foco e os avisos dividem o mesmo pedido,
   // e nenhum cartão é pedido duas vezes (antes eram duas formas diferentes do mesmo pedido para o cartão em foco).
-  it("compromissos futuros: vêm na home (um pedido para todos os cartões), na forma única de 24 meses com inventário e saldo", async () => {
+  it("compromissos futuros: só o cartão da frente pede, na forma única de 24 meses com inventário e saldo; o resumo vem na home", async () => {
     http = installHttp(routes());
     mount();
     expect(await screen.findByText(/A pagar até/)).toBeTruthy();
-    await waitFor(() => expect(document.querySelector('[data-block="upcoming"]')).not.toBeNull());
+    await waitFor(() => expect(http.count(/\/future-commitments$/)).toBe(1));
     expect(http.count(/\/credit-cards\/home$/)).toBe(1);
-    expect(http.count(/\/future-commitments$/)).toBe(0); // nem o cartão da frente pede de novo
-    const future = http.served.filter((c) => /\/future-commitments$/.test(c.path));
-    expect(future.map((c) => c.path).sort()).toEqual(["/credit-cards/1/future-commitments", "/credit-cards/2/future-commitments"]);
-    for (const c of future) expect(c.params).toMatchObject({ months: 24, include_inventory: true, include_remaining: true });
+    const [front] = http.calls.filter((c) => /\/future-commitments$/.test(c.path));
+    expect(front.params).toMatchObject({ months: 24, include_inventory: true, include_remaining: true });
+    // O "termina em breve" de todos os cartões veio no resumo da home, não de um pedido por cartão.
+    const home = http.served.filter((c) => /\/future-commitments$/.test(c.path)).map((c) => c.path).sort();
+    expect(home).toEqual(["/credit-cards/1/future-commitments", "/credit-cards/2/future-commitments"]);
   });
 
-  it("uma fatura que não carregou: o total do A pagar não aparece e o erro nomeia o cartão", async () => {
-    http = installHttp(routes({ cur2: fail(500) }));
+  it("a home que não carregou: nenhum total, o erro dos cartões com tentar de novo", async () => {
+    http = installHttp([{ match: /\/credit-cards\/home$/, reply: () => fail(500) }, ...routes()]);
     mount();
-    expect(await screen.findByText(/Não foi possível somar as faturas de Loja/)).toBeTruthy();
+    expect(await screen.findByText("Não foi possível carregar seus cartões.")).toBeTruthy();
     expect(screen.queryByText(/A pagar até/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
   });
 
   it("compras recentes vazias: texto de vazio do cartão em foco", async () => {

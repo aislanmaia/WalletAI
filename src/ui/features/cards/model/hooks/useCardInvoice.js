@@ -5,7 +5,7 @@ import { fetchShared, requestKey, useKeyedResource } from "./requestKey.js";
 
 // Uma chave e um pedido por fatura em toda a área de Cartões: a carteira, os avisos e o painel do cartão dividem o mesmo pedido
 // (em voo) e a mesma resposta (memória). A tela inicial pedia a fatura atual de cada cartão duas vezes (carteira e avisos).
-export const invoiceKey = (organizationId, cardId, target, includeMetrics, includeChanges) => requestKey("invoice", organizationId, cardId, target, includeMetrics, includeChanges);
+const invoiceKey = (organizationId, cardId, target, includeMetrics, includeChanges) => requestKey("invoice", organizationId, cardId, target, includeMetrics, includeChanges);
 const loadCurrentInvoice = (organizationId, cardId) => () => getCurrentCreditCardInvoice(cardId, organizationId, { emptyAsNull: true });
 const loadMonthInvoice = (organizationId, cardId, year, month, { includeMetrics = false, includeChanges = false } = {}) => () =>
   getCreditCardInvoice(cardId, year, month, organizationId, { includeMetrics, includeChanges, emptyAsNull: true });

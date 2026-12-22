@@ -2,7 +2,6 @@ import React from "react";
 
 import { alertsFrom, alertsView } from "../cards/model/hooks/useCardAlerts.js";
 import { useCardsHome } from "../cards/model/hooks/useCardsHome.js";
-import { EMPTY_FUTURE_VIEW, futureView } from "../cards/model/hooks/useFutureCommitments.js";
 import { toInvoice } from "../cards/model/invoiceStatus.js";
 import { committedInstallments, focusInvoice, laterInvoices, nextDueParts, payBar, payableUntil } from "../cards/model/payable.js";
 import { walletOrder, walletSummary } from "../cards/model/wallet.js";
@@ -10,23 +9,21 @@ import { walletOrder, walletSummary } from "../cards/model/wallet.js";
 const same = (a, b) => a.year === b.year && a.month === b.month;
 
 /**
- * "Fotografia" de cada cartão ativo para a carteira, o "A pagar" e os tiles (D4), a partir da home (`useCardsHome`): fatura atual,
- * a do mês anterior e as vencidas da organização, tudo normalizado com o `today` local. Cartão cuja atual ou anterior o servidor
- * não conseguiu ler entra em `failed` (o total do "A pagar" NÃO aparece quando falta algum).
+ * "Fotografia" de cada cartão ativo para a carteira, o "A pagar" e os tiles (D4), a partir da home (`useCardsHome`): o cabeçalho
+ * da fatura atual, o da anterior e as vencidas da organização, tudo normalizado com o `today` local. Sem as vencidas nenhum
+ * cartão tem a fotografia completa: todos entram em `failed` (o total do "A pagar" NÃO aparece quando falta algum).
  */
 export function walletFromHome(home, cards, today) {
-  const byCard = new Map(home.entries.map((e) => [String(e.card_id), e]));
+  const byCard = new Map(home.summaries.map((s) => [String(s.card_id), s]));
   const overdueItems = home.overdue?.items ?? [];
-  // Sem as vencidas nenhum cartão tem a fotografia completa: todos falham (como quando eram pedidos separados).
   const overdueFailed = home.failed.includes("overdue");
   const failed = [];
   const entries = cards.map((card) => {
     const got = byCard.get(String(card.id));
-    // A parte deste cartão que não veio fica vazia; as vencidas que não vieram não apagam a fatura dele, só o total (`failed`).
-    const broken = !got || got.failed.includes("current_invoice") || got.failed.includes("previous_invoice");
-    if (broken || overdueFailed) failed.push({ id: card.id, name: card.description || card.brand || "Cartão" });
-    const current = !broken && got.current_invoice ? toInvoice(got.current_invoice, card.currency ?? null, { today }) : null;
-    const previous = !broken && got.previous_invoice ? toInvoice(got.previous_invoice, card.currency ?? null, { today }) : null;
+    // Cartão sem resumo (a lista mudou entre as leituras) fica incompleto, nunca "sem fatura".
+    if (!got || overdueFailed) failed.push({ id: card.id, name: card.description || card.brand || "Cartão" });
+    const current = got?.current_invoice ? toInvoice(got.current_invoice, card.currency ?? null, { today }) : null;
+    const previous = got?.previous_invoice ? toInvoice(got.previous_invoice, card.currency ?? null, { today }) : null;
     const overdue = overdueItems.filter((x) => String(x.credit_card_id) === String(card.id)).map((x) => toInvoice(x, card.currency ?? null, { today }));
     const unpaid = [...overdue];
     for (const inv of [previous, current]) if (inv && inv.status !== "paid" && !unpaid.some((u) => same(u, inv))) unpaid.push(inv);
@@ -37,17 +34,19 @@ export function walletFromHome(home, cards, today) {
 
 /** Os avisos (N43a) a partir da home: a mesma montagem de `useCardAlerts`, com as fontes que o servidor não leu em `failedSources`. */
 export function alertsFromHome(home, active, today) {
-  const byCard = new Map(home.entries.map((e) => [String(e.card_id), e]));
+  const byCard = new Map(home.summaries.map((s) => [String(s.card_id), s]));
   const got = {};
   const failedSources = [];
   if (home.failed.includes("overdue")) failedSources.push("overdue");
   else got.overdue = home.overdue;
   for (const card of active) {
-    const entry = byCard.get(String(card.id));
-    if (!entry || entry.failed.includes("current_invoice")) failedSources.push(`invoice:${card.id}`);
-    else got[`invoice:${card.id}`] = entry.current_invoice;
-    if (!entry || entry.failed.includes("future_commitments")) failedSources.push(`future:${card.id}`);
-    else got[`future:${card.id}`] = entry.future_commitments;
+    const summary = byCard.get(String(card.id));
+    if (!summary) {
+      failedSources.push(`invoice:${card.id}`, `future:${card.id}`);
+      continue;
+    }
+    got[`invoice:${card.id}`] = summary.current_invoice;
+    got[`ending:${card.id}`] = { ending_soon: summary.ending_soon, open_invoice: summary.open_invoice };
   }
   return alertsFrom({ active, got, failedSources, today });
 }
@@ -77,14 +76,6 @@ export function useCardHomeData({ organizationId, today, urlCard = null }) {
   const walletRes = { ...home, data: wallet, entries: wallet?.entries ?? [], failed: wallet?.failed ?? [] };
   const alerts = React.useMemo(() => (data ? alertsFromHome(data, active, today) : null), [data, active, today]);
   const alertsRes = alertsView({ ...home, data: alerts });
-  // Compromissos futuros de qualquer cartão ativo (o da frente muda ao trocar): já vieram na home, sem pedido a mais.
-  const futureOf = React.useCallback((cardId) => {
-    if (cardId == null) return { ...home, status: "idle", ...EMPTY_FUTURE_VIEW };
-    if (!data) return { ...home, ...EMPTY_FUTURE_VIEW };
-    const entry = data.entries.find((e) => String(e.card_id) === String(cardId));
-    if (!entry || entry.failed.includes("future_commitments")) return { ...home, status: "error", ...EMPTY_FUTURE_VIEW };
-    return { ...home, ...futureView(entry.future_commitments) };
-  }, [home, data]);
 
   const ordered = React.useMemo(() => (walletRes.status === "ready" ? walletOrder(walletRes.entries.map((e) => ({ ...e })), { urlCard }) : []), [walletRes.status, walletRes.entries, urlCard]);
   // Ordem estável (a da lista de cartões) para a pilha e a vitrine: a N40 só decide quem nasce na frente.
@@ -101,5 +92,5 @@ export function useCardHomeData({ organizationId, today, urlCard = null }) {
   const next = walletReady ? nextDueParts(payInputs, today) : null;
   const committed = walletReady ? committedInstallments(active.map((c) => ({ card: c, futureInstallments: c.future_installments }))) : null;
 
-  return { homeRes: home, futureOf, cardsRes, summary, active, walletRes, alertsRes, ordered, stable, loadingAll, anyFailed, payState, payable, bars, later, next, committed, failedNames: walletRes.failed.map((f) => f.name) };
+  return { homeRes: home, cardsRes, summary, active, walletRes, alertsRes, ordered, stable, loadingAll, anyFailed, payState, payable, bars, later, next, committed, failedNames: walletRes.failed.map((f) => f.name) };
 }

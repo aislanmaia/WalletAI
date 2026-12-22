@@ -36,12 +36,12 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     expect(b.result.current.ordered[0].card.id).toBe(principal.id);
   });
 
-  it("uma fatura que não carregou: o total não existe (nunca soma parcial) e o cartão é nomeado", async () => {
-    http = installHttp(massRoutes({ cur2: { status: 500, data: {} } }));
+  it("a home que não carregou: nenhum total (nunca soma parcial) e a lista em erro", async () => {
+    http = installHttp([{ match: /\/credit-cards\/home$/, reply: () => ({ status: 500, data: {} }) }, ...massRoutes({})]);
     const { result } = run();
-    await waitFor(() => expect(result.current.payState).toBe("error"));
+    await waitFor(() => expect(result.current.cardsRes.status).toBe("error"));
     expect(result.current.payable).toBeNull();
-    expect(result.current.failedNames).toEqual(["Loja"]);
+    expect(result.current.walletRes.entries).toEqual([]);
   });
 
   it("nenhum cartão ativo: pronto e vazio, sem 'A pagar'", async () => {

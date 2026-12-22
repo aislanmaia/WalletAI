@@ -73,12 +73,13 @@ describe("ausência de dado nunca vira total (C1, C2)", () => {
     expect(text).not.toContain("Nenhuma fatura a pagar");
   });
 
-  it("C2: falha só da fatura do MÊS ANTERIOR de um cartão: o total não sai e o cartão é nomeado", async () => {
-    http = installHttp(massRoutes({}).map((r) => (String(r.match) === String(/\/credit-cards\/3\/invoices\/2026\/10$/) ? { ...r, reply: () => fail(500) } : r)));
+  // C2: o resumo de todos os cartões vem numa leitura só; sem ele (ou sem as vencidas) o total nunca sai parcial.
+  it("C2: vencidas que não carregaram: o total não sai e os cartões são nomeados", async () => {
+    http = installHttp(massRoutes({ overdue: fail(500) }));
     mount();
     const block = await waitFor(() => { const b = document.querySelector('[data-block="payable"]'); if (!b || !/Não foi possível somar/.test(b.textContent)) throw new Error("wait"); return b; });
     const text = plain(block.textContent);
-    expect(text).toContain("Não foi possível somar as faturas de Travel.");
+    expect(text).toMatch(/Não foi possível somar as faturas de .*Travel/);
     expect(text).not.toMatch(/R\$ \d/);
   });
 });
