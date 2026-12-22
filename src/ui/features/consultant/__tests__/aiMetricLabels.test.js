@@ -51,12 +51,12 @@ describe("formatMetricValue", () => {
     const nbsp = /\u00a0/g;
     expect(formatMetricValue(1563.46, money, "BRL").replace(nbsp, " ")).toBe("R$ 1.563,46");
     expect(formatMetricValue(1563.46, money, null)).toBe("1.563,46");
-    const labels = { "list_debts/total (USD)": money, "list_debts/amount (Carro)": money };
+    const moneyLabels = { "list_debts/total (USD)": money, "list_debts/amount (Carro)": money };
     expect(
-      evidenceChipText({ source_tool: "list_debts", metric: "total (USD)", value: 10 }, labels, "BRL").replace(nbsp, " ")
+      evidenceChipText({ source_tool: "list_debts", metric: "total (USD)", value: 10 }, moneyLabels, "BRL").replace(nbsp, " ")
     ).toBe("Total: US$ 10,00");
     expect(
-      evidenceChipText({ source_tool: "list_debts", metric: "amount (Carro)", value: 10 }, labels, "BRL").replace(nbsp, " ")
+      evidenceChipText({ source_tool: "list_debts", metric: "amount (Carro)", value: 10 }, moneyLabels, "BRL").replace(nbsp, " ")
     ).toBe("Total: R$ 10,00");
   });
 });
