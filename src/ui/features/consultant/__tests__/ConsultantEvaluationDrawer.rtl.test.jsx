@@ -135,7 +135,8 @@ describe("ConsultantEvaluationDrawer", () => {
     // action plan + priority + evidence
     expect(screen.getByText("Renegociar o rotativo do cartão")).toBeInTheDocument();
     expect(screen.getByText("Alta")).toBeInTheDocument();
-    expect(screen.getByText(/income_commitment/)).toBeInTheDocument();
+    // Sem `metric_labels` (o estado do hook não traz) a evidência mostra só o valor — nunca a chave.
+    expect(screen.queryByText(/income_commitment/)).not.toBeInTheDocument();
     // charts
     expect(screen.getByTestId("ai-chart")).toHaveAttribute("data-title", "Gastos por categoria");
     // disclaimers + traceability

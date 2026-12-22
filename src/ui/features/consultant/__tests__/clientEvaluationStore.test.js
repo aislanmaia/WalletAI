@@ -36,6 +36,31 @@ const output = {
   disclaimers: [],
 };
 
+const LABELS = {
+  "get_financial_health/emergency_fund_months": { label: "Reserva de emergência", unit: "months", values: null },
+};
+
+describe("nomes das métricas (metric_labels)", () => {
+  beforeEach(() => {
+    vi.mocked(newEvaluationRequestId).mockReturnValue(REQ_ID);
+    __resetStore();
+  });
+
+  it("a resposta imediata (200) guarda os nomes junto do resultado", async () => {
+    vi.mocked(evaluateClientWithAi).mockResolvedValue({
+      correlation_id: REQ_ID, session_id: "s", run_id: RUN_ID, output, metric_labels: LABELS,
+    });
+    await runEvaluation(ORG);
+    expect(getSlice(ORG).metricLabels).toEqual(LABELS);
+  });
+
+  it("backend sem metric_labels: nomes vazios, nunca undefined", async () => {
+    vi.mocked(evaluateClientWithAi).mockResolvedValue({ correlation_id: REQ_ID, session_id: "s", run_id: RUN_ID, output });
+    await runEvaluation(ORG);
+    expect(getSlice(ORG).metricLabels).toEqual({});
+  });
+});
+
 beforeEach(() => {
   vi.mocked(evaluateClientWithAi).mockReset();
   vi.mocked(getAiEvaluationRun).mockReset();
@@ -227,7 +252,7 @@ describe("clientEvaluationStore — reencontrar a run (409 evaluation_in_progres
     vi.mocked(getAiEvaluationRun)
       .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "queued" })
       .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "running" })
-      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "ok", output });
+      .mockResolvedValueOnce({ run_id: RUN_ID, correlation_id: REQ_ID, status: "ok", output, metric_labels: LABELS });
 
     const emVoo = runEvaluation(ORG);
     await vi.advanceTimersByTimeAsync(6_000);
@@ -240,6 +265,8 @@ describe("clientEvaluationStore — reencontrar a run (409 evaluation_in_progres
     await emVoo;
 
     expect(getSlice(ORG).result?.health_read.score).toBe(61);
+    // Os nomes das métricas vêm do GET da run: sem eles a tela cairia no valor sem nome.
+    expect(getSlice(ORG).metricLabels).toEqual(LABELS);
     expect(getSlice(ORG).loading).toBe(false);
     expect(evaluateClientWithAi).toHaveBeenCalledTimes(1);
     expect(getAiEvaluationRun).toHaveBeenCalledTimes(3);

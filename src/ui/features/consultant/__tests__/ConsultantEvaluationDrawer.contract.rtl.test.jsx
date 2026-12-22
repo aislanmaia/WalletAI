@@ -3,6 +3,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import fixture from "../../../../api/__fixtures__/evaluateClientExample.json";
+// Cópia byte a byte de `fincla-api/docs/plans/consultant-ai/fixtures/evaluate_client_example_metric_labels.json`:
+// o `metric_labels` que o backend devolve para a fixture acima (um teste do backend afirma isso).
+import metricLabels from "../../../../api/__fixtures__/evaluateClientExampleMetricLabels.json";
 import { ConsultantEvaluationDrawer } from "../ConsultantEvaluationDrawer.jsx";
 
 /**
@@ -46,6 +49,7 @@ beforeEach(() => {
     loading: false,
     error: "",
     result: fixture,
+    metricLabels,
     correlationId: "corr-123",
     run: vi.fn(),
     reset: vi.fn(),
@@ -79,8 +83,8 @@ describe("ConsultantEvaluationDrawer — fidelidade ao contrato do backend", () 
     renderDrawer();
     for (const wp of fixture.watch_points) {
       expect(screen.getByText(wp.note)).toBeInTheDocument();
-      expect(screen.getByText(`(${wp.metric})`)).toBeInTheDocument();
     }
+    expect(screen.getByText("(Reserva de emergência)")).toBeInTheDocument();
     expect(screen.queryByText(/\[object Object\]/)).not.toBeInTheDocument();
   });
 
@@ -89,13 +93,22 @@ describe("ConsultantEvaluationDrawer — fidelidade ao contrato do backend", () 
     expect(screen.getByText("Renegociar o rotativo do cartão")).toBeInTheDocument();
     expect(screen.getByText("Alta")).toBeInTheDocument();
     expect(screen.getByText("Média")).toBeInTheDocument();
-    // Evidência é o que separa análise de chute — precisa aparecer.
-    // `income_commitment` aparece 2x de propósito: como evidência e como watch_point.
-    expect(screen.getAllByText(/income_commitment/).length).toBeGreaterThanOrEqual(2);
-    // Card debt evidence now comes from the unified `list_credit_cards` tool (metric `total`).
-    expect(screen.getByTitle("Fonte: list_credit_cards")).toHaveTextContent("total: 18.500");
-    // B5 renamed get_client_overview -> get_financial_health; the drawer shows the source verbatim (no label map), so both names work.
-    expect(screen.getAllByTitle("Fonte: get_financial_health").length).toBe(2);
+    // Evidência é o que separa análise de chute — precisa aparecer, com o NOME e na unidade certa.
+    expect(screen.getByText("Comprometimento da renda: 61%")).toBeInTheDocument();
+    expect(screen.getByText("Fatura: 18.500,00")).toBeInTheDocument();
+    expect(screen.getByText("Taxa de poupança: 4%")).toBeInTheDocument();
+  });
+
+  // O consultor nunca lê a chave da ferramenta nem o nome dela.
+  it("never shows a field code or a tool name", () => {
+    const { container } = renderDrawer();
+    const metrics = [
+      ...fixture.watch_points.map((wp) => wp.metric),
+      ...fixture.action_plan.flatMap((a) => a.evidence.flatMap((e) => [e.metric, e.source_tool])),
+    ];
+    for (const code of metrics) {
+      expect(container.innerHTML).not.toContain(code);
+    }
   });
 
   it("renders one chart per ChartSpec, picking the renderer from `type`", () => {

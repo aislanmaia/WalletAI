@@ -6,6 +6,7 @@ import { AiChart } from "./AiChart.jsx";
 import { fmtComputedAt, healthTone } from "./consultantFormat";
 import { HealthRing, Icon } from "./consultantUi";
 import { ERROR_INSUFFICIENT_DATA, useClientEvaluation } from "./useClientEvaluation.js";
+import { evidenceChipText, watchPointLabel } from "./aiMetricLabels.js";
 
 /**
  * Drawer "Avaliar com IA" (Consultor IA — A1).
@@ -65,25 +66,29 @@ function VerdictBlock({ healthRead }) {
  *
  * Cada `watch_point` é um objeto `{ metric, note }` (contrato `WatchPoint` em
  * `contracts.py`), não uma string — a `note` é o texto e a `metric` identifica
- * o indicador a acompanhar.
+ * o indicador a acompanhar. A `metric` é a chave da ferramenta: a tela mostra o
+ * nome que vem em `metric_labels`, ou nada.
  */
-function WatchPointList({ title, items }) {
+function WatchPointList({ title, items, metricLabels }) {
   if (!items?.length) return null;
   return (
     <div>
       <div style={SECTION_LABEL}>{title}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-        {items.map((wp, i) => (
+        {items.map((wp, i) => {
+          const name = watchPointLabel(wp, metricLabels);
+          return (
           <div key={wp.metric ?? i} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
             <span style={{ width: 5, height: 5, borderRadius: 99, background: T.purple, marginTop: 7, flexShrink: 0 }} />
             <span style={{ ...G, fontSize: 12.5, color: T.inkMid, lineHeight: 1.5 }}>
               {wp.note}
-              {wp.metric && (
-                <span style={{ ...G, ...NUM, fontSize: 11, color: T.inkGhost, marginLeft: 6 }}>({wp.metric})</span>
+              {name && (
+                <span style={{ ...G, fontSize: 11, color: T.inkGhost, marginLeft: 6 }}>({name.label})</span>
               )}
             </span>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -94,7 +99,7 @@ function WatchPointList({ title, items }) {
  * `rationale`, `priority` e as evidências que ancoram a recomendação nos dados
  * (grounding). A evidência é o que separa análise de chute, então ela aparece.
  */
-function ActionPlan({ items }) {
+function ActionPlan({ items, metricLabels }) {
   if (!items?.length) return null;
   return (
     <div>
@@ -116,9 +121,9 @@ function ActionPlan({ items }) {
               {item.evidence?.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 9 }}>
                   {item.evidence.map((e, j) => (
-                    <span key={j} title={`Fonte: ${e.source_tool}`}
+                    <span key={j}
                       style={{ ...G, ...NUM, fontSize: 11, fontWeight: 700, color: T.purple, background: T.purpleLight, borderRadius: 6, padding: "3px 7px" }}>
-                      {e.metric}: {typeof e.value === "number" ? e.value.toLocaleString("pt-BR") : e.value}
+                      {evidenceChipText(e, metricLabels)}
                     </span>
                   ))}
                 </div>
@@ -270,7 +275,7 @@ function SoonButton({ icon, children }) {
 // `currency`: a moeda base do cliente avaliado — a spec dos gráficos da IA não diz
 // moeda, e os números dela são do cliente (#314).
 export function ConsultantEvaluationDrawer({ open, organizationId, clientName, currency = null, onClose }) {
-  const { loading, error, errorCode, result, correlationId, computedAt, run, refresh, reset } =
+  const { loading, error, errorCode, result, metricLabels, correlationId, computedAt, run, refresh, reset } =
     useClientEvaluation(organizationId);
 
   // "Garanta que existe uma avaliação para este cliente." O `run` é idempotente
@@ -352,9 +357,9 @@ export function ConsultantEvaluationDrawer({ open, organizationId, clientName, c
 
               {result.charts?.map((spec, i) => <AiChart key={i} spec={spec} currency={currency} />)}
 
-              <WatchPointList title="Pontos de atenção" items={result.watch_points} />
+              <WatchPointList title="Pontos de atenção" items={result.watch_points} metricLabels={metricLabels} />
 
-              <ActionPlan items={result.action_plan} />
+              <ActionPlan items={result.action_plan} metricLabels={metricLabels} />
 
               {result.disclaimers?.length > 0 && (
                 <div style={{ ...G, fontSize: 11, color: T.inkGhost, lineHeight: 1.5, borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
