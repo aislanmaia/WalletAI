@@ -5,6 +5,12 @@ import { AdminSelect } from "./AdminSelect";
 
 const MAX_COURTESY_DAYS = 365;
 
+const MAX_CLIENT_SEATS = 100;
+const onlyDigits = (value) => value.replace(/\D/g, "");
+const inRange = (value, max) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= max;
+
+function plural(count, one, many) { return Number(count) === 1 ? one : many; }
+
 function courtesyEndLabel(days) {
   const count = Number(days);
   if (!Number.isInteger(count) || count < 1 || count > MAX_COURTESY_DAYS) return null;
@@ -28,7 +34,7 @@ function switchSetup(current, setup) {
 }
 
 export function AdminCreateAccount({ onCreated, onCancel }) {
-  const [form, setForm] = useState({ setup: "ready", email: "", first_name: "", last_name: "", organization_name: "", organization_type: "", monthly_income: "", initial_access: "none", courtesy_plan: "", courtesy_days: "14" });
+  const [form, setForm] = useState({ kind: "personal", client_seats: "5", setup: "ready", email: "", first_name: "", last_name: "", organization_name: "", organization_type: "", monthly_income: "", initial_access: "none", courtesy_plan: "", courtesy_days: "14" });
   const [plans, setPlans] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,10 +51,25 @@ export function AdminCreateAccount({ onCreated, onCancel }) {
 
   function change(event) { setForm((current) => ({ ...current, [event.target.name]: event.target.value })); }
 
+  const consultant = form.kind === "consultant_trial";
+  const consultantValid = inRange(form.courtesy_days, MAX_COURTESY_DAYS) && inRange(form.client_seats, MAX_CLIENT_SEATS);
+
   async function submit(event) {
+    if (consultant && !consultantValid) { event.preventDefault(); return; }
     event.preventDefault();
     setBusy(true); setError("");
     try {
+      if (consultant) {
+        const created = await createAdminAccount({
+          account_kind: "consultant_trial",
+          email: form.email.trim(), first_name: form.first_name.trim(),
+          last_name: form.last_name.trim() || undefined,
+          courtesy_days: Number(form.courtesy_days),
+          client_seats: Number(form.client_seats),
+        });
+        onCreated({ ...created, account_kind: "consultant_trial" });
+        return;
+      }
       const trial = form.setup === "self_onboarding";
       const result = await createAdminAccount({
         setup: form.setup,
@@ -77,6 +98,24 @@ export function AdminCreateAccount({ onCreated, onCancel }) {
   return <form className="admin-create-form" onSubmit={submit}>
     <h2>Criar conta</h2>
     <p>A pessoa receberá um link de uso único para definir sua senha.</p>
+    <div className="admin-create-fields">
+      <label>Tipo de conta<AdminSelect ariaLabel="Tipo de conta" value={form.kind} onChange={(value) => setForm((current) => ({ ...current, kind: value }))} options={[{ value: "personal", label: "Conta pessoal" }, { value: "consultant_trial", label: "Conta de consultor (teste)" }]} /></label>
+    </div>
+    {consultant ? <>
+    <p className="admin-create-access-note">A consultora entra direto no app, sem onboarding pessoal, e cadastra os próprios clientes. Quando o teste termina, ela e os clientes dela perdem o acesso até ela assinar.</p>
+    <div className="admin-create-fields">
+      <label>Nome<input name="first_name" value={form.first_name} onChange={change} maxLength={100} required /></label>
+      <label>Sobrenome <small>opcional</small><input name="last_name" value={form.last_name} onChange={change} maxLength={100} /></label>
+      <label>E-mail<input name="email" type="email" value={form.email} onChange={change} maxLength={255} required /></label>
+      <label>Dias de teste<input name="courtesy_days" type="text" inputMode="numeric" value={form.courtesy_days} onChange={(event) => setForm((current) => ({ ...current, courtesy_days: onlyDigits(event.target.value) }))} required /></label>
+      <label>Quantos clientes<input name="client_seats" type="text" inputMode="numeric" value={form.client_seats} onChange={(event) => setForm((current) => ({ ...current, client_seats: onlyDigits(event.target.value) }))} required /></label>
+    </div>
+    <p className="admin-create-access-note">{consultantValid
+      ? <>Teste de {Number(form.courtesy_days)} {plural(form.courtesy_days, "dia", "dias")}, até {courtesyEndLabel(form.courtesy_days)}, com {Number(form.client_seats)} {plural(form.client_seats, "cliente", "clientes")}. O convite vale 7 dias.</>
+      : <>Informe de 1 a {MAX_COURTESY_DAYS} dias e de 1 a {MAX_CLIENT_SEATS} clientes.</>}</p>
+    {error && <div className="admin-error" role="alert">{error}</div>}
+    <div className="admin-create-actions"><button type="button" onClick={onCancel}>Cancelar</button><button type="submit" disabled={busy || !consultantValid}>{busy ? "Criando…" : "Criar e enviar convite"}</button></div>
+    </> : <>
     <div className="admin-create-fields">
       <label>Como a conta começa<AdminSelect ariaLabel="Como a conta começa" value={form.setup} onChange={(value) => setForm((current) => switchSetup(current, value))} options={[{ value: "ready", label: "Conta pronta: eu configuro" }, { value: "self_onboarding", label: "Conta de teste: a pessoa configura" }]} /></label>
     </div>
@@ -109,5 +148,6 @@ export function AdminCreateAccount({ onCreated, onCancel }) {
     </div>
     {error && <div className="admin-error" role="alert">{error}</div>}
     <div className="admin-create-actions"><button type="button" onClick={onCancel}>Cancelar</button><button type="submit" disabled={busy || (form.initial_access === "courtesy" && !form.courtesy_plan)}>{busy ? "Criando…" : "Criar e enviar convite"}</button></div>
+    </>}
   </form>;
 }
