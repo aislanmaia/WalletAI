@@ -57,7 +57,7 @@ export interface AdminSubscription {
   coupon_repriced_at: string | null;
 }
 
-export type AdminConsultantStatus = 'trial' | 'trial_ended' | 'paid' | 'inactive';
+export type AdminConsultantStatus = 'trial' | 'trial_ended' | 'paid' | 'beta' | 'inactive';
 
 export interface AdminConsultantClient {
   organization_id: string;

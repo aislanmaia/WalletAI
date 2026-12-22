@@ -129,6 +129,12 @@ describe("bloco Consultora", () => {
   it("mostra assinante sem ações de teste", () => {
     render(<AdminConsultant userId="u9" consultant={base({ status: "paid", client_seats_source: "plan", courtesy_until: null })} courtesyPlan="consultant_pro" onChanged={vi.fn()} />);
     expect(screen.getByText("Assinante")).toBeInTheDocument();
+  });
+
+  it("mostra beta sem se passar por assinante", () => {
+    render(<AdminConsultant userId="u9" consultant={base({ status: "beta", client_seats_source: "plan" })} courtesyPlan="consultant_pro" onChanged={vi.fn()} />);
+    expect(screen.getByText("Beta (acesso liberado pelo admin)")).toBeInTheDocument();
+    expect(screen.queryByText("Assinante")).toBeNull();
     expect(screen.getByText("Consultor")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Prorrogar" })).toBeNull();
   });

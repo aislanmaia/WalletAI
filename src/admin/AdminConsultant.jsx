@@ -23,6 +23,7 @@ export function consultantSituation(consultant) {
   }
   if (consultant.status === "trial_ended") return `Teste encerrado em ${shortDate(consultant.courtesy_until)}`;
   if (consultant.status === "paid") return "Assinante";
+  if (consultant.status === "beta") return "Beta (acesso liberado pelo admin)";
   return "Sem acesso";
 }
 
