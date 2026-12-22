@@ -88,7 +88,7 @@ export function AdminConsultant({ userId, consultant, courtesyPlan, onChanged })
     <dl>
       <dt>Situação</dt><dd>{consultantSituation(consultant)}</dd>
       <dt>Plano</dt><dd>{consultant.client_seats_source === "courtesy" ? "Consultor (cortesia)" : "Consultor"}</dd>
-      <dt>Clientes</dt><dd>{consultant.clients_used} de {consultant.client_seats} {plural(consultant.client_seats, "vaga usada", "vagas usadas")} · {free} {plural(free, "livre", "livres")}{trial && <> <button type="button" className="admin-inline-action" onClick={() => open("seats")}>Mudar vagas</button></>}</dd>
+      <dt>Clientes</dt><dd>{consultant.client_seats >= 1 ? <>{consultant.clients_used} de {consultant.client_seats} {plural(consultant.client_seats, "vaga usada", "vagas usadas")} · {free} {plural(free, "livre", "livres")}</> : <>{consultant.clients_used} {plural(consultant.clients_used, "cliente", "clientes")} · nenhuma vaga ativa</>}{trial && <> <button type="button" className="admin-inline-action" onClick={() => open("seats")}>Mudar vagas</button></>}</dd>
       <dt>IA (este mês)</dt><dd>Avaliações de cliente: {ai.evaluations_used} de {ai.evaluations_limit} · Resumos da carteira: {ai.portfolio_summaries_used} de {ai.portfolio_summaries_limit} · renova em {shortDate(ai.resets_at)}</dd>
     </dl>
     {!consultant.access_active && <p>O acesso dela está desligado: os números acima mostram o que foi liberado.</p>}
