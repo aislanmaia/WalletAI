@@ -2910,6 +2910,8 @@ export interface MetricLabel {
   unit: "money" | "ratio" | "percent" | "months" | "score" | "count" | "bool" | null;
   /** Quando o VALOR é um código (`cash_flow_risk: "low"`): cada código e sua palavra. */
   values: Record<string, string> | null;
+  /** ISO da moeda do valor, lida pelo servidor. `null`: mostrar só o número (nunca deduzir do texto da métrica). */
+  currency?: string | null;
 }
 
 export interface AiEvaluationResponse {

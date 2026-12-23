@@ -2,26 +2,31 @@
   "get_financial_health/income_commitment": {
     "label": "Comprometimento da renda",
     "unit": "ratio",
-    "values": null
+    "values": null,
+    "currency": null
   },
   "list_credit_cards/total": {
     "label": "Fatura",
     "unit": "money",
-    "values": null
+    "values": null,
+    "currency": null
   },
   "get_financial_health/savings_rate": {
     "label": "Taxa de poupança",
     "unit": "ratio",
-    "values": null
+    "values": null,
+    "currency": null
   },
   "income_commitment": {
     "label": "Comprometimento da renda",
     "unit": "ratio",
-    "values": null
+    "values": null,
+    "currency": null
   },
   "emergency_fund_months": {
     "label": "Reserva de emergência",
     "unit": "months",
-    "values": null
+    "values": null,
+    "currency": null
   }
 }
