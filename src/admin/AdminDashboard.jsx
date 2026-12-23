@@ -18,6 +18,15 @@ function StatCard({ icon: Icon, label, value, detail, tone = "default", onClick 
   </button>;
 }
 
+// An invite never accepted is the first thing to know about a new account, whatever its access.
+function RecentAccessBadge({ user }) {
+  const access = adminAccess(user);
+  const invite = user.password_pending && access.tone !== "blocked";
+  const text = invite ? "Convite pendente" : access.short;
+  const title = invite ? `Convite pendente · ${access.detail}` : access.detail;
+  return <span><span className={`admin-access-badge is-${invite ? "open" : access.tone}`} title={title}>{text}</span></span>;
+}
+
 export function AdminDashboard({ onNavigate }) {
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState("");
@@ -99,7 +108,7 @@ export function AdminDashboard({ onNavigate }) {
           {overview.recent_accounts.map((user) => <div className="admin-recent-row" key={user.id}>
             <div><strong>{name(user)}</strong><small>{user.email}</small></div>
             <span>{user.subscription?.plan || "Sem plano"}</span>
-            <span><span className={`admin-access-badge is-${adminAccess(user).tone}`} title={adminAccess(user).detail}>{adminAccess(user).tone === "open" && user.password_pending ? "Convite pendente" : adminAccess(user).short}</span></span>
+            <RecentAccessBadge user={user} />
             <span>{date(user.created_at)}</span>
           </div>)}
         </div> : <p className="admin-dashboard-empty">Nenhuma conta cadastrada ainda.</p>}
