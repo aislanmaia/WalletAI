@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Building2, CreditCard, Gift, RefreshCw, Shiel
 import { getAdminOverview } from "../api/admin";
 import { handleApiError } from "../api/client";
 import { formatAdminDate } from "./adminDates";
+import { adminAccess } from "./adminAccess";
 
 const number = (value) => new Intl.NumberFormat("pt-BR").format(value);
 const date = (value) => formatAdminDate(value, { day: "2-digit", month: "short", year: "numeric" });
@@ -98,7 +99,7 @@ export function AdminDashboard({ onNavigate }) {
           {overview.recent_accounts.map((user) => <div className="admin-recent-row" key={user.id}>
             <div><strong>{name(user)}</strong><small>{user.email}</small></div>
             <span>{user.subscription?.plan || "Sem plano"}</span>
-            <span><span className={`admin-access-badge ${user.blocked_at ? "is-blocked" : ""}`}>{user.blocked_at ? "Bloqueada" : user.password_pending ? "Convite pendente" : "Liberada"}</span></span>
+            <span><span className={`admin-access-badge is-${adminAccess(user).tone}`} title={adminAccess(user).detail}>{adminAccess(user).tone === "open" && user.password_pending ? "Convite pendente" : adminAccess(user).short}</span></span>
             <span>{date(user.created_at)}</span>
           </div>)}
         </div> : <p className="admin-dashboard-empty">Nenhuma conta cadastrada ainda.</p>}

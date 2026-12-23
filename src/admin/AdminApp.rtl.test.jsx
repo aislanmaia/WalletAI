@@ -150,6 +150,25 @@ describe("painel do administrador Fincla", () => {
     await waitFor(() => expect(mocks.getAdminUsers).toHaveBeenCalledWith(expect.objectContaining({ status: "past_due", flag: "blocked" })));
   });
 
+  it("mostra sem acesso a conta com cortesia vencida e sem pagamento, na lista e na ficha", async () => {
+    localStorage.setItem("auth_token", "admin-token");
+    mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "aislan.sousamaia@gmail.com", is_admin: true });
+    const subscription = { plan: "pro", status: "pending_payment", billing_cycle: "monthly", gateway_provider: "asaas", current_period_start: null, current_period_end: null, cancel_at_period_end: false, cancelled_at: null, courtesy_plan: "pro", courtesy_until: "2026-11-30T14:15:22.297696" };
+    const access = { state: "suspended", reason: "payment_pending" };
+    mocks.getAdminUsers.mockResolvedValue({ items: [{ id: "user-9", email: "lead@example.com", first_name: "Lead", last_name: null, blocked_at: null, subscription, access }], total: 1, limit: 20, offset: 0 });
+    mocks.getAdminUser.mockResolvedValue({ id: "user-9", email: "lead@example.com", first_name: "Lead", last_name: null, created_at: "2026-11-23", onboarding_completed: true, password_pending: false, blocked_at: null, subscription, access, organizations: [], invoices: [] });
+
+    render(<AdminApp />);
+    expect(await screen.findByText("Atenção agora")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Contas" })[0]);
+    const row = await screen.findByRole("button", { name: /Lead/ });
+    expect(row).toHaveTextContent("Sem acesso");
+    expect(row).not.toHaveTextContent("Liberado");
+    fireEvent.click(row);
+    expect(await screen.findByText(/cortesia vencida em 30\/11\/2026, aguardando pagamento/)).toBeInTheDocument();
+    expect(screen.queryByText("Liberado")).not.toBeInTheDocument();
+  });
+
   it("permite pesquisar contas e abrir os detalhes de assinatura", async () => {
     localStorage.setItem("auth_token", "admin-token");
     mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "aislan.sousamaia@gmail.com", is_admin: true });
