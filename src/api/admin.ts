@@ -250,3 +250,15 @@ export const getAdminUserCheckoutEvents = async (userId: string) =>
 
 export const getAdminCheckoutEvents = async (params: { severity?: CheckoutEventSeverity; limit?: number } = {}) =>
   (await apiClient.get<{ items: AdminCheckoutFeedEvent[] }>('/admin/checkout/events', { params })).data;
+
+export interface AdminEmailFailure {
+  job_id: string;
+  to: string | null;
+  subject: string | null;
+  last_error: string | null;
+  attempts: number;
+  finished_at: string | null;
+}
+
+export const getAdminEmailFailures = async () =>
+  (await apiClient.get<{ items: AdminEmailFailure[] }>('/admin/email-failures')).data;
