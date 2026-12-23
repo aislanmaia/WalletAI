@@ -99,9 +99,9 @@ export function AdminDirectory({ section, initialAction = "" }) {
       : result.initial_access === "beta" ? " Acesso beta ativo." : "";
     const consultantTrial = result.account_kind === "consultant_trial";
     setNotice(consultantTrial
-      ? (result.email_sent ? "Conta de consultor criada e convite enviado por e-mail (o link vale 3 dias)." : "Conta de consultor criada, mas o e-mail do convite não foi enviado. Envie um novo link pelo detalhe da conta.") + (result.courtesy_until ? ` Teste até ${courtesyDate(result.courtesy_until)}.` : "")
+      ? (result.email_sent ? "Conta de consultor criada e convite a caminho do e-mail (o link vale 3 dias). Se o envio falhar de vez, ele aparece em E-mails." : "Conta de consultor criada, mas o e-mail do convite não foi enviado. Envie um novo link pelo detalhe da conta.") + (result.courtesy_until ? ` Teste até ${courtesyDate(result.courtesy_until)}.` : "")
       : result.email_sent
-      ? `Conta criada e convite enviado por e-mail (o link vale 3 dias).${access}`
+      ? `Conta criada e convite a caminho do e-mail (o link vale 3 dias). Se o envio falhar de vez, ele aparece em E-mails.${access}`
       : `Conta criada, mas o e-mail do convite não foi enviado. Envie um novo link pelo detalhe da conta.${access}`);
     setReload((value) => value + 1);
     await openDetail(result.user_id);
@@ -116,7 +116,7 @@ export function AdminDirectory({ section, initialAction = "" }) {
       setAudit((await getAdminUserAudit(detail.id)).items);
       setResetOpen(false); setResetReason("");
       // The backend decides which email goes out; trust its answer over the loaded detail.
-      setNotice((kind ?? (detail.password_pending ? "invite" : "recovery")) === "invite" ? `Convite reenviado para ${detail.email}. O novo link vale 3 dias.` : `Link de redefinição enviado para ${detail.email}.`);
+      setNotice((kind ?? (detail.password_pending ? "invite" : "recovery")) === "invite" ? `Novo convite a caminho de ${detail.email}. O novo link vale 3 dias.` : `Link de redefinição a caminho de ${detail.email}.`);
     } catch (nextError) {
       setError(handleApiError(nextError));
       setAudit((await getAdminUserAudit(detail.id)).items);

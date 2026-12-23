@@ -28,13 +28,14 @@ const mocks = vi.hoisted(() => ({
   getAdminStuckCheckoutAccounts: vi.fn(),
   getAdminUserCheckoutEvents: vi.fn(),
   getAdminCheckoutEvents: vi.fn(),
+  getAdminEmailFailures: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
   resetPassword: vi.fn(),
   validateResetToken: vi.fn(),
 }));
 
-vi.mock("../api/admin", () => ({ getAdminMe: mocks.getAdminMe, getAdminOverview: mocks.getAdminOverview, getAdminUsers: mocks.getAdminUsers, getAdminUser: mocks.getAdminUser, getAdminOrganizations: mocks.getAdminOrganizations, getAdminOrganization: mocks.getAdminOrganization, getAdminPlans: mocks.getAdminPlans, getAdminUserAudit: mocks.getAdminUserAudit, changeAdminUserAccess: mocks.changeAdminUserAccess, createAdminAccount: mocks.createAdminAccount, sendAdminPasswordReset: mocks.sendAdminPasswordReset, changeAdminBeta: mocks.changeAdminBeta, grantAdminCourtesy: mocks.grantAdminCourtesy, endAdminCourtesy: mocks.endAdminCourtesy, getAdminPlanRequests: mocks.getAdminPlanRequests, requestAdminPlanChange: mocks.requestAdminPlanChange, withdrawAdminPlanChange: mocks.withdrawAdminPlanChange, cancelAdminRenewal: mocks.cancelAdminRenewal, getAdminCoupons: mocks.getAdminCoupons, createAdminCoupon: mocks.createAdminCoupon, disableAdminCoupon: mocks.disableAdminCoupon, retryAdminCouponReprice: mocks.retryAdminCouponReprice, getAdminStuckCheckoutAccounts: mocks.getAdminStuckCheckoutAccounts, getAdminUserCheckoutEvents: mocks.getAdminUserCheckoutEvents, getAdminCheckoutEvents: mocks.getAdminCheckoutEvents }));
+vi.mock("../api/admin", () => ({ getAdminMe: mocks.getAdminMe, getAdminOverview: mocks.getAdminOverview, getAdminUsers: mocks.getAdminUsers, getAdminUser: mocks.getAdminUser, getAdminOrganizations: mocks.getAdminOrganizations, getAdminOrganization: mocks.getAdminOrganization, getAdminPlans: mocks.getAdminPlans, getAdminUserAudit: mocks.getAdminUserAudit, changeAdminUserAccess: mocks.changeAdminUserAccess, createAdminAccount: mocks.createAdminAccount, sendAdminPasswordReset: mocks.sendAdminPasswordReset, changeAdminBeta: mocks.changeAdminBeta, grantAdminCourtesy: mocks.grantAdminCourtesy, endAdminCourtesy: mocks.endAdminCourtesy, getAdminPlanRequests: mocks.getAdminPlanRequests, requestAdminPlanChange: mocks.requestAdminPlanChange, withdrawAdminPlanChange: mocks.withdrawAdminPlanChange, cancelAdminRenewal: mocks.cancelAdminRenewal, getAdminCoupons: mocks.getAdminCoupons, createAdminCoupon: mocks.createAdminCoupon, disableAdminCoupon: mocks.disableAdminCoupon, retryAdminCouponReprice: mocks.retryAdminCouponReprice, getAdminStuckCheckoutAccounts: mocks.getAdminStuckCheckoutAccounts, getAdminUserCheckoutEvents: mocks.getAdminUserCheckoutEvents, getAdminCheckoutEvents: mocks.getAdminCheckoutEvents, getAdminEmailFailures: mocks.getAdminEmailFailures }));
 vi.mock("../api/auth", () => ({ login: mocks.login, logout: mocks.logout, resetPassword: mocks.resetPassword, validateResetToken: mocks.validateResetToken }));
 
 import { AdminApp } from "./AdminApp.jsx";
@@ -53,6 +54,7 @@ beforeEach(() => {
   mocks.getAdminCoupons.mockResolvedValue({ items: [] });
   mocks.getAdminStuckCheckoutAccounts.mockResolvedValue({ items: [] });
   mocks.getAdminCheckoutEvents.mockResolvedValue({ items: [] });
+  mocks.getAdminEmailFailures.mockResolvedValue({ items: [] });
   mocks.getAdminPlanRequests.mockResolvedValue({ items: [] });
   mocks.getAdminUserAudit.mockResolvedValue({ items: [] });
   mocks.sendAdminPasswordReset.mockResolvedValue({ email_sent: true });
@@ -115,6 +117,19 @@ describe("painel do administrador Fincla", () => {
     expect(await screen.findByRole("heading", { name: "Checkout" })).toBeInTheDocument();
     expect(screen.getByText("Nenhuma conta aguardando o primeiro pagamento.")).toBeInTheDocument();
     expect(mocks.getAdminStuckCheckoutAccounts).toHaveBeenCalled();
+  });
+
+  it("leva o administrador à lista de e-mails que não saíram pelo menu", async () => {
+    localStorage.setItem("auth_token", "admin-token");
+    mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "admin@fincla.com", is_admin: true });
+
+    render(<AdminApp />);
+    await screen.findByText("Atenção agora");
+    fireEvent.click(screen.getAllByRole("button", { name: "E-mails" })[0]);
+
+    expect(await screen.findByRole("heading", { name: "E-mails que não saíram" })).toBeInTheDocument();
+    expect(screen.getByText("Nenhum e-mail falhou nos últimos 90 dias.")).toBeInTheDocument();
+    expect(mocks.getAdminEmailFailures).toHaveBeenCalledTimes(1);
   });
 
   it("nega o painel ao proprietário sem permissão administrativa", async () => {
@@ -194,7 +209,7 @@ describe("painel do administrador Fincla", () => {
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "nova@example.com" } });
     fireEvent.change(screen.getByLabelText("Organização"), { target: { value: "Família Nova" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar e enviar convite" }));
-    expect(await screen.findByText("Conta criada e convite enviado por e-mail (o link vale 3 dias).")).toBeInTheDocument();
+    expect(await screen.findByText("Conta criada e convite a caminho do e-mail (o link vale 3 dias). Se o envio falhar de vez, ele aparece em E-mails.")).toBeInTheDocument();
     expect(mocks.createAdminAccount).toHaveBeenCalledWith(expect.objectContaining({ email: "nova@example.com", first_name: "Nova", organization_name: "Família Nova" }));
     // Someone who never set a password gets the invite again, not a recovery link.
     expect(await screen.findByText(/A pessoa ainda não definiu a senha/)).toBeInTheDocument();
@@ -207,10 +222,10 @@ describe("painel do administrador Fincla", () => {
       await waitFor(() => expect(mocks.sendAdminPasswordReset).toHaveBeenCalledWith("user-2", reason));
     };
     await resend("Não recebeu");
-    expect(await screen.findByText("Convite reenviado para nova@example.com. O novo link vale 3 dias.")).toBeInTheDocument();
+    expect(await screen.findByText("Novo convite a caminho de nova@example.com. O novo link vale 3 dias.")).toBeInTheDocument();
     // The person set a password meanwhile: the backend sent a recovery link, and the notice says so.
     await resend("Pediu de novo");
-    expect(await screen.findByText("Link de redefinição enviado para nova@example.com.")).toBeInTheDocument();
+    expect(await screen.findByText("Link de redefinição a caminho de nova@example.com.")).toBeInTheDocument();
   });
 
   it("cria conta e organização com a quantidade de dias gratuitos que o admin escolher", async () => {

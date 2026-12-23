@@ -258,7 +258,7 @@
   .admin-login-foot { margin-top: 28px; }
   .admin-shell { grid-template-rows: auto minmax(0, 1fr) auto; }
   .admin-sidebar { min-height: 0; }
-  .admin-mobile-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid #dce4dc; border-bottom: 0; background: #fff; box-shadow: 0 -7px 22px rgba(21, 46, 29, .06); }
+  .admin-mobile-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid #dce4dc; border-bottom: 0; background: #fff; box-shadow: 0 -7px 22px rgba(21, 46, 29, .06); }
   .admin-mobile-nav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 54px; padding: 5px 1px; border: 0; border-radius: 9px; background: transparent; color: #64766a; font: 650 9px 'Geist', 'DM Sans', sans-serif; cursor: pointer; }
   .admin-mobile-nav button span { white-space: nowrap; }
   .admin-mobile-nav button[aria-current="page"] { background: #eaf3e8; color: #245b37; }
