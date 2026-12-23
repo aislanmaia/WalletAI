@@ -10,7 +10,6 @@ const SUSPENDED_WHY = {
   past_due: "pagamento em atraso",
   cancelled: "assinatura cancelada",
   expired: "assinatura expirada",
-  grace_ended: "parcela anual em atraso há mais de 7 dias",
   period_ended: "o período pago terminou",
   sponsor_inactive: "quem patrocina a conta perdeu o acesso",
 };
