@@ -46,20 +46,22 @@ describe("formatMetricValue", () => {
     expect(formatMetricValue(1.3, { unit: "months" })).toBe("1,3 meses");
   });
 
-  it("writes a currency symbol only when the metric names a real currency", () => {
-    const money = { label: "Total", unit: "money", values: null };
+  it("writes the currency the server read, and never one guessed from the metric text", () => {
     const nbsp = /\u00a0/g;
     const moneyLabels = {
-      "list_debts/total (USD)": money,
-      "list_debts/amount (Carro)": money,
-      "list_debts/amount (BMG)": money,
+      // A per-currency total: the server read USD from the value itself.
+      "list_credit_cards/total (USD)": { label: "Fatura", unit: "money", values: null, currency: "USD" },
+      // A goal NAMED "Viagem (USD)" whose money is in reais.
+      "list_goals/saved (Viagem (USD))": {
+        label: "Valor guardado (Viagem (USD))", unit: "money", values: null, currency: "BRL",
+      },
+      // An older run: no currency from the server, so the number alone, whatever the text says.
+      "list_debts/total (USD)": { label: "Total", unit: "money", values: null, currency: null },
     };
-    const moneyChip = (metric) =>
-      evidenceChipText({ source_tool: "list_debts", metric, value: 10 }, moneyLabels).replace(nbsp, " ");
-    expect(moneyChip("total (USD)")).toBe("Total: US$ 10,00");
-    // The card or debt may be in its own currency: no symbol we cannot vouch for.
-    expect(moneyChip("amount (Carro)")).toBe("Total: 10,00");
-    // Three capitals that are not a currency (a bank) do not become one.
-    expect(moneyChip("amount (BMG)")).toBe("Total: 10,00");
+    const moneyChip = (source_tool, metric) =>
+      evidenceChipText({ source_tool, metric, value: 10 }, moneyLabels).replace(nbsp, " ");
+    expect(moneyChip("list_credit_cards", "total (USD)")).toBe("Fatura: US$ 10,00");
+    expect(moneyChip("list_goals", "saved (Viagem (USD))")).toBe("Valor guardado (Viagem (USD)): R$ 10,00");
+    expect(moneyChip("list_debts", "total (USD)")).toBe("Total: 10,00");
   });
 });

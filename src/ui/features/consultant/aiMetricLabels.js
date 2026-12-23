@@ -8,28 +8,15 @@
  *   evidência        → `metric_labels["<source_tool>/<metric>"]`
  *   ponto de atenção → `metric_labels[metric]`
  * Sem nome (código que o servidor ainda não conhece) mostra só o valor — nunca a chave.
+ *
+ * A moeda também vem do servidor (`MetricLabel.currency`, do valor que ele leu). A tela
+ * nunca a deduz do texto da métrica: "Viagem (USD)" pode ser o nome de uma meta em reais.
+ * Sem `currency`, o dinheiro sai como número puro.
  */
 
 const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const ONE_DECIMAL = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 const PLAIN_MONEY = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-// `total (USD)`: the record in parentheses is a currency when the value is a per-currency total. Only a real ISO
-// code counts ("Empréstimo (BMG)" is a bank, not a currency). Without it the chip writes the bare number: the value
-// may be in the card's or the debt's own currency, and a symbol would assert one we do not know (#314).
-const CURRENCY_OWNER = /\(([A-Z]{3})\)$/;
-const ISO_CURRENCIES = (() => {
-  try {
-    return new Set(Intl.supportedValuesOf("currency"));
-  } catch {
-    return new Set(["BRL", "USD", "EUR", "GBP", "CAD", "ARS", "CLP", "MXN", "COP", "PEN", "UYU", "JPY", "CHF"]);
-  }
-})();
-
-function currencyOf(metric) {
-  const code = CURRENCY_OWNER.exec(metric ?? "")?.[1];
-  return code && ISO_CURRENCIES.has(code) ? code : null;
-}
 
 function moneyText(value, currency) {
   if (!currency) return PLAIN_MONEY.format(value);
@@ -49,10 +36,10 @@ export function watchPointLabel(watchPoint, metricLabels) {
 }
 
 /**
- * O valor na unidade que o servidor declarou: `0.61` de `ratio` é "61%", nunca "0,61".
- * `currency`: a moeda do dinheiro, só quando a métrica a nomeia (`total (USD)`); sem ela, só o número.
+ * O valor na unidade que o servidor declarou: `0.61` de `ratio` é "61%", nunca "0,61";
+ * dinheiro com o símbolo de `label.currency` quando o servidor a informa.
  */
-export function formatMetricValue(value, label, currency = null) {
+export function formatMetricValue(value, label) {
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? "sim" : "não";
   if (typeof value === "string") return label?.values?.[value] ?? value;
@@ -67,7 +54,7 @@ export function formatMetricValue(value, label, currency = null) {
       return `${shown} ${shown === "1" ? "mês" : "meses"}`;
     }
     case "money":
-      return moneyText(value, currency);
+      return moneyText(value, label?.currency ?? null);
     default:
       return NUMBER.format(value);
   }
@@ -76,6 +63,6 @@ export function formatMetricValue(value, label, currency = null) {
 /** "Reserva de emergência: 5,3 meses" — ou só "5,3" quando a métrica não tem nome. */
 export function evidenceChipText(evidence, metricLabels) {
   const label = evidenceLabel(evidence, metricLabels);
-  const value = formatMetricValue(evidence.value, label, currencyOf(evidence.metric));
+  const value = formatMetricValue(evidence.value, label);
   return label ? `${label.label}: ${value}` : value;
 }
