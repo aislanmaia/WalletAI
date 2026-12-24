@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Building2, CreditCard, Gift, RefreshCw, Shiel
 import { getAdminOverview } from "../api/admin";
 import { handleApiError } from "../api/client";
 import { formatAdminDate } from "./adminDates";
+import { adminAccess } from "./adminAccess";
 
 const number = (value) => new Intl.NumberFormat("pt-BR").format(value);
 const date = (value) => formatAdminDate(value, { day: "2-digit", month: "short", year: "numeric" });
@@ -15,6 +16,15 @@ function StatCard({ icon: Icon, label, value, detail, tone = "default", onClick 
     <strong>{number(value)}</strong>
     <span className="admin-stat-footer">{detail}<ArrowUpRight size={15} /></span>
   </button>;
+}
+
+// An invite never accepted is the first thing to know about a new account, whatever its access.
+function RecentAccessBadge({ user }) {
+  const access = adminAccess(user);
+  const invite = user.password_pending && access.tone !== "blocked";
+  const text = invite ? "Convite pendente" : access.short;
+  const title = invite ? `Convite pendente · ${access.detail}` : access.detail;
+  return <span><span className={`admin-access-badge is-${invite ? "open" : access.tone}`} title={title}>{text}</span></span>;
 }
 
 export function AdminDashboard({ onNavigate }) {
@@ -98,7 +108,7 @@ export function AdminDashboard({ onNavigate }) {
           {overview.recent_accounts.map((user) => <div className="admin-recent-row" key={user.id}>
             <div><strong>{name(user)}</strong><small>{user.email}</small></div>
             <span>{user.subscription?.plan || "Sem plano"}</span>
-            <span><span className={`admin-access-badge ${user.blocked_at ? "is-blocked" : ""}`}>{user.blocked_at ? "Bloqueada" : user.password_pending ? "Convite pendente" : "Liberada"}</span></span>
+            <RecentAccessBadge user={user} />
             <span>{date(user.created_at)}</span>
           </div>)}
         </div> : <p className="admin-dashboard-empty">Nenhuma conta cadastrada ainda.</p>}

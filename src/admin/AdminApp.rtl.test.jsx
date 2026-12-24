@@ -106,6 +106,22 @@ describe("painel do administrador Fincla", () => {
     expect(mocks.logout).toHaveBeenCalled();
   });
 
+  it("nas contas recentes, mostra sem acesso a cortesia vencida e mantém o convite pendente à vista", async () => {
+    localStorage.setItem("auth_token", "admin-token");
+    mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "aislan.sousamaia@gmail.com", is_admin: true });
+    const suspended = { state: "suspended", reason: "payment_pending" };
+    mocks.getAdminOverview.mockResolvedValue({ accounts: 2, organizations: 1, paid_active: 0, past_due: 0, blocked_accounts: 0, password_pending: 1, beta_active: 0, courtesy_active: 0, pending_plan_changes: 0, coupon_reprice_due: 0, coupons_active: 0, recent_accounts: [
+      { id: "u1", email: "vencido@example.com", first_name: "Vencido", last_name: null, created_at: "2026-11-23", password_pending: false, blocked_at: null, subscription: { plan: "pro", status: "pending_payment", courtesy_plan: "pro", courtesy_until: "2026-11-30T14:15:22" }, access: suspended },
+      { id: "u2", email: "convite@example.com", first_name: "Convite", last_name: null, created_at: "2026-12-22", password_pending: true, blocked_at: null, subscription: { plan: "pro", status: "pending_payment" }, access: suspended },
+    ] });
+
+    render(<AdminApp />);
+    const lapsed = (await screen.findByText("vencido@example.com")).closest(".admin-recent-row");
+    expect(lapsed).toHaveTextContent("Sem acesso");
+    expect(lapsed).not.toHaveTextContent("Liberada");
+    expect(screen.getByText("convite@example.com").closest(".admin-recent-row")).toHaveTextContent("Convite pendente");
+  });
+
   it("leva o administrador à seção de checkout pelo menu", async () => {
     localStorage.setItem("auth_token", "admin-token");
     mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "admin@fincla.com", is_admin: true });
@@ -163,6 +179,30 @@ describe("painel do administrador Fincla", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Filtrar por atenção" }));
     fireEvent.click(screen.getByRole("option", { name: "Bloqueadas" }));
     await waitFor(() => expect(mocks.getAdminUsers).toHaveBeenCalledWith(expect.objectContaining({ status: "past_due", flag: "blocked" })));
+  });
+
+  it("mostra sem acesso a conta com cortesia vencida e sem pagamento, na lista e na ficha", async () => {
+    localStorage.setItem("auth_token", "admin-token");
+    mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "aislan.sousamaia@gmail.com", is_admin: true });
+    const subscription = { plan: "pro", status: "pending_payment", billing_cycle: "monthly", gateway_provider: "asaas", current_period_start: null, current_period_end: null, cancel_at_period_end: false, cancelled_at: null, courtesy_plan: "pro", courtesy_until: "2026-11-30T14:15:22.297696" };
+    const access = { state: "suspended", reason: "payment_pending" };
+    mocks.getAdminUsers.mockResolvedValue({ items: [{ id: "user-9", email: "lead@example.com", first_name: "Lead", last_name: null, blocked_at: null, subscription, access }], total: 1, limit: 20, offset: 0 });
+    mocks.getAdminUser.mockResolvedValue({ id: "user-9", email: "lead@example.com", first_name: "Lead", last_name: null, created_at: "2026-11-23", onboarding_completed: true, password_pending: false, blocked_at: null, subscription, access, organizations: [], invoices: [] });
+
+    render(<AdminApp />);
+    expect(await screen.findByText("Atenção agora")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Contas" })[0]);
+    const row = await screen.findByRole("button", { name: /Lead/ });
+    expect(row).toHaveTextContent("Sem acesso");
+    expect(row).not.toHaveTextContent("Liberado");
+    fireEvent.click(row);
+    const reason = await screen.findByText(/cortesia vencida em 30\/11\/2026, aguardando pagamento/);
+    expect(reason.closest("dd")).toHaveTextContent(/^Sem acesso cortesia vencida/);
+    expect(screen.queryByText("Liberado")).not.toBeInTheDocument();
+    // Leaving the card reloads the list, so a block or a courtesy granted there shows up in the row.
+    const before = mocks.getAdminUsers.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: /Voltar para contas/ }));
+    await waitFor(() => expect(mocks.getAdminUsers.mock.calls.length).toBeGreaterThan(before));
   });
 
   it("permite pesquisar contas e abrir os detalhes de assinatura", async () => {
