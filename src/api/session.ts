@@ -1,0 +1,133 @@
+// api/session.ts
+// Short-lived access token (15 min) + refresh key in an HttpOnly cookie (ADR 0023).
+// This module owns the token in localStorage, the single-flight refresh and the
+// "refresh before it expires" timer. It never imports `client.ts` (the client
+// imports this), so refresh and logout go through their own axios instance.
+import axios from 'axios';
+import { API_CONFIG } from './config';
+
+const TOKEN_KEY = 'auth_token';
+const EXPIRES_AT_KEY = 'auth_expires_at';
+const LOCK_NAME = 'fincla-session-refresh';
+/** Renew this long before the token expires. */
+const REFRESH_LEEWAY_MS = 60_000;
+const MAX_TIMER_MS = 2_147_483_647;
+
+/** Only the session routes (refresh, logout) carry the refresh cookie. */
+export const sessionHttp = axios.create({
+  baseURL: API_CONFIG.BASE_URL,
+  timeout: API_CONFIG.REQUEST_CONFIG.TIMEOUT,
+  withCredentials: true,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+let inflight: Promise<string> | null = null;
+
+export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
+
+function cancelTimer() {
+  if (timer != null) clearTimeout(timer);
+  timer = null;
+}
+
+function scheduleFromStorage() {
+  cancelTimer();
+  const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
+  if (!getStoredToken() || !Number.isFinite(expiresAt) || expiresAt <= 0) return;
+  const delay = Math.min(Math.max(0, expiresAt - REFRESH_LEEWAY_MS - Date.now()), MAX_TIMER_MS);
+  timer = setTimeout(() => {
+    timer = null;
+    refreshSession().catch(() => {});
+  }, delay);
+}
+
+/** Keeps the token and, when the server said how long it lives, schedules the next renewal. */
+export function storeSession(token: string, expiresIn?: number | null): void {
+  localStorage.setItem(TOKEN_KEY, token);
+  if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) {
+    localStorage.setItem(EXPIRES_AT_KEY, String(Date.now() + expiresIn * 1000));
+  } else {
+    localStorage.removeItem(EXPIRES_AT_KEY);
+  }
+  scheduleFromStorage();
+}
+
+export function clearSession(): void {
+  cancelTimer();
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(EXPIRES_AT_KEY);
+}
+
+function announceExpired(): void {
+  clearSession();
+  window.dispatchEvent(new CustomEvent('fincla:auth-expired'));
+}
+
+const isTerminal = (error: unknown): boolean => {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  return status === 401 || status === 403;
+};
+
+async function callRefresh(staleToken: string | null): Promise<string> {
+  // Another tab (or an earlier refresh in this one) already replaced the token that failed.
+  const current = getStoredToken();
+  if (current && staleToken && current !== staleToken) return current;
+  try {
+    const response = await sessionHttp.post<{ token: string; expires_in?: number }>('/auth/session/refresh', {});
+    storeSession(response.data.token, response.data.expires_in);
+    return response.data.token;
+  } catch (error) {
+    // Refused (expired, revoked, reused key or blocked account): the session is over.
+    // Network and 5xx failures say nothing about the session, so the token stays.
+    if (isTerminal(error)) announceExpired();
+    throw error;
+  }
+}
+
+/**
+ * Renews the access token. Callers that need it at the same time share one
+ * promise; tabs share a Web Lock. `staleToken` is the token that just failed:
+ * if storage already holds a different one, that one is returned unchanged.
+ */
+export function refreshSession(staleToken: string | null = getStoredToken()): Promise<string> {
+  if (inflight) return inflight;
+  const run = () => callRefresh(staleToken);
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  const promise: Promise<string> = (locks ? locks.request(LOCK_NAME, run) : run()) as Promise<string>;
+  inflight = promise;
+  const release = () => { if (inflight === promise) inflight = null; };
+  promise.then(release, release);
+  return promise;
+}
+
+/** Logs out on the server (drops the session, clears the cookie) and locally. A network failure never blocks leaving. */
+export async function endSession(): Promise<void> {
+  const request = sessionHttp.post('/auth/logout', undefined, { withCredentials: true }).catch(() => undefined);
+  clearSession();
+  await request;
+}
+
+/** Used by the checkout after a payment/plan change so the token carries the new entitlement. */
+export async function refreshAfterEntitlementChange(): Promise<void> {
+  if (!getStoredToken()) return;
+  try {
+    await refreshSession(null);
+  } catch {
+    // The next 401 retries; nothing to show here.
+  }
+}
+
+/** Returning from the background with a token that is expired or about to be: renew before the first request. */
+function onVisibilityChange() {
+  if (document.visibilityState === 'hidden') return;
+  const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
+  if (!getStoredToken() || !Number.isFinite(expiresAt) || expiresAt <= 0) return;
+  if (Date.now() >= expiresAt - REFRESH_LEEWAY_MS) refreshSession().catch(() => {});
+  else scheduleFromStorage();
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  scheduleFromStorage();
+}

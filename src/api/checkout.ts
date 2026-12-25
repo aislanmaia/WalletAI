@@ -1,4 +1,5 @@
 import { API_CONFIG } from './config';
+import { refreshAfterEntitlementChange } from './session';
 
 export interface CheckoutQuote {
   catalog_version: string;
@@ -61,6 +62,8 @@ export class CheckoutRequestError extends Error {
   constructor(message: string, public code: string | undefined, public fields: string[] = [], public passwordResetAvailable = false) { super(message); }
 }
 
+let lastRefreshedAttempt: string | undefined;
+
 async function checkoutRequest<T>(path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 75000);
@@ -73,6 +76,11 @@ async function checkoutRequest<T>(path: string, body?: unknown): Promise<T> {
     });
     const payload = await response.json();
     if (!response.ok) throw new CheckoutRequestError(payload?.detail?.message || 'Não foi possível continuar. Confira os dados e tente novamente.', payload?.detail?.code, Array.isArray(payload?.detail?.fields) ? payload.detail.fields : [], payload?.detail?.password_reset_available === true);
+    // Payment confirmed: renew the token so it carries the new entitlement (ADR 0023).
+    if (payload?.status === 'active' && payload.id !== lastRefreshedAttempt) {
+      lastRefreshedAttempt = payload.id;
+      await refreshAfterEntitlementChange();
+    }
     return payload;
   } finally { window.clearTimeout(timeout); }
 }

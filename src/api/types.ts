@@ -61,6 +61,8 @@ export interface EmbeddedSubscription {
 
 export interface LoginResponse {
   token: string;
+  /** Seconds until the token expires; absent on tokens issued before sessions were short-lived. */
+  expires_in?: number;
   user_id: string;
   email: string;
   role: UserRole;

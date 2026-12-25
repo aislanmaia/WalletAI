@@ -11,11 +11,14 @@ import {
 } from './apiError';
 import { ACCESS_DENIED_EVENT } from './accessEvents';
 import { API_CONFIG } from './config';
+import { clearSession, getStoredToken, refreshSession } from './session';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** Um 401 neste pedido não significa "sessão expirada" (ex.: DELETE do push no logout). */
     skipAuthExpired?: boolean;
+    /** Set once the request was repeated after a token refresh (never repeated twice). */
+    __authRetried?: boolean;
   }
 }
 
@@ -116,7 +119,21 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
     if (error.response?.status === 401) {
-      localStorage.removeItem('auth_token');
+      const cfg = error.config;
+      if (cfg && !cfg.__authRetried) {
+        // The badge may just have expired: renew behind the scenes and repeat the request once.
+        const sent = typeof cfg.headers?.Authorization === 'string' ? cfg.headers.Authorization.replace(/^Bearer /, '') : getStoredToken();
+        try {
+          const token = await refreshSession(sent);
+          cfg.__authRetried = true;
+          cfg.headers.Authorization = `Bearer ${token}`;
+          return apiClient.request(cfg);
+        } catch {
+          // A refused refresh already ended the session; a network failure leaves it alone.
+          return Promise.reject(error);
+        }
+      }
+      clearSession();
       window.dispatchEvent(new CustomEvent('fincla:auth-expired'));
       return Promise.reject(error);
     }

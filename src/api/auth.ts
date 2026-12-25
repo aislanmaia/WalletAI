@@ -1,5 +1,6 @@
 // api/auth.ts
 import apiClient from './client';
+import { endSession, storeSession } from './session';
 import { isTransientLoginFailure, withTransientRetries } from './loginResilience';
 import type {
   LoginResponse,
@@ -18,13 +19,15 @@ import type {
  */
 export const login = async (email: string, password: string): Promise<LoginResponse> => {
   return withTransientRetries(async () => {
-    const response = await apiClient.post<LoginResponse>('/auth/login', {
-      email,
-      password,
-    });
+    const response = await apiClient.post<LoginResponse>(
+      '/auth/login',
+      { email, password },
+      // The browser only accepts the refresh cookie from a request made with credentials.
+      { withCredentials: true },
+    );
 
     if (response.data.token) {
-      localStorage.setItem('auth_token', response.data.token);
+      storeSession(response.data.token, response.data.expires_in);
     }
 
     return response.data;
@@ -65,11 +68,10 @@ export const isAuthenticated = (): boolean => {
 };
 
 /**
- * Faz logout removendo o token
+ * Sai: derruba a sessão no servidor (cookie de renovação) e apaga o estado local.
+ * O estado local some na hora; falha de rede nunca impede a saída.
  */
-export const logout = (): void => {
-  localStorage.removeItem('auth_token');
-};
+export const logout = (): Promise<void> => endSession();
 
 /**
  * Atualiza a senha do usuário autenticado
