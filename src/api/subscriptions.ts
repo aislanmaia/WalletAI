@@ -1,5 +1,6 @@
 // api/subscriptions.ts
 import apiClient from './client';
+import { refreshAfterEntitlementChange } from './session';
 import {
   CancelSubscriptionResponse,
   ChangePlanRequest,
@@ -31,6 +32,8 @@ export const changePlan = async (
     '/subscriptions/change-plan',
     data
   );
+  // Applied right away (no hosted checkout): renew the token so it carries the new plan.
+  if (!response.data.checkout_url) await refreshAfterEntitlementChange();
   return response.data;
 };
 

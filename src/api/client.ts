@@ -11,11 +11,14 @@ import {
 } from './apiError';
 import { ACCESS_DENIED_EVENT } from './accessEvents';
 import { API_CONFIG } from './config';
+import { awaitUsableToken, clearSession, getStoredToken, isSessionRoute, refreshSession } from './session';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** Um 401 neste pedido não significa "sessão expirada" (ex.: DELETE do push no logout). */
     skipAuthExpired?: boolean;
+    /** Set once the request was repeated after a token refresh (never repeated twice). */
+    __authRetried?: boolean;
   }
 }
 
@@ -39,8 +42,9 @@ const WRITE_TIMEOUT_MS = 30_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
 // Interceptor para adicionar token automaticamente + ajustar timeout em writes.
-apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('auth_token');
+apiClient.interceptors.request.use(async (config) => {
+  // Session routes (login, passkey verify) must not wait on a renewal; the rest waits for a fresh token.
+  const token = config.headers.Authorization || isSessionRoute(config.url) ? localStorage.getItem('auth_token') : await awaitUsableToken();
   // Um Authorization já presente (ex.: o DELETE do push no logout, com o token de quem saiu) não é sobrescrito.
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -116,7 +120,22 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
     if (error.response?.status === 401) {
-      localStorage.removeItem('auth_token');
+      const cfg = error.config;
+      // Only a request that left with a token can be saved by a renewal; login and session routes never trigger one.
+      if (cfg && !cfg.__authRetried && cfg.headers?.Authorization && !isSessionRoute(cfg.url)) {
+        // The badge may just have expired: renew behind the scenes and repeat the request once.
+        const sent = typeof cfg.headers?.Authorization === 'string' ? cfg.headers.Authorization.replace(/^Bearer /, '') : getStoredToken();
+        try {
+          const token = await refreshSession(sent);
+          cfg.__authRetried = true;
+          cfg.headers.Authorization = `Bearer ${token}`;
+          return apiClient.request(cfg);
+        } catch {
+          // A refused refresh already ended the session; a network failure leaves it alone.
+          return Promise.reject(error);
+        }
+      }
+      clearSession();
       window.dispatchEvent(new CustomEvent('fincla:auth-expired'));
       return Promise.reject(error);
     }

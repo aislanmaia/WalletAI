@@ -1,6 +1,7 @@
 // api/passkeys.ts — entrar com Face ID / digital (WebAuthn). Contrato: /auth/passkeys/*.
 import apiClient from './client';
 import axios from 'axios';
+import { sessionClientHeaders, storeSession } from './session';
 import { isTransientLoginFailure, withTransientRetries } from './loginResilience';
 import type { LoginResponse } from './types';
 
@@ -66,9 +67,9 @@ export const getLoginOptions = async ({ quick = false }: { quick?: boolean } = {
 
 /** Mesmo corpo do `POST /auth/login`: guarda o token como o login por senha. */
 export const verifyLogin = async (payload: { challenge_id: string; credential: unknown }): Promise<LoginResponse> => {
-  const response = await apiClient.post<LoginResponse>('/auth/passkeys/login/verify', payload, { skipAuthExpired: true });
+  const response = await apiClient.post<LoginResponse>('/auth/passkeys/login/verify', payload, { skipAuthExpired: true, withCredentials: true, headers: sessionClientHeaders() });
   if (response.data.token) {
-    localStorage.setItem('auth_token', response.data.token);
+    storeSession(response.data.token, response.data.expires_in);
   }
   return response.data;
 };
