@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { payCheckout, currentCheckout } from '../checkout';
 import { streamConsultantPortfolioExpenseAnalysis } from '../consultant';
-import { sessionHttp, storeSession } from '../session';
+import { clearSession, sessionHttp, storeSession } from '../session';
 
 const ok = (config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse => ({ data, status, statusText: '', headers: {}, config });
 let refreshCalls = 0;
@@ -23,6 +23,7 @@ beforeEach(() => {
   localStorage.setItem('auth_token', 'old');
 });
 afterEach(() => {
+  clearSession();
   localStorage.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -66,6 +67,19 @@ describe('consultant SSE stream renews the session', () => {
   });
 });
 
+describe('consultant SSE without a stored token', () => {
+  it('a 401 still announces the expired session, as before', async () => {
+    localStorage.clear();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, body: null, json: async () => ({}) }));
+    const onExpired = vi.fn();
+    window.addEventListener('fincla:auth-expired', onExpired);
+    await expect(streamConsultantPortfolioExpenseAnalysis(...streamArgs)).rejects.toBeTruthy();
+    window.removeEventListener('fincla:auth-expired', onExpired);
+    expect(onExpired).toHaveBeenCalledOnce();
+    expect(refreshCalls).toBe(0);
+  });
+});
+
 describe('checkout fetch renews the session', () => {
   it('on a 401 renews once and repeats with the new token', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(json(401)).mockResolvedValueOnce(json(200, { id: 'a', status: 'processing' }));
@@ -89,5 +103,25 @@ describe('checkout fetch renews the session', () => {
     await expect(currentCheckout()).rejects.toBeTruthy();
     expect(refreshCalls).toBe(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('checkout refresh only on a transition seen in this tab', () => {
+  it('an attempt already active when first read does not renew (panel mount)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { id: 'mounted', status: 'active' })));
+    await currentCheckout();
+    await currentCheckout();
+    expect(refreshCalls).toBe(0);
+  });
+
+  it('an attempt seen pending and then active renews once', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json(200, { id: 'tr', status: 'pending_payment' }))
+      .mockResolvedValue(json(200, { id: 'tr', status: 'active' }));
+    vi.stubGlobal('fetch', fetchMock);
+    await currentCheckout();
+    await currentCheckout();
+    await currentCheckout();
+    expect(refreshCalls).toBe(1);
   });
 });

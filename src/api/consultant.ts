@@ -16,7 +16,7 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import apiClient from './client';
 import { API_CONFIG } from './config';
-import { fetchWithSession } from './session';
+import { announceExpired, fetchWithSession, getStoredToken } from './session';
 import { toCurrency, toFiniteNumber, unwrapMoney } from './money';
 import type { WireMoney } from './money';
 import type {
@@ -121,6 +121,7 @@ export const streamConsultantPortfolioExpenseAnalysis = async (
 ): Promise<void> => {
   const query = new URLSearchParams({ ...params, ...(insightOnly ? { insight_only: 'true' } : {}) });
   const requestId = globalThis.crypto?.randomUUID?.();
+  const hadToken = Boolean(getStoredToken());
   const response = await fetchWithSession((token) => fetch(`${API_CONFIG.BASE_URL}/consultant/expenses-distribution/analysis/stream?${query}`, {
     headers: {
       Accept: 'text/event-stream',
@@ -129,6 +130,8 @@ export const streamConsultantPortfolioExpenseAnalysis = async (
     },
     signal,
   })).catch(asNetworkFailure);
+  // With a token, fetchWithSession already announced a refused session; without one nothing could be renewed.
+  if (response.status === 401 && !hadToken) announceExpired();
   if (!response.ok) throw await streamFailure(response);
   if (!response.body) throw new Error('Report stream has no body');
   const reader = response.body.getReader();

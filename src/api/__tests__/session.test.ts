@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import apiClient from '../client';
 import { login, logout } from '../auth';
-import { endSession, sessionHttp, storeSession } from '../session';
+import { clearSession, endSession, sessionHttp, storeSession } from '../session';
 
 const ok = (config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse => ({ data, status, statusText: '', headers: {}, config });
 const fail = (config: InternalAxiosRequestConfig, status: number, data: unknown = {}) =>
@@ -26,6 +26,7 @@ beforeEach(() => {
   localStorage.setItem('auth_token', 'old');
 });
 afterEach(() => {
+  clearSession();
   localStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();

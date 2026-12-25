@@ -1,6 +1,6 @@
 // api/auth.ts
 import apiClient from './client';
-import { endSession, storeSession } from './session';
+import { endSession, sessionClientHeaders, storeSession } from './session';
 import { isTransientLoginFailure, withTransientRetries } from './loginResilience';
 import type {
   LoginResponse,
@@ -23,7 +23,7 @@ export const login = async (email: string, password: string): Promise<LoginRespo
       '/auth/login',
       { email, password },
       // The browser only accepts the refresh cookie from a request made with credentials.
-      { withCredentials: true },
+      { withCredentials: true, headers: sessionClientHeaders() },
     );
 
     if (response.data.token) {

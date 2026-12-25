@@ -23,6 +23,30 @@ export const sessionHttp = axios.create({
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let inflight: Promise<string> | null = null;
+/** Bumped whenever the stored session changes hands (login, logout, expiry): answers from an older one are discarded. */
+let generation = 0;
+
+/** Same criterion `src/main.jsx` uses to mount the admin app. App and admin keep separate refresh cookies. */
+export const isAdminClient = (): boolean =>
+  (typeof window !== 'undefined' && window.location.hostname === 'admin.fincla.com') || import.meta.env.VITE_ADMIN_MODE === 'true';
+
+/** Header that makes the server use the admin refresh cookie; the normal app sends nothing. */
+export const sessionClientHeaders = (): Record<string, string> => (isAdminClient() ? { 'X-Session-Client': 'admin' } : {});
+
+const SESSION_ROUTE = /\/auth\/(login|logout|session\/|passkeys\/login\/)/;
+export const isSessionRoute = (url?: string): boolean => SESSION_ROUTE.test(url ?? '');
+
+function subjectOf(token: string | null): string | null {
+  try {
+    const payload = token?.split('.')[1];
+    if (!payload) return null;
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
+    return typeof sub === 'string' ? sub : null;
+  } catch {
+    return null;
+  }
+}
 
 export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
 
@@ -33,17 +57,24 @@ function cancelTimer() {
 
 function scheduleFromStorage() {
   cancelTimer();
+  const scheduledFor = getStoredToken();
   const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
   if (!getStoredToken() || !Number.isFinite(expiresAt) || expiresAt <= 0) return;
   const delay = Math.min(Math.max(0, expiresAt - REFRESH_LEEWAY_MS - Date.now()), MAX_TIMER_MS);
   timer = setTimeout(() => {
     timer = null;
-    refreshSession().catch(() => {});
+    // Carries the token this timer was set for: a tab that finds a newer one skips the call.
+    refreshSession(scheduledFor).catch(() => {});
   }, delay);
 }
 
 /** Keeps the token and, when the server said how long it lives, schedules the next renewal. */
 export function storeSession(token: string, expiresIn?: number | null): void {
+  generation += 1;
+  writeSession(token, expiresIn);
+}
+
+function writeSession(token: string, expiresIn?: number | null): void {
   localStorage.setItem(TOKEN_KEY, token);
   if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) {
     localStorage.setItem(EXPIRES_AT_KEY, String(Date.now() + expiresIn * 1000));
@@ -54,12 +85,13 @@ export function storeSession(token: string, expiresIn?: number | null): void {
 }
 
 export function clearSession(): void {
+  generation += 1;
   cancelTimer();
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(EXPIRES_AT_KEY);
 }
 
-function announceExpired(): void {
+export function announceExpired(): void {
   clearSession();
   window.dispatchEvent(new CustomEvent('fincla:auth-expired'));
 }
@@ -72,15 +104,27 @@ const isTerminal = (error: unknown): boolean => {
 async function callRefresh(staleToken: string | null): Promise<string> {
   // Another tab (or an earlier refresh in this one) already replaced the token that failed.
   const current = getStoredToken();
-  if (current && staleToken && current !== staleToken) return current;
+  if (current && staleToken && current !== staleToken) {
+    scheduleFromStorage();
+    return current;
+  }
+  const startedAt = generation;
   try {
-    const response = await sessionHttp.post<{ token: string; expires_in?: number }>('/auth/session/refresh', {});
-    storeSession(response.data.token, response.data.expires_in);
+    const response = await sessionHttp.post<{ token: string; expires_in?: number }>('/auth/session/refresh', {}, { headers: sessionClientHeaders() });
+    // Left (or switched account) while this was in flight: the answer belongs to a session that no longer exists.
+    if (generation !== startedAt) throw new Error('session changed during refresh');
+    const previousSub = subjectOf(staleToken ?? current);
+    const nextSub = subjectOf(response.data.token);
+    if (previousSub && nextSub && previousSub !== nextSub) {
+      announceExpired();
+      throw new Error('refreshed token belongs to another user');
+    }
+    writeSession(response.data.token, response.data.expires_in);
     return response.data.token;
   } catch (error) {
     // Refused (expired, revoked, reused key or blocked account): the session is over.
     // Network and 5xx failures say nothing about the session, so the token stays.
-    if (isTerminal(error)) announceExpired();
+    if (generation === startedAt && isTerminal(error)) announceExpired();
     throw error;
   }
 }
@@ -103,19 +147,40 @@ export function refreshSession(staleToken: string | null = getStoredToken()): Pr
 
 /** Logs out on the server (drops the session, clears the cookie) and locally. A network failure never blocks leaving. */
 export async function endSession(): Promise<void> {
-  const request = sessionHttp.post('/auth/logout', undefined, { withCredentials: true }).catch(() => undefined);
+  const request = sessionHttp.post('/auth/logout', undefined, { withCredentials: true, headers: sessionClientHeaders() }).catch(() => undefined);
   clearSession();
+  inflight = null;
   await request;
 }
 
 /** Used by the checkout after a payment/plan change so the token carries the new entitlement. */
 export async function refreshAfterEntitlementChange(): Promise<void> {
   if (!getStoredToken()) return;
+  // A refresh already in flight may have started before the change: let it finish, then ask again.
+  if (inflight) await inflight.catch(() => undefined);
   try {
     await refreshSession(null);
   } catch {
     // The next 401 retries; nothing to show here.
   }
+}
+
+/**
+ * Request interceptor hook: waits for a refresh in flight and, when the stored token already
+ * expired (back from the background), renews before the request leaves.
+ */
+export async function awaitUsableToken(): Promise<string | null> {
+  if (inflight) await inflight.catch(() => undefined);
+  const token = getStoredToken();
+  const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
+  if (token && Number.isFinite(expiresAt) && expiresAt > 0 && Date.now() >= expiresAt) {
+    try {
+      return await refreshSession(token);
+    } catch {
+      return getStoredToken();
+    }
+  }
+  return token;
 }
 
 /**
@@ -160,5 +225,9 @@ function onVisibilityChange() {
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', onVisibilityChange);
+  // Another tab renewed (or left): follow its token and expiry instead of renewing again.
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || event.key === TOKEN_KEY || event.key === EXPIRES_AT_KEY) scheduleFromStorage();
+  });
   scheduleFromStorage();
 }

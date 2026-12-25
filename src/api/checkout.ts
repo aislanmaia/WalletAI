@@ -63,6 +63,7 @@ export class CheckoutRequestError extends Error {
 }
 
 let lastRefreshedAttempt: string | undefined;
+const statusSeen = new Map<string, string>();
 
 async function checkoutRequest<T>(path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
@@ -77,7 +78,12 @@ async function checkoutRequest<T>(path: string, body?: unknown): Promise<T> {
     const payload = await response.json();
     if (!response.ok) throw new CheckoutRequestError(payload?.detail?.message || 'Não foi possível continuar. Confira os dados e tente novamente.', payload?.detail?.code, Array.isArray(payload?.detail?.fields) ? payload.detail.fields : [], payload?.detail?.password_reset_available === true);
     // Payment confirmed: renew the token so it carries the new entitlement (ADR 0023).
-    if (payload?.status === 'active' && payload.id !== lastRefreshedAttempt) {
+    const previous = payload?.id ? statusSeen.get(payload.id) : undefined;
+    if (payload?.id) statusSeen.set(payload.id, payload.status);
+    // Renew only on a transition to active seen in this tab (paying now, or watching it turn active),
+    // not when the attempt was already active on first read (e.g. a panel mounting).
+    const transitioned = path === 'pay' || (previous !== undefined && previous !== 'active');
+    if (payload?.status === 'active' && transitioned && payload.id !== lastRefreshedAttempt) {
       lastRefreshedAttempt = payload.id;
       await refreshAfterEntitlementChange();
     }

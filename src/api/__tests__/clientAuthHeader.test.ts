@@ -3,14 +3,16 @@ import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import apiClient from '../client';
-import { sessionHttp } from '../session';
+import { clearSession, sessionHttp } from '../session';
 
 const failWith401 = (config: InternalAxiosRequestConfig) =>
   Promise.reject(new AxiosError('unauthorized', 'ERR_BAD_REQUEST', config, null, { status: 401, statusText: '', headers: {}, config, data: {} }));
 
+const originalSessionAdapter = sessionHttp.defaults.adapter;
+
 describe('apiClient auth interceptors', () => {
   beforeEach(() => localStorage.setItem('auth_token', 'current'));
-  afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
+  afterEach(() => { sessionHttp.defaults.adapter = originalSessionAdapter; clearSession(); localStorage.clear(); vi.restoreAllMocks(); });
 
   it('adds the stored token when the request has no Authorization', async () => {
     let seen: unknown;
