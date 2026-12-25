@@ -1,5 +1,5 @@
 import { API_CONFIG } from './config';
-import { refreshAfterEntitlementChange } from './session';
+import { fetchWithSession, refreshAfterEntitlementChange } from './session';
 
 export interface CheckoutQuote {
   catalog_version: string;
@@ -68,12 +68,12 @@ async function checkoutRequest<T>(path: string, body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 75000);
   try {
-    const response = await fetch(`${API_CONFIG.BASE_URL}/checkout/${path}`, {
+    const response = await fetchWithSession((token) => fetch(`${API_CONFIG.BASE_URL}/checkout/${path}`, {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('auth_token') || ''}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: controller.signal,
-    });
+    }));
     const payload = await response.json();
     if (!response.ok) throw new CheckoutRequestError(payload?.detail?.message || 'Não foi possível continuar. Confira os dados e tente novamente.', payload?.detail?.code, Array.isArray(payload?.detail?.fields) ? payload.detail.fields : [], payload?.detail?.password_reset_available === true);
     // Payment confirmed: renew the token so it carries the new entitlement (ADR 0023).

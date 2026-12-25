@@ -118,6 +118,37 @@ export async function refreshAfterEntitlementChange(): Promise<void> {
   }
 }
 
+/**
+ * For the `fetch` calls that live outside axios (SSE stream, checkout). Renews first when the
+ * token is about to expire, repeats once after a 401 (a 401 means the request was not processed,
+ * so repeating a POST is safe) and ends the session only if the renewal is refused or the
+ * repeat is still 401. Without a stored token nothing is renewed (pre-login steps).
+ */
+export async function fetchWithSession(send: (token: string | null) => Promise<Response>): Promise<Response> {
+  let token = getStoredToken();
+  if (!token) return send(null);
+  const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
+  if (Number.isFinite(expiresAt) && expiresAt > 0 && Date.now() >= expiresAt - REFRESH_LEEWAY_MS) {
+    try {
+      token = await refreshSession(token);
+    } catch {
+      // Refused: already announced. Network failure: try with what we have.
+      token = getStoredToken();
+    }
+  }
+  const response = await send(token);
+  if (response.status !== 401) return response;
+  let renewed: string;
+  try {
+    renewed = await refreshSession(token);
+  } catch {
+    return response;
+  }
+  const repeated = await send(renewed);
+  if (repeated.status === 401) announceExpired();
+  return repeated;
+}
+
 /** Returning from the background with a token that is expired or about to be: renew before the first request. */
 function onVisibilityChange() {
   if (document.visibilityState === 'hidden') return;

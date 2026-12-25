@@ -16,6 +16,7 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import apiClient from './client';
 import { API_CONFIG } from './config';
+import { fetchWithSession } from './session';
 import { toCurrency, toFiniteNumber, unwrapMoney } from './money';
 import type { WireMoney } from './money';
 import type {
@@ -119,20 +120,15 @@ export const streamConsultantPortfolioExpenseAnalysis = async (
   insightOnly = false,
 ): Promise<void> => {
   const query = new URLSearchParams({ ...params, ...(insightOnly ? { insight_only: 'true' } : {}) });
-  const token = localStorage.getItem('auth_token');
   const requestId = globalThis.crypto?.randomUUID?.();
-  const response = await fetch(`${API_CONFIG.BASE_URL}/consultant/expenses-distribution/analysis/stream?${query}`, {
+  const response = await fetchWithSession((token) => fetch(`${API_CONFIG.BASE_URL}/consultant/expenses-distribution/analysis/stream?${query}`, {
     headers: {
       Accept: 'text/event-stream',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(requestId ? { 'X-Request-Id': requestId } : {}),
     },
     signal,
-  }).catch(asNetworkFailure);
-  if (response.status === 401) {
-    localStorage.removeItem('auth_token');
-    window.dispatchEvent(new CustomEvent('fincla:auth-expired'));
-  }
+  })).catch(asNetworkFailure);
   if (!response.ok) throw await streamFailure(response);
   if (!response.body) throw new Error('Report stream has no body');
   const reader = response.body.getReader();
